@@ -299,11 +299,23 @@ export function FolderContents({
           // Native path dispatch trims the selection. Opening its sibling is worse than showing why.
           if (label !== label.trim() || /[\r\n]/.test(label))
             return (
-              <li key={path} className="px-2 py-1 text-sm break-all text-muted-foreground">
-                <span className="whitespace-pre-wrap">{JSON.stringify(label)}</span>
-                <p className="mt-0.5 text-xs">
-                  <T>Rename this item to remove line breaks or spaces at the start or end.</T>
-                </p>
+              <li
+                key={path}
+                className="flex items-start gap-2.5 px-2 py-1.5 text-(length:--work-nav) wrap-anywhere text-muted-foreground"
+              >
+                <span className="mt-0.5">
+                  {kind === "directory" ? (
+                    <FolderIcon className="size-4" />
+                  ) : (
+                    <FileGlyph path={path} />
+                  )}
+                </span>
+                <div>
+                  <span className="whitespace-pre-wrap">{JSON.stringify(label)}</span>
+                  <p className="mt-0.5 text-xs leading-4.5 text-pretty">
+                    <T>Rename this item to remove line breaks or spaces at the start or end.</T>
+                  </p>
+                </div>
               </li>
             );
           if (kind === "directory")

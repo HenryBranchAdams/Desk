@@ -24,21 +24,17 @@ import type { Work } from "./WorkContext";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { FileGlyph, FolderContents, navigateRows } from "./WorkFiles";
-import { folderKey, linkedFiles, type Workstream } from "./workRollup";
+import {
+  folderKey,
+  linkedFiles,
+  projectFolder,
+  type Workstream,
+  type WorkTask,
+} from "./workRollup";
 
-function Row({ work, row }: { work: Work; row: Workstream }) {
-  const gt = useGT();
+function Updated({ when }: { when: string }) {
   const messages = useMessages();
-  const labels = useLabels();
-  const describedBy = useId();
-  const { project, tasks } = row;
-  const key = JSON.stringify([work.home?.environmentId, work.home?.path, project.id]);
-  const open = work.expanded.get(key);
-  const [first, ...rest] = tasks;
-  if (!first?.status) return null;
-  const label = work.projectLabel(project);
-  const { when } = first.status;
-  const updated = (
+  return (
     <time
       dateTime={when}
       className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums"
@@ -46,6 +42,66 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
       {formatRelativeTimeLabel(when, undefined, messages)}
     </time>
   );
+}
+
+function TaskRow({
+  work,
+  project,
+  task,
+  mixed = false,
+  direct = false,
+}: {
+  work: Work;
+  project: Workstream["project"];
+  task: WorkTask;
+  mixed?: boolean;
+  direct?: boolean;
+}) {
+  const labels = useLabels();
+  const label = work.projectLabel(project);
+  const { status, thread } = task;
+  if (!status) return null;
+  const { Icon, tone, warning } = taskAppearance(work, thread, status);
+  return (
+    <li className={direct ? "py-1.5" : undefined}>
+      <button
+        type="button"
+        data-work-row
+        aria-description={
+          !warning && status.reason !== status.section
+            ? project.workspaceRoot
+            : labels[status.reason] + " · " + project.workspaceRoot
+        }
+        onClick={() => work.focus(thread)}
+        className="flex w-full items-start gap-2 rounded-md px-3 py-1.5 text-left hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        <span className="sr-only">{label} </span>
+        <Icon aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", tone)} />
+        <span className="min-w-0 flex-1">
+          <span
+            className={cn(
+              "line-clamp-2 text-(length:--work-label) leading-5 text-pretty wrap-anywhere text-foreground/90",
+              direct && "font-medium",
+            )}
+          >
+            {thread.title}
+          </span>
+          <TaskDetail work={work} task={task} time={<Updated when={status.when} />} mixed={mixed} />
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function Row({ work, row }: { work: Work; row: Workstream }) {
+  const gt = useGT();
+  const describedBy = useId();
+  const { project, tasks } = row;
+  const key = JSON.stringify([work.home?.environmentId, work.home?.path, project.id]);
+  const open = work.expanded.get(key) ?? false;
+  const [first, ...rest] = tasks;
+  if (!first?.status) return null;
+  const label = work.projectLabel(project);
   const name = (
     <SharedTooltipTrigger
       label={project.workspaceRoot}
@@ -70,7 +126,7 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
         >
           <span className="flex items-baseline gap-3">
             {name}
-            {updated}
+            <Updated when={first.status.when} />
           </span>
           <span className="mt-1 line-clamp-2 text-(length:--work-label) leading-5 wrap-anywhere text-foreground/85">
             {first.thread.title}
@@ -107,40 +163,15 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
         />
       </button>
       <ul>
-        {(open ? tasks : [first]).map((task) => {
-          const { status, thread } = task;
-          if (!status) return null;
-          const { Icon, tone, warning } = taskAppearance(work, thread, status);
-          return (
-            <li key={thread.id}>
-              <button
-                type="button"
-                data-work-row
-                aria-description={
-                  warning || status.reason !== status.section
-                    ? project.workspaceRoot
-                    : labels[status.reason] + " · " + project.workspaceRoot
-                }
-                onClick={() => work.focus(thread)}
-                className="flex w-full items-start gap-2 rounded-md px-3 py-1.5 text-left hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <span className="sr-only">{label} </span>
-                <Icon aria-hidden className={cn("mt-0.5 size-3.5 shrink-0", tone)} />
-                <span className="min-w-0 flex-1">
-                  <span className="line-clamp-2 text-(length:--work-label) leading-5 text-pretty wrap-anywhere text-foreground/90">
-                    {thread.title}
-                  </span>
-                  <TaskDetail
-                    work={work}
-                    task={task}
-                    time={task === first ? updated : null}
-                    mixed={status.section !== first.status?.section}
-                  />
-                </span>
-              </button>
-            </li>
-          );
-        })}
+        {(open ? tasks : [first]).map((task) => (
+          <TaskRow
+            key={task.thread.id}
+            work={work}
+            project={project}
+            task={task}
+            mixed={task.status?.section !== first.status?.section}
+          />
+        ))}
       </ul>
     </li>
   );
@@ -152,6 +183,12 @@ function Board({ work }: { work: Work }) {
   const { home, overview } = work;
   if (!overview || !home) return null;
   const { rows, ownRequest } = overview;
+  // A single folder already names its workstream. Group its tasks by status instead
+  // of hiding every request but one under a second disclosure for that folder.
+  const single = rows.length === 1 ? rows[0] : null;
+  const direct =
+    single && folderKey(projectFolder(single.project)) === folderKey(home) ? single : null;
+  const entries = direct ? direct.tasks.map((task) => ({ project: direct.project, task })) : rows;
   return (
     <div
       className="min-h-0 flex-1 scroll-pt-10 overflow-y-auto overscroll-contain bg-(--work-rail) px-3 pb-5 [&>:first-child]:mt-4"
@@ -187,7 +224,9 @@ function Board({ work }: { work: Work }) {
         </button>
       ) : null}
       {sections.map((section) => {
-        const matches = rows.filter((row) => row.tasks[0]?.status?.section === section);
+        const matches = entries.filter(
+          (row) => ("task" in row ? row.task : row.tasks[0])?.status?.section === section,
+        );
         const Icon = icons[section];
         if (!matches.length) return null;
         const key = JSON.stringify([folderKey(home), "collapse", section]);
@@ -199,7 +238,9 @@ function Board({ work }: { work: Work }) {
                 type="button"
                 className="relative flex h-9 w-full items-center gap-2 rounded-md px-3 text-(length:--work-label) font-semibold hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring after:absolute after:inset-x-3 after:bottom-0 after:border-b after:border-border"
                 data-work-row
-                data-workspace-focus-default={(!ownRequest && matches[0] === rows[0]) || undefined}
+                data-workspace-focus-default={
+                  (!ownRequest && matches[0] === entries[0]) || undefined
+                }
                 aria-expanded={!closed}
                 onClick={() => work.toggle(key, !closed)}
               >
@@ -211,8 +252,18 @@ function Board({ work }: { work: Work }) {
                     !closed && matches.length === 1 && "sr-only",
                   )}
                 >
-                  {matches.length}
-                  <span> {matches.length === 1 ? <T>workstream</T> : <T>workstreams</T>}</span>
+                  {direct ? (
+                    matches.length === 1 ? (
+                      gt`1 task`
+                    ) : (
+                      gt`${{ count: matches.length }} tasks`
+                    )
+                  ) : (
+                    <>
+                      {matches.length}
+                      <span> {matches.length === 1 ? <T>workstream</T> : <T>workstreams</T>}</span>
+                    </>
+                  )}
                 </span>
                 <ChevronDownIcon
                   className={cn(
@@ -224,9 +275,19 @@ function Board({ work }: { work: Work }) {
             </h3>
             {closed ? null : (
               <ul className="divide-y divide-border/65">
-                {matches.map((row) => (
-                  <Row key={row.project.id} work={work} row={row} />
-                ))}
+                {matches.map((row) =>
+                  "task" in row ? (
+                    <TaskRow
+                      key={row.task.thread.id}
+                      work={work}
+                      project={row.project}
+                      task={row.task}
+                      direct
+                    />
+                  ) : (
+                    <Row key={row.project.id} work={work} row={row} />
+                  ),
+                )}
               </ul>
             )}
           </section>

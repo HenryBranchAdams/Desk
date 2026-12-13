@@ -3,6 +3,7 @@ import type {
   OrchestrationV2RecentRun,
   ThreadId,
   RunId,
+  RuntimeRequestId,
 } from "@t3tools/contracts";
 import { truncate } from "@t3tools/shared/String";
 import { extractMarkdownLinkHrefs, parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
@@ -17,9 +18,11 @@ const MAX_REPLIES = 3;
 const MAX_REFERENCES = 6;
 
 type Activity = OrchestrationV2RecentRun;
-type FileEvent = {
+type RecentEvent = {
   readonly run_id: RunId;
-  readonly type: "approval_request" | "file_change";
+  readonly type: "approval_request" | "file_change" | "user_input_request";
+  readonly request_id: RuntimeRequestId | null;
+  readonly question: string | null;
   readonly status: Activity["changes"][number]["status"];
   readonly decision: string | null;
   readonly path: string | null;
@@ -27,11 +30,18 @@ type FileEvent = {
 };
 
 /** A provider can close a change item successfully even when its approval was declined. */
-function summarizeChanges(events: readonly FileEvent[]) {
+function summarizeChanges(events: readonly RecentEvent[]) {
   const changes: Activity["changes"][number][] = [];
   let incomplete = false;
   let declined = false;
+  let pendingQuestion: Activity["pendingQuestion"];
   for (const event of events) {
+    if (event.type === "user_input_request") {
+      if (!pendingQuestion && event.request_id && event.question) {
+        pendingQuestion = { id: event.request_id, text: truncate(event.question, 240) };
+      }
+      continue;
+    }
     if (event.type === "approval_request") {
       if (event.decision === "decline" || event.decision === "cancel") declined = true;
       if (!event.decision || event.status !== "completed") incomplete = true;
@@ -47,7 +57,7 @@ function summarizeChanges(events: readonly FileEvent[]) {
       ...(event.operation ? { operation: event.operation } : {}),
     });
   }
-  return { changes, declined, incomplete };
+  return { changes, declined, incomplete, ...(pendingQuestion ? { pendingQuestion } : {}) };
 }
 
 export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActivity")(function* (
@@ -138,8 +148,13 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     ORDER BY m.created_at DESC, m.rowid DESC
   `;
   const byReply = Map.groupBy(replies, (reply) => reply.run_id);
-  const events = yield* sql<FileEvent>`
-    SELECT r.run_id, i.type, i.status,
+  const events = yield* sql<RecentEvent>`
+    SELECT r.run_id, i.type, i.status, a.runtime_request_id AS request_id,
+      CASE WHEN i.type = 'user_input_request' AND a.status = 'pending'
+        AND a.kind = 'user_input' AND a.node_id = i.node_id
+        AND json_array_length(i.payload_json, '$.questions') = 1
+        THEN substr(json_extract(i.payload_json, '$.questions[0].question'), 1, 241)
+      END AS question,
       CASE WHEN a.status = 'resolved' THEN json_extract(a.payload_json, '$.decision') END AS decision,
       substr(CASE WHEN c.key IS NULL THEN json_extract(i.payload_json, '$.fileName')
         ELSE json_extract(c.value, '$.path') END, 1, 1025) AS path,
@@ -147,13 +162,13 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     FROM orchestration_v2_projection_runs r
     CROSS JOIN orchestration_v2_projection_turn_items i
     LEFT JOIN orchestration_v2_projection_runtime_requests a
-      ON i.type = 'approval_request' AND a.thread_id = i.thread_id
+      ON i.type IN ('approval_request','user_input_request') AND a.thread_id = i.thread_id
         AND a.runtime_request_id = json_extract(i.payload_json, '$.requestId')
     LEFT JOIN json_each(i.payload_json, '$.changes') c ON c.key <= ${MAX_CHANGES}
     WHERE r.run_id IN ${sql.in(runIds)}
       AND i.rowid IN (
         SELECT rowid FROM orchestration_v2_projection_turn_items
-        WHERE run_id = r.run_id AND type IN ('file_change','approval_request')
+        WHERE run_id = r.run_id AND type IN ('file_change','approval_request','user_input_request')
         ORDER BY ordinal DESC LIMIT 25
       )
     ORDER BY i.ordinal DESC
@@ -168,7 +183,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     const references: string[] = [];
     const earlierCitations: NonNullable<Activity["earlierCitations"]>[number][] = [];
     const seen = new Set<string>();
-    function collect(text: string | null, earlier?: string) {
+    function collect(text: string | null, paths: string[], earlier?: string) {
       if (!text) return;
       if (text.length > MAX_TEXT) referencesTruncated = true;
       for (const href of extractMarkdownLinkHrefs(text.slice(0, MAX_TEXT))) {
@@ -182,12 +197,14 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
         seen.add(file.path);
         if (earlier)
           earlierCitations.push({ path: file.path, citedAt: DateTime.makeUnsafe(earlier) });
-        else references.push(file.path);
+        else paths.push(file.path);
       }
     }
     for (const reply of messages.slice(0, MAX_REPLIES))
-      collect(reply.text, reply === latest ? undefined : reply.created_at);
-    collect(run.prompt);
+      collect(reply.text, references, reply === latest ? undefined : reply.created_at);
+    // Keep only uncited inputs here. An attachment isn't evidence the agent read it.
+    const requestFiles: string[] = [];
+    collect(run.prompt, requestFiles);
     const records = byRun.get(run.run_id) ?? [];
     const summary = summarizeChanges(records);
     const row = result.get(run.thread_id);
@@ -211,6 +228,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       completedAt: run.completed_at ? DateTime.makeUnsafe(run.completed_at) : null,
       replyAt: latest ? DateTime.makeUnsafe(latest.created_at) : null,
       references,
+      ...(requestFiles.length ? { requestFiles } : {}),
       ...(referencesTruncated ? { referencesTruncated: true as const } : {}),
       ...(earlierCitations.length ? { earlierCitations } : {}),
       ...summary,

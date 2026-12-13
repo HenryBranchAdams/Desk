@@ -4565,7 +4565,11 @@ export const OrchestrationV2RecentRun = Schema.Struct({
   replyAt: Schema.NullOr(Schema.DateTimeUtc),
   /** A short excerpt only on the newest complete result. */
   replyExcerpt: Schema.optionalKey(Schema.String),
+  /** Preview one still-pending question only. Match its id to the live shell before display. */
+  pendingQuestion: Schema.optionalKey(Schema.Struct({ id: RuntimeRequestId, text: Schema.String })),
   references: Schema.Array(Schema.String),
+  /** Files provided with the request but never linked by the agent. */
+  requestFiles: Schema.optionalKey(Schema.Array(Schema.String)),
   /** Citation limits need not invalidate independently recorded file changes. */
   referencesTruncated: Schema.optionalKey(Schema.Literal(true)),
   /** Earlier recommendations can precede the final acknowledgement in the same run. */

@@ -1,3 +1,4 @@
+import { groupBy } from "effect/Array";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import type {
@@ -86,6 +87,15 @@ export function activityScope({ home, activeRef, streams }: Navigation) {
   );
 }
 
+/** The selected question can change between a metadata read and the next shell event. */
+export function questionPreview(
+  request: Task["thread"]["source"]["pendingRuntimeRequest"],
+  runs: readonly Run[] | undefined,
+) {
+  if (request?.kind !== "user_input" || request.userOnly) return;
+  return runs?.find((run) => run.pendingQuestion?.id === request.id)?.pendingQuestion?.text;
+}
+
 /** Visit marks intentionally bypass the quiet shells used for live navigation. */
 export function newActivity(tasks: readonly Task[], shells: readonly Task["thread"][]) {
   const environment = tasks[0]?.thread.environmentId;
@@ -124,6 +134,7 @@ type FileRecord = {
   readonly absolute: string;
   readonly change: Run["changes"][number] | null;
   readonly observedAt: number | null;
+  readonly fromRequest: boolean;
 };
 
 /** A file mention is evidence, never a write. Keep the most recent record of each kind per task. */
@@ -140,6 +151,7 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
         name: string,
         change: FileRecord["change"],
         observed = change ? run.completedAt : run.replyAt,
+        fromRequest = false,
       ) {
         if (isNetworkPath(name) || /[\0-\x1f]/.test(name)) return;
         const path = workpaperPath(name, root);
@@ -150,8 +162,16 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
         const prior = seen.get(key);
         // A follow-up can name the same source before it has a reply. It must not
         // hide a dated recommendation or erase its warning during an approval.
-        if (prior !== undefined && (change || !observed || records[prior]?.observedAt !== null))
-          return;
+        if (prior !== undefined) {
+          const saved = records[prior]!;
+          // A later prompt alone cannot supersede an agent's dated recommendation.
+          if (
+            change ||
+            !observed ||
+            (saved.observedAt !== null && (!saved.fromRequest || fromRequest))
+          )
+            return;
+        }
         const index = prior ?? records.length;
         seen.set(key, index);
         records[index] = {
@@ -161,10 +181,13 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
           absolute,
           change,
           observedAt: observed ? DateTime.toEpochMillis(observed) : null,
+          fromRequest,
         };
       }
       for (const ref of run.references) add(ref, null);
       for (const { path, citedAt } of run.earlierCitations ?? []) add(path, null, citedAt);
+      for (const name of run.requestFiles ?? [])
+        add(name, null, run.replyAt ? run.requestedAt : null, true);
       for (const change of run.changes) add(change.path, change);
     }
   }
@@ -245,6 +268,35 @@ export function assessFiles(records: readonly FileRecord[], stats: Stats, checki
 
 export type AssessedFile = ReturnType<typeof assessFiles>[number];
 
+export function needsReview(file: AssessedFile) {
+  return file.state === "changed" || file.state === "conflict" || file.state === "missing";
+}
+
+export function byLocation(files: readonly AssessedFile[], perTask = false) {
+  const entries = new Map<string, AssessedFile>();
+  for (const file of files) {
+    const path = normalizeProjectPathForComparison(file.absolute);
+    const { environmentId, id } = file.task.thread;
+    const key = JSON.stringify([environmentId, path, perTask ? id : null]);
+    if (!entries.has(key) || file.state === "conflict") entries.set(key, file);
+  }
+  return [...entries.values()];
+}
+
+/** Keep every affected task reachable without repeating a shared warning for each one. */
+export function fileGroups(files: readonly AssessedFile[]) {
+  return Object.values(
+    groupBy(files, (file) =>
+      JSON.stringify([
+        file.task.thread.environmentId,
+        normalizeProjectPathForComparison(file.absolute),
+        file.state,
+        needsReview(file) ? null : [file.task.thread.id, !!file.change],
+      ]),
+    ),
+  );
+}
+
 /** A warning for an approval must belong to the active run, never an earlier request. */
 export function competingWrite(file: AssessedFile, thread: Task["thread"]) {
   return (
@@ -275,6 +327,14 @@ export function reviewOutcome(run: Run, files: readonly AssessedFile[]) {
   if (files.some((file) => file.state === "changed")) return "changed";
   if (
     run.incomplete ||
+    // A valid local link can't vouch for other references outside this checkout.
+    // Independently recorded writes still stand on their own.
+    (run.changes.length > 0
+      ? !files.some((file) => file.change)
+      : files.length <
+        run.references.length +
+          (run.earlierCitations?.length ?? 0) +
+          (run.requestFiles?.length ?? 0)) ||
     run.changes.some((change) => change.status !== "completed") ||
     files.some((file) => file.state === "unconfirmed")
   )

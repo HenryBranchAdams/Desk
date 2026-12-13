@@ -1,11 +1,14 @@
 import type { OrchestrationV2RecentRun } from "@t3tools/contracts";
 import {
   assessFiles,
+  byLocation,
+  fileGroups,
   canReportRun,
   competingWrite,
   reviewOutcome,
   fileRecords,
   hasNewActivity,
+  questionPreview,
   type Stats,
   type Task,
 } from "./workActivity";
@@ -18,7 +21,14 @@ import type {
   ThreadRunSummary,
   ThreadRuntimeSummary,
 } from "@t3tools/client-runtime/state/models";
-import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
+import {
+  EnvironmentId,
+  ProjectId,
+  ProviderInstanceId,
+  RunId,
+  RuntimeRequestId,
+  ThreadId,
+} from "@t3tools/contracts";
 import { describe, expect, it } from "vite-plus/test";
 import { makeThreadFixture } from "~/test-fixtures";
 import {
@@ -469,6 +479,27 @@ describe("Work activity", () => {
       state,
     ).map((f) => f.state);
 
+  it("shows one warning with both conversations for the same file under nested roots", () => {
+    const parent = { ...second, project: close, thread: task(close, "briefing") };
+    const records = fileRecords(
+      [parent, first],
+      new Map([
+        [parent.thread.id, [{ ...report, references: ["Owners/Statement.csv"] }]],
+        [first.thread.id, [report]],
+      ]),
+    );
+    const changed = assessFiles(records, stats).filter((row) => row.state === "changed");
+    expect(changed.map((row) => row.path)).toEqual(["Owners/Statement.csv", "Statement.csv"]);
+    expect(fileGroups(byLocation(changed, true))).toEqual([changed]);
+    const other = {
+      ...changed[0]!,
+      task: { ...first, project: away, thread: task(away, "review") },
+    };
+    expect(fileGroups(byLocation([...changed, other], true))).toHaveLength(2);
+    const [mixed] = fileGroups([changed[0]!, { ...changed[1]!, fromRequest: true }]);
+    expect(mixed?.map((entry) => entry.fromRequest)).toEqual([false, true]);
+  });
+
   it("retains warnings but withholds positive file checks until a refresh finishes", () => {
     const records = fileRecords([first], new Map([[first.thread.id, [report]]]));
     expect(assessFiles(records, stats, true).map((f) => f.state)).toEqual([
@@ -522,6 +553,20 @@ describe("Work activity", () => {
     expect(assessFiles(earlierUse, missing).map((f) => f.state)).toEqual(["pending", "missing"]);
   });
 
+  it("shows only the exact open question, never a prior or user-only request", () => {
+    const id = RuntimeRequestId.make("current");
+    const request = { id, kind: "user_input" as const, createdAt: reply };
+    const runs = [{ ...report, pendingQuestion: { id, text: "Which date?" } }];
+    expect(questionPreview(request, runs)).toBe("Which date?");
+    expect(
+      questionPreview({ ...request, id: RuntimeRequestId.make("different") }, runs),
+    ).toBeUndefined();
+    expect(questionPreview({ ...request, userOnly: true }, runs)).toBeUndefined();
+    expect(questionPreview({ ...request, kind: "file-change" }, runs)).toBeUndefined();
+    expect(questionPreview(null, runs)).toBeUndefined();
+    expect(questionPreview(request, [report])).toBeUndefined();
+  });
+
   it("keeps an earlier citation date when a final acknowledgement follows a source edit", () => {
     expect(
       assess({
@@ -550,11 +595,66 @@ describe("Work activity", () => {
     ).toBeNull();
   });
 
+  it("distinguishes unlinked replies from references and writes that could not be checked", () => {
+    const plain = { ...report, changes: [], references: [], replyExcerpt: "Done." };
+    expect(reviewOutcome(plain, [])).toBeNull();
+    const mixed = {
+      ...plain,
+      replyAt: DateTime.makeUnsafe(now),
+      references: ["Draft.md", "../Elsewhere/draft.md"],
+    };
+    const records = fileRecords([first], new Map([[first.thread.id, [mixed]]]));
+    const inside = assessFiles(records, stats);
+    expect(inside.map((entry) => entry.state)).toEqual(["source"]);
+    expect(reviewOutcome(mixed, inside)).toBe("unconfirmed");
+    expect(reviewOutcome({ ...plain, references: ["../Elsewhere/draft.md"] }, [])).toBe(
+      "unconfirmed",
+    );
+    expect(reviewOutcome({ ...plain, changes: report.changes }, [])).toBe("unconfirmed");
+    expect(
+      reviewOutcome({ ...plain, earlierCitations: [{ path: "/outside", citedAt: reply }] }, []),
+    ).toBe("unconfirmed");
+  });
+
   it("does not repeat recommendations when source checks are unavailable", () => {
     const run = { ...report, changes: [], replyExcerpt: "Proceed." };
     const records = fileRecords([first], new Map([[first.thread.id, [run]]]));
     expect(reviewOutcome(run, assessFiles(records, new Map()))).toBe("unconfirmed");
     expect(reviewOutcome(run, assessFiles(records, stats))).toBe("changed");
+  });
+
+  it("keeps an uncited input distinct and checks the time it was supplied", () => {
+    const request = {
+      ...report,
+      changes: [],
+      references: [],
+      requestFiles: ["Statement.csv"],
+    };
+    const records = fileRecords([first], new Map([[first.thread.id, [request]]]));
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ fromRequest: true, observedAt: Date.parse(earlier) });
+    const beforeReply: Stats = new Map([
+      [owners.workspaceRoot + "/Statement.csv", file("2026-05-01T11:10:00Z")],
+    ]);
+    expect(reviewOutcome(request, assessFiles(records, beforeReply))).toBe("changed");
+    expect(reviewOutcome(request, [])).toBe("unconfirmed");
+    expect(
+      assess(request, new Map([[owners.workspaceRoot + "/Statement.csv", file(earlier)]])),
+    ).toEqual(["source"]);
+
+    // Repeating a file in a later request isn't evidence the agent reconsidered it.
+    const followUp = {
+      ...request,
+      runId: RunId.make("r2"),
+      requestedAt: DateTime.makeUnsafe(now),
+      replyAt: DateTime.makeUnsafe(now),
+    };
+    const history = fileRecords([first], new Map([[first.thread.id, [followUp, report]]]));
+    expect(history[0]).toMatchObject({
+      fromRequest: false,
+      observedAt: DateTime.toEpochMillis(reply),
+    });
+    expect(assessFiles(history, stats)[0]?.state).toBe("changed");
   });
 
   it("keeps the warning while the same source is attached to a pending request", () => {

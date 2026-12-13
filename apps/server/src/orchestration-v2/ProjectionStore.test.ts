@@ -1839,7 +1839,8 @@ it.effect(
           completedAt: now,
           changes: [{ path: "note.md", operation: "create", status: "completed" }],
           replyAt: now,
-          references: ["ledger data.csv", "source.csv"],
+          references: ["ledger data.csv"],
+          requestFiles: ["source.csv"],
           declined: true,
           incomplete: false,
         },
@@ -1865,6 +1866,7 @@ it.effect(
         ?.recentRuns?.[0];
       assert.deepEqual(after?.earlierCitations, [{ path: "ledger data.csv", citedAt: now }]);
       assert.deepEqual(after?.references, ["source.csv"]);
+      assert.isUndefined(after?.requestFiles);
       assert.deepEqual(after?.replyAt, later);
 
       for (const text of [
@@ -3763,7 +3765,7 @@ it.effect("SQL snapshot windows keep cards for requests still pending", () =>
             status: "running",
             type: "user_input_request",
             requestId: request("question:pending", nodeId, "user_input").id,
-            questions: [question],
+            questions: [{ ...question, initialAnswer: "Not for the overview" }],
           },
           {
             ...itemBase(runId, nodeId, "approval:pending"),
@@ -3811,6 +3813,32 @@ it.effect("SQL snapshot windows keep cards for requests still pending", () =>
           occurredAt: now,
           payload: item,
         });
+      }
+      if (turn === 1) {
+        const link = (yield* store.getThreadLinkMetadata([threadId], true))[threadId];
+        const preview = link?.recentRuns?.[0];
+        assert.deepEqual(preview?.pendingQuestion, {
+          id: request("question:pending", nodeId, "user_input").id,
+          text: "Which scope?",
+        });
+        assert.isFalse(JSON.stringify(preview).includes("Not for the overview"));
+        const card = items.find((item) => item.type === "user_input_request")!;
+        // The first question of a saved form might already have an answer on this client.
+        yield* store.apply({
+          id: EventId.make("event:pending-request-window:form"),
+          type: "turn-item.updated",
+          threadId,
+          runId,
+          nodeId,
+          driver,
+          occurredAt: now,
+          payload: {
+            ...card,
+            questions: [...card.questions, { ...card.questions[0]!, id: "level" }],
+          },
+        });
+        const form = (yield* store.getThreadLinkMetadata([threadId], true))[threadId];
+        assert.isUndefined(form?.recentRuns?.[0]?.pendingQuestion);
       }
     }
 

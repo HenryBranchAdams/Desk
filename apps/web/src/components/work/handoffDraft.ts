@@ -13,7 +13,12 @@ import {
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
+import { isElementOfAnyWindow } from "~/lib/ownerWindow";
+import {
+  selectActiveRightPanelSurface,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "~/rightPanelStore";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
@@ -93,6 +98,30 @@ export function appendRequest(editor: ChatComposerHandle | null, text: string) {
 export function localSource(path: string, root: string | undefined) {
   const relative = root && workpaperPath(path, root);
   return root && relative ? resolveWorkspaceFilePath(relative, root) : null;
+}
+
+/** Read a quote only on an explicit handoff. Selections can survive switching tabs or tasks. */
+export function documentSelection(work: Pick<Work, "activeRef" | "fileRoot">, owner: Document) {
+  const ref = work.activeRef;
+  const selection = owner.getSelection();
+  if (!ref || !work.fileRoot || !selection || selection.isCollapsed || selection.rangeCount !== 1)
+    return;
+  const file = selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, ref);
+  if (file?.kind !== "file" || file.attachment) return;
+  const path = workpaperPath(file.relativePath, work.fileRoot);
+  if (!path) return;
+  const node = selection.getRangeAt(0).commonAncestorContainer;
+  const element = isElementOfAnyWindow(node) ? node : node.parentElement;
+  const panel = element?.closest<HTMLElement>("[data-work-document]");
+  if (
+    !panel?.getClientRects().length ||
+    panel.dataset.workDocument !==
+      JSON.stringify([ref.environmentId, ref.threadId, file.relativePath]) ||
+    element?.closest("input, textarea, button, [contenteditable=true]")
+  )
+    return;
+  const text = selection.toString();
+  if (text.trim()) return { document: path, selection: text };
 }
 
 export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefined) {

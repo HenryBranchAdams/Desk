@@ -2092,6 +2092,11 @@ function FilePreviewPanelContent({
       ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <div
+          data-work-document={
+            work && relativePath && !attachment && !isHostFile
+              ? JSON.stringify([environmentId, threadRef.threadId, relativePath])
+              : undefined
+          }
           className={cn("min-w-0 flex-1 flex-col overflow-hidden", previewPath ? "flex" : "hidden")}
         >
           {mayOpenEditor ? (

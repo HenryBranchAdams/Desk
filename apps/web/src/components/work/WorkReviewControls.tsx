@@ -1,5 +1,6 @@
 import { groupBy } from "effect/Array";
 import { useQuietThreadProjection } from "~/state/entities";
+import { documentSelection } from "./handoffDraft";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { T, useGT } from "gt-react";
 import {
@@ -48,8 +49,18 @@ export function Delegate({
       size="sm"
       variant={compact || document ? "ghost" : "default"}
       aria-label={document ? gt`Delegate with this file` : gt`Delegate`}
-      title={document ? gt`Delegate with this file` : gt`Delegate`}
-      onClick={() => work.setHandoff(document ? { document } : {})}
+      aria-description={document}
+      title={document ? gt`Delegate with this file` + " · " + document : gt`Delegate`}
+      onMouseDown={(event) => {
+        if (document && !event.currentTarget.ownerDocument.getSelection()?.isCollapsed)
+          event.preventDefault();
+      }}
+      onClick={(event) => {
+        const quote = document && documentSelection(work, event.currentTarget.ownerDocument);
+        work.setHandoff(
+          quote && quote.document === document ? quote : document ? { document } : {},
+        );
+      }}
     >
       <ListPlusIcon />
       <span className={compact ? "hidden @2xl:inline" : document ? "max-sm:hidden" : undefined}>

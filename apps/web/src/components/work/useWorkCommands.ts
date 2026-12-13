@@ -5,12 +5,15 @@ import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { type CommandHandlers, registerCommands, registerMenuAction } from "~/shortcuts/dispatcher";
 import type { Work } from "./WorkContext";
 import type { WorkCommand } from "./WorkPaletteItems";
+import { useOwnerWindow } from "~/lib/ownerWindow";
+import { documentSelection } from "./handoffDraft";
 import { nextDecision, openTask } from "./WorkReviewControls";
 
 /** Register the same live actions for T3's shortcut dispatcher and the palette. */
 export function useWorkCommands(work: Work, blocked: boolean) {
   // A file check or a visit mark must not reorder native shortcut scopes. Only
   // register again when a command becomes available or leaves the palette.
+  const view = useOwnerWindow();
   const current = useStableCallback(() => work);
   const enabled = !!work.home && !blocked && !work.modalOpen && !work.handoff;
   const canDelegate = work.live && !work.readOnly && work.view !== "delegate";
@@ -31,7 +34,11 @@ export function useWorkCommands(work: Work, blocked: boolean) {
     add("work.catchUp", () => current().openReport("updates"));
     add("work.decisions", () => current().openReport("decisions"));
     add("work.deliverables", () => current().openReport("files"));
-    if (canDelegate) add("work.delegate", () => current().setHandoff({}));
+    if (canDelegate)
+      add("work.delegate", () => {
+        const work = current();
+        work.setHandoff(documentSelection(work, view.document) ?? {});
+      });
     if (hasNext)
       add("work.nextDecision", () => {
         const work = current();
@@ -63,5 +70,5 @@ export function useWorkCommands(work: Work, blocked: boolean) {
     return () => {
       for (const remove of dispose) remove();
     };
-  }, [current, enabled, canDelegate, hasNext]);
+  }, [current, enabled, canDelegate, hasNext, view]);
 }

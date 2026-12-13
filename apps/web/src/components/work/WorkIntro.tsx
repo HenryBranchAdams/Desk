@@ -197,7 +197,6 @@ export function WorkIntro({ work, composer }: WorkProps) {
           {fileDisplayName(file)}
         </WorkHeadline>
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {paper ? <Delegate work={work} document={paper} /> : null}
           {other || (shown && selected?.kind === "file") ? null : (
             <Button size="sm" variant="outline" onClick={() => work.openEvidence(file)}>
               <FileTextIcon />
@@ -242,6 +241,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
               </Button>
             </WorkFileHint>
           )}
+          {paper ? <Delegate work={work} document={paper} /> : null}
           {tasks.length ? (
             <Menu>
               <MenuTrigger render={<Button size="sm" variant="ghost" />}>

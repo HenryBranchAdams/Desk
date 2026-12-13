@@ -64,6 +64,17 @@ export function taskResult(work: Work, thread: WorkTask["thread"], detail?: Thre
   return { warning, output, excerpt } as const;
 }
 
+/** Keep the outcome with a task link even when the user supplies a custom note. */
+export function returnOutcome(work: Work, thread: WorkTask["thread"], detail?: ThreadStructure) {
+  const status = thread.latestRun?.status;
+  if (status === "interrupted" || status === "cancelled") return "stopped";
+  if (status === "failed") return "failed";
+  const result = taskResult(work, thread, detail);
+  if (result.warning) return result.warning;
+  const run = latestActivity(work, thread);
+  return !run || run.referencesTruncated ? "unconfirmed" : null;
+}
+
 export function taskAppearance(
   work: Work,
   thread: WorkTask["thread"],
@@ -112,6 +123,7 @@ export function useLabels() {
     plan: gt`Review plan`,
     limited: gt`Usage limit reached`,
     failed: gt`Run failed`,
+    stopped: gt`Run stopped`,
     waiting: gt`Waiting`,
     reconnecting: gt`Reconnecting`,
     connecting: gt`Connecting`,

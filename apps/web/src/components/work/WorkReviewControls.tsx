@@ -17,7 +17,7 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { Work } from "./WorkContext";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { matchesThread, taskRef, type WorkTask } from "./workRollup";
-import type { AssessedFile } from "./workActivity";
+import { canReportRun, type AssessedFile } from "./workActivity";
 
 export function openTask(work: Work, task: WorkTask, path?: string) {
   work.openReport(null);
@@ -69,7 +69,7 @@ export function ReturnResult({ work }: { work: Work }) {
     work.coordinator ||
     work.readOnly ||
     !work.live ||
-    work.thread.latestRun?.status !== "completed"
+    !canReportRun(work.thread.latestRun?.status)
   )
     return null;
   const initial = detail?.projection.runs.find((run) => run.ordinal === 1);

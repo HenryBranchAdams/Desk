@@ -212,7 +212,7 @@ function result(
   return "recorded";
 }
 
-export function assessFiles(records: readonly FileRecord[], stats: Stats) {
+export function assessFiles(records: readonly FileRecord[], stats: Stats, checking = false) {
   const byPath = new Map<string, FileRecord[]>();
   for (const file of records) {
     const key = normalizeProjectPathForComparison(file.absolute);
@@ -224,11 +224,26 @@ export function assessFiles(records: readonly FileRecord[], stats: Stats) {
     const stat = stats.get(file.absolute);
     const others = byPath.get(normalizeProjectPathForComparison(file.absolute));
     const competing = !!file.change && !!others?.some((other) => overlaps(file, other));
-    return { ...file, modifiedAt: stat?.mtimeMs, state: result(file, stat, competing) } as const;
+    const state = result(file, stat, competing);
+    // Keep a known warning in place while rechecking the same scope. Never promote
+    // an older observation to confirmation of an output or a current source.
+    if (checking && (state === "source" || state === "recorded"))
+      return { ...file, modifiedAt: undefined, state: "unconfirmed" as const };
+    return { ...file, modifiedAt: stat?.mtimeMs, state } as const;
   });
 }
 
 export type AssessedFile = ReturnType<typeof assessFiles>[number];
+
+/** A task link can bring a failure back for review, even if there is no output. */
+export function canReportRun(status: Run["status"] | undefined) {
+  return (
+    status === "completed" ||
+    status === "failed" ||
+    status === "cancelled" ||
+    status === "interrupted"
+  );
+}
 
 /** Only the latest run can speak for the task. Never repeat a recommendation next to
  * evidence that invalidates it, or mistake the agent's prose for a successful write. */

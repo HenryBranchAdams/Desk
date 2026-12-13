@@ -31,6 +31,8 @@ import { FileGlyph } from "./WorkFiles";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { WorkPath } from "./WorkPath";
 import { needsReview, openTask } from "./WorkReviewControls";
+import { returnOutcome, useLabels } from "./WorkTask";
+import { canReportRun } from "./workActivity";
 import { DestinationPicker, WorkInFolder } from "./WorkInFolder";
 import {
   addResultToDraft,
@@ -123,9 +125,15 @@ export function WorkHandoff({
   const affected = work.reviewState.files.find(
     (file) => matchesThread(file.task.thread, work.activeRef) && needsReview(file),
   );
+  const labels = useLabels();
+  const status = thread?.latestRun?.status;
   const resultChanged =
-    !!input.returnTo &&
-    (thread?.latestRun?.status !== "completed" || sources.runId !== thread.latestRun.runId);
+    !!input.returnTo && (!canReportRun(status) || sources.runId !== thread?.latestRun?.runId);
+  const note =
+    input.returnTo && thread && !resultChanged
+      ? returnOutcome(work, thread, detail?.projection)
+      : null;
+  const outcome = note && labels[note];
   const reviewNote = affected
     ? gt`Check the source again before relying on this result. Keep all actions on hold.`
     : gt`Please review this result before taking any further action.`;
@@ -217,7 +225,7 @@ export function WorkHandoff({
       if (input.returnTo) {
         if (!thread || !destination) return;
         if (!blocked) {
-          const message = [body || reviewNote, ...context].join("\n\n");
+          const message = [outcome, body || reviewNote, ...context].filter(Boolean).join("\n\n");
           if (!addResultToDraft(input.returnTo, taskRef(thread), thread.title, message)) {
             setError(gt`Could not add the link. Your draft is unchanged.`);
             return;
@@ -317,8 +325,7 @@ export function WorkHandoff({
           <DialogDescription>
             {input.returnTo ? (
               <T>
-                Add the result to the linked conversation as an unsent draft. Existing text stays in
-                place.
+                Add a note and a task link to the original conversation. Your draft stays unsent.
               </T>
             ) : subagent ? (
               <T>
@@ -403,6 +410,11 @@ export function WorkHandoff({
               </p>
             ) : (
               <>
+                {outcome ? (
+                  <p className="text-sm font-medium text-warning-foreground" role="status">
+                    {outcome}
+                  </p>
+                ) : null}
                 {affected ? (
                   <p
                     className="text-(length:--work-label) wrap-anywhere text-warning-foreground"

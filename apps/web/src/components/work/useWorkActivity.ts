@@ -27,6 +27,7 @@ import {
 
 type Snapshot = {
   key: string;
+  signal: AbortSignal;
   scope: string;
   activity: Activity;
   links: ReadonlyMap<ThreadId, ScopedThreadRef>;
@@ -120,7 +121,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
         });
       }
     }
-    if (!signal.aborted) setSnapshot({ key, scope, activity, stats, links, unavailable });
+    if (!signal.aborted) setSnapshot({ key, signal, scope, activity, stats, links, unavailable });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding host reads on a scope, connection, permission or run change.
   useEffect(() => {
@@ -135,11 +136,13 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   }, [key, load, onFocus]);
 
   const recent = snapshot?.scope === scope ? snapshot : null;
-  const current = recent?.key === key ? recent : null;
+  // A reconnect or a quick trip to another folder can reuse the same key.
+  // Its previous request was retired even if none of the threads changed.
+  const current = recent?.key === key && !recent.signal.aborted ? recent : null;
   // Approval outcomes remain meaningful across a refresh. A file still needs a fresh stat
   // before we count it as a deliverable.
   const activity: Activity = recent?.activity ?? new Map();
-  const files = assessFiles(fileRecords(selected, activity), current?.stats ?? new Map());
+  const files = assessFiles(fileRecords(selected, activity), recent?.stats ?? new Map(), !current);
 
   function readerRevision(surface: RightPanelSurface | null | undefined, mutation: string | null) {
     if (!recent || surface?.kind !== "file" || surface.attachment || !navigation.fileRoot)

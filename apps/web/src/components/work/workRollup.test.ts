@@ -1,6 +1,7 @@
 import type { OrchestrationV2RecentRun } from "@t3tools/contracts";
 import {
   assessFiles,
+  canReportRun,
   reviewOutcome,
   fileRecords,
   hasNewActivity,
@@ -413,6 +414,21 @@ describe("Work updates", () => {
 });
 
 describe("Work activity", () => {
+  it("can report stopped work but never an active or rolled-back result", () => {
+    for (const status of ["failed", "cancelled", "interrupted", "completed"] as const)
+      expect(canReportRun(status)).toBe(true);
+    for (const status of [
+      "waiting",
+      "starting",
+      "running",
+      "preparing",
+      "queued",
+      "rolled_back",
+      undefined,
+    ] as const)
+      expect(canReportRun(status)).toBe(false);
+  });
+
   it("uses a complete opening sentence only for an exact native truncated seed", () => {
     const request =
       "Read the event brief and name one constraint. Do not edit files or run commands.";
@@ -451,6 +467,19 @@ describe("Work activity", () => {
       fileRecords([first], new Map([[first.thread.id, [{ ...report, ...patch }]]])),
       state,
     ).map((f) => f.state);
+
+  it("retains warnings but withholds positive file checks until a refresh finishes", () => {
+    const records = fileRecords([first], new Map([[first.thread.id, [report]]]));
+    expect(assessFiles(records, stats, true).map((f) => f.state)).toEqual([
+      "changed",
+      "unconfirmed",
+    ]);
+    const missing: Stats = new Map([[records[0]!.absolute, null]]);
+    expect(assessFiles(records, missing, true)[0]?.state).toBe("missing");
+    const current: Stats = new Map([[records[0]!.absolute, file(earlier)]]);
+    expect(assessFiles(records, current)[0]?.state).toBe("source");
+    expect(assessFiles(records, current, true)[0]?.state).toBe("unconfirmed");
+  });
 
   it("dates sources by reply, dates writes by completed run and leaves unavailable facts unknown", () => {
     expect(assess({})).toEqual(["changed", "recorded"]);

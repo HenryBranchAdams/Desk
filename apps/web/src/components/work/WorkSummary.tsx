@@ -40,6 +40,7 @@ export function WorkPostscript({ work }: { work: Work }) {
           >
             {work.activity ? <T>Hide activity</T> : <T>Show activity</T>}
           </Button>
+          <ReturnResult work={work} />
         </div>
       </div>
     );

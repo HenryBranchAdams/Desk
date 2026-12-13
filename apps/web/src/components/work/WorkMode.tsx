@@ -1,6 +1,7 @@
 import { useGT } from "gt-react";
 import { AuthFilesystemWriteScope } from "@t3tools/contracts";
 import { useEnvironmentScope } from "~/state/session";
+import { WorkPaperLinks as PaperLinks } from "./WorkPaperLinks";
 import { WorkNote } from "./WorkNote";
 import type { Note } from "./reviewRecord";
 import { WorkReport, type Report } from "./WorkReport";
@@ -25,6 +26,7 @@ const ui = {
   Intro,
   Destination,
   ReaderControls,
+  PaperLinks,
   Panel,
   Drawer,
   Summary,

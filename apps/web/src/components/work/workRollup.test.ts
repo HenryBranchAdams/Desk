@@ -40,6 +40,7 @@ import {
   workDraftKey,
   workpaperPath,
   linkedFiles,
+  paperLinks,
   owningProject,
   parentFolder,
   projectFolder,
@@ -226,6 +227,30 @@ describe("physical folder ownership", () => {
     ]) {
       expect(workpaperPath(path, "/Team")).toBeNull();
     }
+  });
+
+  it("checks the first hop of a workpaper after moving the whole folder, without following URLs", () => {
+    const text = [
+      "[Policy](../Policies/Funding%20terms.md#hold)",
+      "[Statement](./Statement.csv)",
+      "[Also](Statement.csv#L3)",
+      "[Web](https://example.com/elsewhere.md)",
+      "[Private](../../Staff/list.csv)",
+      "[Agent says](/Team/Policy.md)",
+      "[Remote](//team/share.csv)",
+      "[Self](./Review.md)",
+      "`[Sample](./Unrelated.csv)`",
+    ].join("\n");
+    const root = "/Relocated/Office";
+    expect(paperLinks(text, root + "/Close/Review.md", root)).toEqual({
+      paths: [root + "/Policies/Funding terms.md", root + "/Close/Statement.csv"],
+      limited: false,
+    });
+    const links = Array.from({ length: 30 }, (_, i) => "[Bill](./invoice-" + i + ".pdf)").join(" ");
+    const batch = paperLinks(links, root + "/Close/Review.md", root);
+    expect(batch.paths).toHaveLength(16);
+    expect(batch.limited).toBe(true);
+    expect(paperLinks(text, "/Office/Close/Review.md", root).paths).toEqual([]);
   });
 
   it("offers only distinct links from the actual checkout as automatic evidence", () => {

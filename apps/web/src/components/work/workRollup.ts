@@ -31,6 +31,7 @@ import {
 } from "@t3tools/shared/path";
 import {
   extractMarkdownLinkHrefs,
+  resolveMarkdownFileLink,
   resolveMarkdownFileLinkTarget,
 } from "@t3tools/shared/markdownLinks";
 import * as DateTime from "effect/DateTime";
@@ -232,6 +233,36 @@ export function linkedFiles(text: string, cwd: string) {
     if (path) paths.add(path);
   }
   return [...paths];
+}
+
+/** Inspect only direct, local Markdown links in the visible document. Never follow
+ * another document or contact a URL. The same paths are offered, unchecked, at handoff. */
+export function paperLinks(text: string, absolute: string, scope: string) {
+  const file = workpaperPath(absolute, scope);
+  if (!file || isNetworkPath(scope)) return { paths: [], limited: false };
+  const parent = fileBreadcrumbParent(file);
+  const base = parent ? resolveWorkspaceFilePath(parent, scope) : scope;
+  const files = new Set<string>();
+  const max = 65536;
+  let limited = text.length > max;
+  for (const href of extractMarkdownLinkHrefs(text.slice(0, max))) {
+    const link = resolveMarkdownFileLink(href, scope, base);
+    if (!link || isHostPath(link.sourcePath) || isNetworkPath(link.sourcePath)) continue;
+    const path = link.position.path;
+    if (
+      path === absolute ||
+      path.length > 4096 ||
+      /[\0-\x1f]/.test(path) ||
+      !workpaperPath(path, scope)
+    )
+      continue;
+    files.add(path);
+    if (files.size > 16) {
+      limited = true;
+      break;
+    }
+  }
+  return { paths: Array.from(files).slice(0, 16), limited };
 }
 
 function classify(thread: EnvironmentThreadShell, now: string) {

@@ -25,6 +25,20 @@ export function WorkSidebar() {
   return work ? <work.ui.Sidebar work={work} /> : null;
 }
 
+/** The existing preview owns the document; Work only checks links in what is on screen. */
+export function WorkDocumentLinks({
+  threadRef,
+  ...props
+}: {
+  threadRef: ScopedThreadRef;
+  path: string;
+  contents: string;
+  revision: number;
+}) {
+  const work = useThreadWork(threadRef);
+  return work ? <work.ui.PaperLinks work={work} {...props} /> : null;
+}
+
 export function useWork() {
   return useContext(WorkContext);
 }

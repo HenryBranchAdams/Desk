@@ -24,7 +24,8 @@ import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
 import type { Work } from "./WorkContext";
 import type { Handoff } from "./WorkMode";
-import { linkedFiles, matchesThread, workpaperPath } from "./workRollup";
+import { getProjectFileContents } from "../files/projectFilesQueryState";
+import { linkedFiles, matchesThread, paperLinks, workpaperPath } from "./workRollup";
 
 export function proposedFile(name: string, root: string) {
   if (
@@ -184,6 +185,20 @@ export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefin
   const document = input.document && localSource(input.document, fileRoot);
   const chosen = input.returnTo ? outputs : document ? [document] : [];
   const paths = new Set([...chosen, ...outputs]);
+  // A feedback note carries references of its own. Offer the open document's
+  // direct links without including or reading any of them by default.
+  if (
+    activeRef &&
+    document &&
+    fileRoot &&
+    input.document &&
+    /\.(?:md|markdown|mdx)$/i.test(document)
+  ) {
+    const text = getProjectFileContents(activeRef.environmentId, fileRoot, input.document);
+    if (text)
+      for (const file of paperLinks(text, document, work.workspaceRoot ?? fileRoot).paths)
+        paths.add(file);
+  }
   for (const name of [
     ...tabs
       .flatMap((tab) => (tab.kind === "file" && !tab.attachment ? [tab.relativePath] : []))

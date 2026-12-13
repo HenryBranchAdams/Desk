@@ -47,11 +47,11 @@ export function reviewSources(work: Work, note: Note, folder: string) {
   const paths = [
     ...sources.selected,
     ...sources.paths,
-    ...work.reviewState.files.map((file) => file.absolute),
+    ...(!note.document ? work.reviewState.files.map((file) => file.absolute) : []),
   ];
   const files = new Set<string>();
   for (const path of paths) {
-    const absolute = localSource(path, folder);
+    const absolute = localSource(path, work.workspaceRoot ?? folder);
     if (
       absolute &&
       absolute.length <= 4096 &&

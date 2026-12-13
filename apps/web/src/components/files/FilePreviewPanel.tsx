@@ -14,6 +14,7 @@ import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
+import { WorkDocumentLinks } from "../work/WorkContext";
 import { Spinner } from "~/components/ui/spinner";
 import {
   type AssetResource,
@@ -2063,6 +2064,14 @@ function FilePreviewPanelContent({
           {/* Document previews render their actions here instead of a second header row. */}
           <div ref={setDocumentActionsSlot} className="contents" />
         </div>
+      ) : null}
+      {work && isMarkdown && previewPath && !attachment && file.data && !file.data.readOnly ? (
+        <WorkDocumentLinks
+          threadRef={threadRef}
+          path={previewPath}
+          contents={file.data.contents}
+          revision={fileRefreshRevision}
+        />
       ) : null}
       {work && showsRawText && canWriteFiles && !isHostFile ? (
         <div className="shrink-0 border-b px-3 py-1.5 text-xs text-muted-foreground">

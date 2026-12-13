@@ -10,7 +10,7 @@ import {
 import { fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
-import { appendRequest } from "./handoffDraft";
+import { appendRequest, documentSelection, quoteForTask } from "./handoffDraft";
 import { T, useGT } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -247,11 +247,28 @@ export function WorkIntro({ work, composer }: WorkProps) {
                 variant="outline"
                 className="max-w-full text-left"
                 aria-description={paper}
-                onClick={() => {
+                onMouseDown={(event) => {
+                  if (!event.currentTarget.ownerDocument.getSelection()?.isCollapsed)
+                    event.preventDefault();
+                }}
+                onClick={(event) => {
                   const editor = composer.current;
                   if (!editor) return;
                   const link = serializeComposerFileLink(paper);
-                  if (editor.readSnapshot().value.includes(link)) editor.focusAtEnd();
+                  const selection = documentSelection(
+                    work,
+                    event.currentTarget.ownerDocument,
+                    paper,
+                  );
+                  const draft = editor.readSnapshot().value;
+                  if (selection && !draft.includes(quoteForTask(selection.selection))) {
+                    appendRequest(
+                      editor,
+                      [draft.includes(link) ? "" : link, quoteForTask(selection.selection)]
+                        .filter(Boolean)
+                        .join("\n\n"),
+                    );
+                  } else if (draft.includes(link)) editor.focusAtEnd();
                   else editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
                 }}
               >

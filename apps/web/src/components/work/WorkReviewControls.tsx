@@ -63,9 +63,10 @@ export function Delegate({
           event.preventDefault();
       }}
       onClick={(event) => {
-        const quote = document && documentSelection(work, event.currentTarget.ownerDocument);
         work.setHandoff(
-          quote && quote.document === document ? quote : document ? { document } : {},
+          document
+            ? (documentSelection(work, event.currentTarget.ownerDocument, document) ?? { document })
+            : {},
         );
       }}
     >

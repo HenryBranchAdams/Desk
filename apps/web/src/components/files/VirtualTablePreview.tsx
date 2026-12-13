@@ -154,6 +154,7 @@ export default function VirtualTablePreview(props: {
           sizes={sizes}
           hasHorizontalOverflow={hasHorizontalOverflow}
           rowHeader={rowHeader}
+          showSourceRows={work && !props.source}
           firstColumn={firstColumn}
           viewportHeight={size.height - (props.source ? 0 : BASE_ROW_HEIGHT)}
           tableWidth={tableWidth}
@@ -168,9 +169,11 @@ export default function VirtualTablePreview(props: {
                 role="columnheader"
                 aria-colindex={1}
                 aria-label="#"
-                className="relative z-10 w-14 shrink-0 border-r border-border bg-background"
+                className="relative z-10 w-14 shrink-0 border-r border-border bg-background px-2 py-1.5 text-right font-normal text-muted-foreground tabular-nums select-none"
                 style={{ transform: "translateX(var(--preview-scroll-left, 0px))" }}
-              />
+              >
+                {work && props.header ? "1" : null}
+              </div>
               <div style={{ width: offset(firstColumn), flexShrink: 0 }} />
               {columns.map((column) => (
                 <SharedTooltipTrigger
@@ -178,6 +181,9 @@ export default function VirtualTablePreview(props: {
                   render={
                     <div
                       role="columnheader"
+                      data-source-column={
+                        work ? columnLabel(props.columnIndexes?.[column] ?? column) : undefined
+                      }
                       aria-colindex={column + 2}
                       className="shrink-0 overflow-hidden border-r border-border/40 px-3 py-1.5 text-ellipsis whitespace-pre work:px-1.5"
                       style={{ width: sizes[column] }}
@@ -205,6 +211,7 @@ function RowPage(
     sizes: number[];
     rowHeights?: ReadonlyMap<number, number> | undefined;
     rowHeader: number;
+    showSourceRows: boolean;
     firstColumn: number;
     viewportHeight: number;
     limit?: number;
@@ -231,6 +238,9 @@ function RowPage(
           <div
             key={local}
             data-preview-row={index}
+            data-source-row={
+              props.showSourceRows ? (props.rowIndexes?.[index] ?? index) + 1 : undefined
+            }
             role={props.source ? undefined : "row"}
             aria-rowindex={props.source ? undefined : index + (props.header ? 1 : 2)}
             className={
@@ -256,7 +266,8 @@ function RowPage(
               }}
             >
               <span className={props.source ? "sticky top-0 block" : "sticky top-[29px] block"}>
-                {(props.rowIndexes?.[index] ?? index - (props.header ? 1 : 0)) + 1}
+                {(props.rowIndexes?.[index] ??
+                  index - (props.header && !props.showSourceRows ? 1 : 0)) + 1}
               </span>
             </div>
             {!props.source ? (

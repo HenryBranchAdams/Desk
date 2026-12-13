@@ -100,28 +100,75 @@ export function localSource(path: string, root: string | undefined) {
   return root && relative ? resolveWorkspaceFilePath(relative, root) : null;
 }
 
-/** Read a quote only on an explicit handoff. Selections can survive switching tabs or tasks. */
-export function documentSelection(work: Pick<Work, "activeRef" | "fileRoot">, owner: Document) {
+/** Capture a location from the same visible reader as the passage. The workbook already
+ * exposes the focused cell and its displayed value to assistive technology. */
+function workbookCell(panel: HTMLElement) {
+  const grid = panel.querySelector<HTMLElement>('[role="grid"][data-sheet]');
+  const id = grid?.getAttribute("aria-activedescendant");
+  if (!grid || !id || !grid.getClientRects().length) return;
+  const cell = Array.from(grid.querySelectorAll('[role="gridcell"]')).find(
+    (item) => item.id === id,
+  );
+  const address = cell?.getAttribute("aria-label");
+  const name = grid.getAttribute("aria-label");
+  if (!cell || !address || !/^[A-Z]{1,3}[1-9][0-9]*$/.test(address) || !name) return;
+  return `'${name.replaceAll("'", "''")}'!${address}\n${cell.textContent}`;
+}
+
+function passageLocation(element: Element) {
+  const page = element.closest("[data-pdf-text-layer]")?.previousElementSibling;
+  if (page?.tagName === "CANVAS") return page.getAttribute("aria-label");
+  const cell = element.closest('[role="cell"]');
+  const col = cell?.getAttribute("aria-colindex");
+  const row = cell?.closest("[data-preview-row]")?.getAttribute("data-source-row");
+  if (!row || !col || !/^\d+$/.test(col)) return;
+  const column = cell
+    ?.closest('[role="table"]')
+    ?.querySelector(`[role="columnheader"][aria-colindex="${col}"]`)
+    ?.getAttribute("data-source-column");
+  if (column) return column + row;
+}
+
+/** Read only on an explicit request. Selections can survive changing tabs, tasks and hosts. */
+export function documentSelection(
+  work: Pick<Work, "activeRef" | "fileRoot">,
+  owner: Document,
+  requested?: string,
+) {
   const ref = work.activeRef;
-  const selection = owner.getSelection();
-  if (!ref || !work.fileRoot || !selection || selection.isCollapsed || selection.rangeCount !== 1)
-    return;
+  if (!ref || !work.fileRoot) return;
   const file = selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, ref);
   if (file?.kind !== "file" || file.attachment) return;
   const path = workpaperPath(file.relativePath, work.fileRoot);
-  if (!path) return;
+  if (!path || (requested && requested !== path)) return;
+  const key = JSON.stringify([ref.environmentId, ref.threadId, file.relativePath]);
+  const selection = owner.getSelection();
+  if (!selection || selection.isCollapsed) {
+    if (!/\.(?:xls[xmb]?|ods)$/i.test(path)) return;
+    const panel = Array.from(owner.querySelectorAll<HTMLElement>("[data-work-document]")).find(
+      (node) =>
+        node.dataset.workDocument === key &&
+        node.getClientRects().length &&
+        (requested || node.contains(owner.activeElement)),
+    );
+    const text = panel && workbookCell(panel);
+    if (text) return { document: path, selection: text };
+    return;
+  }
+  if (selection.rangeCount !== 1) return;
   const node = selection.getRangeAt(0).commonAncestorContainer;
   const element = isElementOfAnyWindow(node) ? node : node.parentElement;
   const panel = element?.closest<HTMLElement>("[data-work-document]");
   if (
+    !element ||
     !panel?.getClientRects().length ||
-    panel.dataset.workDocument !==
-      JSON.stringify([ref.environmentId, ref.threadId, file.relativePath]) ||
-    element?.closest("input, textarea, button, [contenteditable=true]")
+    panel.dataset.workDocument !== key ||
+    element.closest("input, textarea, button, [contenteditable=true]")
   )
     return;
   const text = selection.toString();
-  if (text.trim()) return { document: path, selection: text };
+  const location = passageLocation(element);
+  if (text.trim()) return { document: path, selection: location ? location + "\n" + text : text };
 }
 
 export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefined) {

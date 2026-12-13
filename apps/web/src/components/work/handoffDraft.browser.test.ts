@@ -33,6 +33,34 @@ it("includes a passage only when it belongs to this task's visible file", () => 
     store.openFile(local, "Policy.md");
     store.close(local);
     expect(documentSelection(work, document)).toBeUndefined();
+
+    selection.removeAllRanges();
+    const file = "Monthly review.xlsx";
+    store.openFile(local, file);
+    preview.dataset.workDocument = JSON.stringify([local.environmentId, local.threadId, file]);
+    const grid = document.createElement("div");
+    grid.setAttribute("role", "grid");
+    grid.dataset.sheet = "2";
+    grid.setAttribute("aria-label", "Owner's ledger");
+    grid.setAttribute("aria-activedescendant", "amount");
+    const cell = document.createElement("span");
+    cell.id = "amount";
+    cell.role = "gridcell";
+    cell.setAttribute("aria-label", "C2");
+    cell.textContent = "900";
+    grid.append(cell);
+    preview.replaceChildren(grid);
+    expect(documentSelection(work, document)).toBeUndefined();
+    expect(documentSelection(work, document, file)).toEqual({
+      document: file,
+      selection: "'Owner''s ledger'!C2\n900",
+    });
+    expect(documentSelection({ ...work, activeRef: remote }, document, file)).toBeUndefined();
+    expect(documentSelection(work, document, "Other.xlsx")).toBeUndefined();
+    grid.setAttribute("aria-activedescendant", "pending");
+    expect(documentSelection(work, document, file)).toBeUndefined();
+    preview.hidden = true;
+    expect(documentSelection(work, document, file)).toBeUndefined();
   } finally {
     selection.removeAllRanges();
     outside.remove();

@@ -1,4 +1,3 @@
-import { WorkPostscript, WorkSummary } from "../work/WorkBoard";
 import { useThreadWork } from "../work/WorkContext";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
@@ -1474,7 +1473,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const listHeader = (
     <>
       {parentThreadLink === null ? listHeaderLeadingContent : null}
-      {work ? <WorkSummary work={work} /> : null}
+      {work ? <work.ui.Summary work={work} /> : null}
       {historyControls ? <TimelineHistoryControl {...historyControls} /> : null}
       {parentThreadLink !== null ? listHeaderLeadingContent : null}
     </>
@@ -1680,7 +1679,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       status={footerStatus}
     >
       {gapControls(null)}
-      {work ? <WorkPostscript work={work} /> : null}
+      {work ? <work.ui.Postscript work={work} /> : null}
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
         <TimelineRowCtx value={sharedState}>

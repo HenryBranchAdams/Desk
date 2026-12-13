@@ -1,3 +1,4 @@
+import { isWorkReference } from "./workDraft";
 import * as DateTime from "effect/DateTime";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type {
@@ -13,7 +14,6 @@ import {
   briefingTasks,
   sinceBriefing,
   contains,
-  isWorkReference,
   recoverWorkDraft,
   workDraftKey,
   workpaperPath,

@@ -431,7 +431,8 @@ export const VoiceTranscriptionDestination = Schema.Union([
 export type VoiceTranscriptionDestination = typeof VoiceTranscriptionDestination.Type;
 
 export const ClientSettingsSchema = Schema.Struct({
-  interfaceMode: Schema.Literals(["code", "work"]).pipe(
+  // A single device preference. Code only exposes a return to Work after the user opts into Labs.
+  interfaceMode: Schema.Literals(["code", "work", "code-with-work"]).pipe(
     Schema.withDecodingDefault(Effect.succeed("code" as const)),
   ),
   notificationMode: NotificationMode.pipe(

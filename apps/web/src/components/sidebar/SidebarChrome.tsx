@@ -5,7 +5,11 @@ import { memo } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 
 import { useAtomValue } from "@effect/atom-react";
-import { updateClientSettings, useEnvironmentIdentificationMode } from "../../hooks/useSettings";
+import {
+  updateClientSettings,
+  useClientSettings,
+  useEnvironmentIdentificationMode,
+} from "../../hooks/useSettings";
 import { useHiddenNavigationEntries } from "../../hooks/useHiddenNavigationEntries";
 import { shortcutLabelForCommand } from "../../keybindings";
 import {
@@ -228,6 +232,7 @@ function SidebarUtilityItem({
 }
 
 const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+  const workEnabled = useClientSettings((s) => s.interfaceMode === "code-with-work");
   const navigate = useNavigate();
   const navigateToMainApp = useNavigateToMainApp();
   const gt = useGT();
@@ -323,15 +328,17 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
           ) : null}
         </>
       )}
-      <SidebarMenuItem className="ml-auto">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={() => void updateClientSettings({ interfaceMode: "work" })}
-        >
-          <T>Work</T>
-        </Button>
-      </SidebarMenuItem>
+      {workEnabled ? (
+        <SidebarMenuItem className="ml-auto">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => void updateClientSettings({ interfaceMode: "work" })}
+          >
+            <T>Work</T>
+          </Button>
+        </SidebarMenuItem>
+      ) : null}
       <SidebarThreadUndoNotice />
       <SidebarUpdatePill />
     </SidebarMenu>

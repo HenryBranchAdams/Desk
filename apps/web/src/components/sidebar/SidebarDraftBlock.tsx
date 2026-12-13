@@ -1,4 +1,4 @@
-import { isWorkReference } from "../work/workRollup";
+import { isWorkReference } from "../work/workDraft";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";

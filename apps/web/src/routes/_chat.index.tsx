@@ -6,9 +6,7 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
-import { WorkInFolder } from "../components/work/WorkInFolder";
 import { useWork } from "../components/work/WorkContext";
-import { projectFolder, workspaceRootFor } from "../components/work/workRollup";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
@@ -60,8 +58,7 @@ function IndexDraftLanding() {
   const startDraft = useEffectEvent((project: NonNullable<typeof mostRecentProject>) => {
     if (!work)
       return handleNewThread(scopeProjectRef(project.environmentId, project.id), { replace: true });
-    const workspace = workspaceRootFor(work.projects, project);
-    return work.coordinate(projectFolder(workspace), true).then((opened) => {
+    return work.startIn(project).then((opened) => {
       if (!opened) throw new Error("No unambiguous workspace for the Work draft");
       return opened;
     });
@@ -103,7 +100,7 @@ function IndexDraftLanding() {
   }
   // A pending environment cannot prove the workspace is empty.
   return bootstrapped ? (
-    <NoProjectsHero>{work ? <WorkInFolder work={work} from="empty" /> : null}</NoProjectsHero>
+    <NoProjectsHero>{work ? <work.ui.InFolder work={work} from="empty" /> : null}</NoProjectsHero>
   ) : null;
 }
 

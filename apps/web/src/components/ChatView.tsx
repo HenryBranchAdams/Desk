@@ -404,8 +404,6 @@ import { useIncrementalTimelineEntries } from "../hooks/useIncrementalTimelineEn
 import { useRightPanelSurfaceClose } from "../hooks/useRightPanelSurfaceClose";
 import { ComposerBannerStack, type ComposerBannerStackItem } from "./chat/ComposerBannerStack";
 import { modelFallbackBannerItem } from "./chat/ComposerUsageLimits";
-import { WorkPanel } from "./work/WorkBoard";
-import { WorkHeader, WorkIntro, WorkDestination, WorkReaderControls } from "./work/WorkChrome";
 import { useThreadWork } from "./work/WorkContext";
 import { ComposerSurface } from "./chat/ComposerSurface";
 import { resolveThreadSyncPhase } from "../threadSync";
@@ -3970,7 +3968,7 @@ export default function ChatView(props: ChatViewProps) {
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
       {work ? (
-        <WorkReaderControls work={work} inline onClose={closePreviewPanelStable} />
+        <work.ui.ReaderControls work={work} inline onClose={closePreviewPanelStable} />
       ) : (
         panelToggleControls
       )}
@@ -4069,7 +4067,7 @@ export default function ChatView(props: ChatViewProps) {
               : null}
             {!work && inlineRightPanelOwnsTitleBar ? threadPanelHeaderControl : null}
             {work ? (
-              <WorkHeader
+              <work.ui.Header
                 work={work}
                 compact={isMobileViewport}
                 composer={composerRef}
@@ -4319,7 +4317,7 @@ export default function ChatView(props: ChatViewProps) {
                         }
                       >
                         {work ? (
-                          <WorkIntro work={work} composer={composerRef} />
+                          <work.ui.Intro work={work} composer={composerRef} />
                         ) : (
                           <DraftHeroHeadline
                             draftId={draftId}
@@ -4552,12 +4550,12 @@ export default function ChatView(props: ChatViewProps) {
                             className="relative z-0"
                           >
                             {work ? (
-                              <WorkDestination
+                              <work.ui.Destination
                                 work={work}
                                 fullAccess={runtimeMode === "full-access"}
                               >
                                 {permissions}
-                              </WorkDestination>
+                              </work.ui.Destination>
                             ) : null}
                             {showComposerContextStrip && !work && (
                               <div className="pointer-events-auto">
@@ -4760,7 +4758,7 @@ export default function ChatView(props: ChatViewProps) {
       </div>
 
       {work && !rightPanelPresent ? (
-        <WorkPanel work={work} sheet={shouldUsePlanSidebarSheet} />
+        <work.ui.Panel work={work} sheet={shouldUsePlanSidebarSheet} />
       ) : null}
       {rightPanelPresent && activeThreadRef && !embedded ? (
         <ChatRightPanel
@@ -4779,7 +4777,7 @@ export default function ChatView(props: ChatViewProps) {
           maximized={rightPanelMaximized}
           layoutControls={
             work ? (
-              <WorkReaderControls work={work} onClose={closePreviewPanelStable} />
+              <work.ui.ReaderControls work={work} onClose={closePreviewPanelStable} />
             ) : rightPanelOpen ? (
               <div className="mr-px flex items-center gap-1">
                 <RightPanelMaximizeControl

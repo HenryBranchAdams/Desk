@@ -26,7 +26,8 @@ import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebarMobile } from "../ui/sidebar";
 import { WorkInFolder, WorkMark } from "./WorkInFolder";
-import { useWork, useWorkEnvironments, type Work } from "./WorkContext";
+import { useWorkEnvironments } from "./useWorkEnvironments";
+import type { Work } from "./WorkContext";
 import {
   contains,
   folderKey,
@@ -566,12 +567,10 @@ function Threads({ work }: { work: Work }) {
   );
 }
 
-export function WorkSidebar() {
-  const work = useWork();
+export function WorkSidebar({ work }: { work: Work }) {
   const gt = useGT();
   const navigate = useNavigate();
   const { isMobile, setOpenMobile } = useSidebarMobile();
-  if (!work) return null;
   const home = work.home;
   const workspace = work.coordinator || !home;
   return (
@@ -655,7 +654,7 @@ export function WorkSidebar() {
         <Button
           size="sm"
           variant="ghost-muted"
-          onClick={() => void updateClientSettings({ interfaceMode: "code" })}
+          onClick={() => void updateClientSettings({ interfaceMode: "code-with-work" })}
         >
           <SquareCodeIcon />
           <T>Code</T>

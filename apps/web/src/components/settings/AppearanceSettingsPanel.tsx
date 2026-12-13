@@ -177,31 +177,6 @@ export function AppearanceSettingsPanel() {
 
       <SettingsSection id="appearance-interface" title={gt`Interface`}>
         <SettingsRow
-          {...searchableSetting("interface-mode")}
-          description={gt`Use Work to organize tasks by folder on this device. Your threads and permissions stay the same.`}
-          control={
-            <div className="w-full sm:w-40">
-              <Select
-                value={settings.interfaceMode}
-                onValueChange={(value) => {
-                  if (value === "code" || value === "work")
-                    updateSettings({ interfaceMode: value });
-                }}
-              >
-                <SelectTrigger size="sm" className="w-full min-w-0" aria-label={gt`Display mode`}>
-                  <SelectValue>
-                    {settings.interfaceMode === "work" ? gt`Work` : gt`Code`}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  <SelectItem value="code">{gt`Code`}</SelectItem>
-                  <SelectItem value="work">{gt`Work`}</SelectItem>
-                </SelectPopup>
-              </Select>
-            </div>
-          }
-        />
-        <SettingsRow
           {...searchableSetting("setting-appearance-contrast")}
           description={gt`Adjust the contrast of colors and borders across the interface.`}
           resetAction={

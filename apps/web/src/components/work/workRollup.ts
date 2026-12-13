@@ -11,13 +11,12 @@ import type {
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed, hasQueuedTurnStart } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   isHostPath,
   isSameOrInsideProjectPath,
   isWindowsAbsolutePath,
-  normalizeProjectPathForComparison,
   resolveWorkspaceFilePath,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
@@ -26,13 +25,13 @@ import {
   resolveMarkdownFileLinkTarget,
 } from "@t3tools/shared/markdownLinks";
 import * as DateTime from "effect/DateTime";
-import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
-import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import { fileBreadcrumbParent } from "../files/filePath";
+import { folderKey, workDraftKey, type Folder } from "./workDraft";
+
+export { folderKey, workDraftKey, type Folder };
 
 const dotSegment = /(?:^|[/\\])\.{1,2}(?:[/\\]|$)/;
 
-export type Folder = { readonly environmentId: EnvironmentId; readonly path: string };
 export type Section = "attention" | "working" | "done";
 export const projectFolder = (project: EnvironmentProject): Folder => ({
   environmentId: project.environmentId,
@@ -42,25 +41,6 @@ export const projectRef = (project: EnvironmentProject) =>
   scopeProjectRef(project.environmentId, project.id);
 export const taskRef = (thread: EnvironmentThreadShell) =>
   scopeThreadRef(thread.environmentId, thread.id);
-export const folderKey = (folder: Folder) =>
-  JSON.stringify([folder.environmentId, normalizeProjectPathForComparison(folder.path)]);
-
-/** This key already identifies both the project and the exact folder or file being read. */
-export function workDraftKey(
-  project: EnvironmentProject,
-  folder: Folder,
-  view: string,
-  file?: string,
-) {
-  return JSON.stringify([
-    "work",
-    view,
-    scopedProjectKey(projectRef(project)),
-    folderKey(folder),
-    file,
-  ]);
-}
-
 /** A draft opened from Code or a direct URL may have no matching history entry. */
 export function recoverWorkDraft(key: string, project: EnvironmentProject) {
   if (!key.startsWith('["work",')) return null;
@@ -98,23 +78,6 @@ export function recoverWorkDraft(key: string, project: EnvironmentProject) {
   } catch {
     return null;
   }
-}
-
-/** A Work visit pre-fills one native link. A different path or even one more character is an edit. */
-export function isWorkReference(key: string, prompt: string, project: EnvironmentProject) {
-  if (!prompt.startsWith("[") || !prompt.endsWith(") ")) return false;
-  const [token] = collectComposerInlineTokens(prompt);
-  if (token?.type !== "mention" || prompt !== `${serializeComposerFileLink(token.value)} `)
-    return false;
-  const file = key.startsWith('["work","review",') ? token.value : undefined;
-  const directory = file ? fileBreadcrumbParent(file) : token.value;
-  const folder = {
-    environmentId: project.environmentId,
-    path: directory
-      ? resolveWorkspaceFilePath(directory, project.workspaceRoot)
-      : project.workspaceRoot,
-  };
-  return key === workDraftKey(project, folder, file ? "review" : "home", file);
 }
 
 export function contains(folder: Folder, target: Folder) {

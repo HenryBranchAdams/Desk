@@ -96,7 +96,7 @@ function startClientAppearance(): void {
       root.dataset.diffColorScheme = settings.diffColorScheme;
     }
     if (previous?.interfaceMode !== settings.interfaceMode) {
-      root.dataset.interfaceMode = settings.interfaceMode;
+      root.dataset.interfaceMode = settings.interfaceMode === "work" ? "work" : "code";
     }
     if (previous?.chatWidth !== settings.chatWidth) {
       root.dataset.chatWidth = settings.chatWidth;

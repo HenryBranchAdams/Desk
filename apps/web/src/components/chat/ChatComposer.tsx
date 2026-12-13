@@ -109,7 +109,6 @@ import {
   extendReplacementRangeForTrailingSpace,
   replaceTextRange,
 } from "../../composer-logic";
-import { WorkReplyNotice } from "../work/WorkChrome";
 import { useThreadWork } from "../work/WorkContext";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
@@ -4606,7 +4605,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             )}
           >
             {work && hasMessageToSend && !activePendingProgress && pendingApprovals.length ? (
-              <WorkReplyNotice
+              <work.ui.ReplyNotice
                 approvals={pendingApprovals.filter((item) => !heldRequestIds.has(item.requestId))}
               />
             ) : null}

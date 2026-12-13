@@ -385,12 +385,6 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
-    id: "interface-mode",
-    title: msg("Display mode"),
-    to: "/settings/appearance",
-    searchTerms: [msg("code work coordinator workspace folders")],
-  },
-  {
     // Prefixed because the slider control already owns the `appearance-contrast` id.
     id: "setting-appearance-contrast",
     title: msg("Contrast"),
@@ -558,6 +552,12 @@ const SETTINGS_SEARCH_ITEMS = [
     title: msg("Working section"),
     to: "/settings/general",
     searchTerms: [msg("hide fold running monitoring threads inbox sidebar shelf")],
+  },
+  {
+    id: "interface-mode",
+    title: msg("Work"),
+    to: "/settings/labs",
+    searchTerms: [msg("code work coordinator workspace folders"), msg("Display mode")],
   },
   {
     id: "boring-sidebar",

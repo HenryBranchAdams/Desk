@@ -42,6 +42,7 @@ export function LabsSettingsPanel() {
   return (
     <SettingsPageContainer>
       <SettingsSection id="beta" title={gt`Beta`}>
+        <WorkRow />
         <BoringSidebarRow />
         <ThreadGroupsRow />
         {threadPopoutsSupported ? <ThreadPopoutWindowsRow /> : null}
@@ -56,6 +57,29 @@ export function LabsSettingsPanel() {
         <AgentFeedbackRow />
       </SettingsSection>
     </SettingsPageContainer>
+  );
+}
+
+function WorkRow() {
+  const searchableSetting = useSearchableSetting();
+  const settings = useScopedSettings();
+  const updateSettings = useUpdateScopedSettings();
+  const gt = useGT();
+  return (
+    <SettingsRow
+      {...searchableSetting("interface-mode")}
+      devicePreference
+      description={gt`Organize threads by folder, review decisions and inspect files. Switch between Work and Code in the sidebar. New Work threads start in Supervised mode.`}
+      control={
+        <Switch
+          checked={settings.interfaceMode !== "code"}
+          onCheckedChange={(checked) =>
+            updateSettings({ interfaceMode: checked ? "work" : "code" })
+          }
+          aria-label={gt`Work`}
+        />
+      }
+    />
   );
 }
 

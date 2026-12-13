@@ -1,13 +1,21 @@
 /* Clerk injects its component styles into the clerk layer (clerkAppearance.cssLayerName). */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
-@import "./components/work/work.css";
 
 /* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
 @property --resizable-width {
   syntax: "<length>";
   inherits: false;
   initial-value: 0px;
+}
+
+@custom-variant work ([data-interface-mode="work"] &);
+@custom-variant work-short {
+  @media (max-height: 34rem) {
+    [data-interface-mode="work"] & {
+      @slot;
+    }
+  }
 }
 
 @custom-variant dark (&:is(.dark, .dark *));

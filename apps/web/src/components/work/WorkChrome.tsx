@@ -61,7 +61,8 @@ import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { ComposerSurface } from "../chat/ComposerSurface";
 import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkBoard";
-import { useWorkEnvironments, type Work } from "./WorkContext";
+import { useWorkEnvironments } from "./useWorkEnvironments";
+import type { Work } from "./WorkContext";
 import {
   briefingTasks,
   contains,

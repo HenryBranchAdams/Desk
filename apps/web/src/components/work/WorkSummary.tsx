@@ -2,6 +2,10 @@ import { T, useGT } from "gt-react";
 import { ArrowUpRightIcon, CircleSlashIcon, TriangleAlertIcon } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { fileBreadcrumbParent } from "../files/filePath";
+import { useComposerHandleContext } from "~/composerHandleContext";
+import { composerTargetKey } from "~/composerDraftStore";
+import { toastManager } from "../ui/toast";
+import { appendRequest } from "./handoffDraft";
 import { useQuietThreadProjection } from "~/state/entities";
 import { useLabels, taskAppearance, taskResult } from "./WorkTask";
 import { BriefingUpdates, WorkQueue } from "./WorkUpdates";
@@ -12,6 +16,30 @@ import type { Work } from "./WorkContext";
 import { useSharedTooltip, withSharedTooltip } from "../ui/shared-tooltip";
 import { FileGlyph } from "./WorkFiles";
 import { taskHeading, folderKey, projectFolder, matchesThread } from "./workRollup";
+
+function RequestSources({ work }: { work: Work }) {
+  const gt = useGT();
+  const composer = useComposerHandleContext();
+  const { thread, activeRef } = work;
+  if (!composer || !activeRef || work.readOnly || thread?.latestRun?.status !== "completed")
+    return null;
+  const request = gt`Recheck your last answer. Link each material claim to its source file and the exact page, section or cell. Flag missing, conflicting or outdated evidence. Read and report only.`;
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      onClick={() => {
+        const editor = composer.current;
+        if (!editor || editor.getAttachmentTargetKey() !== composerTargetKey(activeRef)) return;
+        if (editor.readSnapshot().value.includes(request)) editor.focusAtEnd();
+        else if (!appendRequest(editor, request))
+          toastManager.add({ type: "warning", title: gt`The composer is not ready` });
+      }}
+    >
+      <T>Draft a source request</T>
+    </Button>
+  );
+}
 
 export function WorkPostscript({ work }: { work: Work }) {
   const detail = useQuietThreadProjection(work.thread ? work.activeRef : null);
@@ -39,6 +67,7 @@ export function WorkPostscript({ work }: { work: Work }) {
       <div className="chat-content-lane px-1">
         <div className="flex flex-wrap items-center gap-2 border-t pt-2 text-xs text-muted-foreground">
           <span className="min-w-0 flex-1 basis-52">{note}</span>
+          {result?.unlinked ? <RequestSources work={work} /> : null}
           {activity}
         </div>
       </div>

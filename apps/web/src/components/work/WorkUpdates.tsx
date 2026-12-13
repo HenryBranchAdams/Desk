@@ -102,6 +102,7 @@ function Updates({
 }
 
 export function WorkQueue({ work }: { work: Work }) {
+  const labels = useLabels();
   if (!work.overview) return null;
   const { counts, rows } = work.overview;
   const latest =
@@ -109,8 +110,8 @@ export function WorkQueue({ work }: { work: Work }) {
       ? work.reviewState.tasks.filter((task) => task.status?.section === "done").slice(0, 2)
       : [];
   const only = work.overview.total === 1 && !work.overview.ownRequest && latest[0];
-  const reply = only && taskResult(work, only.thread, undefined, 360).excerpt;
-  if (only && reply) {
+  const result = only ? taskResult(work, only.thread, undefined, 360) : null;
+  if (only && result?.excerpt) {
     return (
       <div className="mt-4">
         <h2 className="mb-2 flex items-baseline gap-2 text-(length:--work-label) text-muted-foreground">
@@ -129,8 +130,11 @@ export function WorkQueue({ work }: { work: Work }) {
           </button>
         </h2>
         <blockquote className="line-clamp-8 max-w-prose text-(length:--work-text) leading-6 text-pretty wrap-anywhere select-text">
-          {reply}
+          {result.excerpt}
         </blockquote>
+        {result.unlinked ? (
+          <p className="mt-2 text-(length:--work-label) text-muted-foreground">{labels.unlinked}</p>
+        ) : null}
       </div>
     );
   }

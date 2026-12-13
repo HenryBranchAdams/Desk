@@ -37,6 +37,7 @@ import { WorkPath } from "./WorkPath";
 import { openTask } from "./WorkReviewControls";
 import { returnOutcome, useLabels } from "./WorkTask";
 import { canReportRun, needsReview } from "./workActivity";
+import { FolderInstructions, useFolderInstructions } from "./WorkInstructions";
 import { DestinationPicker, WorkInFolder } from "./WorkInFolder";
 import {
   addResultToDraft,
@@ -126,6 +127,15 @@ export function WorkHandoff({
   const host = environments.find((env) => env.environmentId === home?.environmentId);
   const normal = !subagent && !input.returnTo;
   const unregistered = normal && !options.length;
+  const guidance = useFolderInstructions(
+    work,
+    selected,
+    prior || input.returnTo ? undefined : (root ?? undefined),
+  );
+  const sourcesOnly = sources.paths.filter(
+    (path) => !guidance.files.some((entry) => sameFile(entry.path, path)),
+  );
+  const instructions = guidance.picked.map((entry) => entry.path);
   const affected = work.reviewState.files.find(
     (file) => matchesThread(file.task.thread, work.activeRef) && needsReview(file),
   );
@@ -144,7 +154,7 @@ export function WorkHandoff({
   const expected = normal && output && root ? proposedFile(output, root) : null;
   const collision =
     expected &&
-    (files.some((path) => sameFile(path, expected)) ||
+    ([...files, ...instructions].some((path) => sameFile(path, expected)) ||
       work.reviewState.files.some(
         (file) =>
           file.change &&
@@ -168,6 +178,7 @@ export function WorkHandoff({
     work.live &&
     !work.readOnly &&
     !saving &&
+    !guidance.checking &&
     !resultChanged &&
     ((!expected && !input.returnTo) || !work.reviewState.checking) &&
     !conflict &&
@@ -221,9 +232,41 @@ export function WorkHandoff({
           return;
         }
       }
+      if (instructions.length) {
+        const check = await read({
+          environmentId: home.environmentId,
+          input: { paths: instructions, statOnly: true },
+        });
+        if (!panel.current) return;
+        if (
+          check._tag !== "Success" ||
+          guidance.picked.some(({ stamp }, index) => {
+            const fresh = check.value.entries[index];
+            return (
+              !fresh ||
+              fresh.kind !== "file" ||
+              fresh.mtimeMs !== stamp.mtimeMs ||
+              fresh.byteLength !== stamp.byteLength
+            );
+          })
+        ) {
+          setError(gt`The instructions may have changed. Review them again.`);
+          work.refreshFiles();
+          return;
+        }
+      }
       const context = [
         includeQuote && quote.trim() ? quoteForTask(quote) : "",
-        handoffFiles(files, root),
+        handoffFiles(
+          files.filter((path) => sourcesOnly.includes(path)),
+          root,
+        ),
+        instructions.length
+          ? [
+              gt`Read the selected folder instructions in order. Use the procedure, but verify current facts independently. Never carry forward amounts, exceptions or approvals. Report conflicts before acting.`,
+              handoffFiles(instructions, root),
+            ].join("\n")
+          : "",
       ].filter(Boolean);
       const body = goal.trim();
       const sourcing = gt`Link the sources you used. Flag missing or conflicting evidence.`;
@@ -480,7 +523,8 @@ export function WorkHandoff({
                     />
                   </label>
                 ) : null}
-                {(normal && thread) || sources.paths.length || sources.quote || input.returnTo ? (
+                <FolderInstructions info={guidance} />
+                {(normal && thread) || sourcesOnly.length || sources.quote || input.returnTo ? (
                   <fieldset className="min-w-0 space-y-1.5">
                     <legend className="mb-1.5 font-medium">
                       <T>Include</T>
@@ -512,7 +556,7 @@ export function WorkHandoff({
                         onChange={(e) => setQuote(e.target.value)}
                       />
                     ) : null}
-                    {sources.paths.map((path) => {
+                    {sourcesOnly.map((path) => {
                       const display = workspaceRelativeFilePath(path, root) ?? path;
                       const directory = display.slice(0, -fileBasename(display).length);
                       return (

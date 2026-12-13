@@ -6,6 +6,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import {
   addResultToDraft,
   handoffFiles,
+  instructionPaths,
   localSource,
   proposedFile,
   quoteForTask,
@@ -13,6 +14,27 @@ import {
 } from "./handoffDraft";
 
 describe("Task handoffs", () => {
+  it("uses guidance from the registered path in order without importing a sibling period", () => {
+    const folder = "/Office/Close/January";
+    const paths = instructionPaths("/Office", folder);
+    expect(paths.limited).toBe(false);
+    expect(paths.paths.filter((file) => file.endsWith("Instructions.md"))).toEqual([
+      "/Office/Instructions.md",
+      "/Office/Close/Instructions.md",
+      folder + "/Instructions.md",
+    ]);
+    for (const path of ["/Other", "/Offices", "/Office/../Private", "/Office/.git", "/Office//Sub"])
+      expect(instructionPaths("/Office", path).paths).toEqual([]);
+    expect(
+      instructionPaths("D:\\Books", "d:\\books\\Costs").paths.at(-1)?.replaceAll("\\", "/"),
+    ).toMatch(/\/Costs\/CLAUDE\.md$/);
+    const deep = instructionPaths("/Office", "/Office/" + "Dept/".repeat(60) + "Client");
+    expect(deep.limited).toBe(true);
+    expect(deep.paths.length).toBeLessThanOrEqual(64);
+    expect(deep.paths[0]).toBe("/Office/Instructions.md");
+    expect(deep.paths.at(-1)).toMatch(/Client\/CLAUDE\.md$/);
+  });
+
   it("scopes an output to the destination, including Windows destinations", () => {
     expect(proposedFile("Checks/Amount due.md", "/books")).toBe("/books/Checks/Amount due.md");
     expect(proposedFile("Checks/Amount due.md", "D:\\Work")).toBe(

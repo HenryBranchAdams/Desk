@@ -486,7 +486,7 @@ export function AppSidebarLayout({
         storageKey="chat_thread_sidebar_open"
         style={sidebarProviderStyle}
       >
-        <WorkProvider>
+        <WorkProvider enabled={work}>
           {showSidebar ? (
             <>
               <SidebarBrandWidthProbe isElectron={isElectron} onWidthChange={setBrandWidth} />

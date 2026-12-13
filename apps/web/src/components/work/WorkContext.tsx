@@ -1,36 +1,22 @@
-import { createContext, lazy, Suspense, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Navigate } from "@tanstack/react-router";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { useClientSettings } from "~/hooks/useSettings";
 import { buildThreadRouteParams } from "~/threadRoutes";
-import { Spinner } from "../ui/spinner";
 import type { Work } from "./WorkMode";
 
 export type { Work };
 const WorkContext = createContext<Work | null>(null);
-const WorkMode = lazy(() => import("./WorkMode"));
 
-export function WorkProvider({ children }: { children: ReactNode }) {
-  const enabled = useClientSettings((s) => s.interfaceMode === "work");
-  // Reserve the child position across switches. Only a cold Work launch waits for the module.
-  const [work, publish] = useState<Work | null | undefined>(enabled ? undefined : null);
-  if (!enabled && work !== null) publish(null);
+// The route owns Work's lifetime. Its sidebar and conversation share the publication.
+export const WorkPublisher = createContext<((work: Work | null) => void) | null>(null);
+
+export function WorkProvider({ children, enabled }: { children: ReactNode; enabled: boolean }) {
+  const [work, publish] = useState<Work | null>(null);
   return (
-    <WorkContext value={enabled && work ? work : null}>
-      {enabled ? (
-        <Suspense fallback={null}>
-          <WorkMode publish={publish} />
-        </Suspense>
-      ) : null}
-      {work === undefined ? (
-        <div className="grid size-full place-items-center">
-          <Spinner size="lg" tone="muted" />
-        </div>
-      ) : (
-        children
-      )}
-    </WorkContext>
+    <WorkPublisher value={enabled ? publish : null}>
+      <WorkContext value={enabled ? work : null}>{children}</WorkContext>
+    </WorkPublisher>
   );
 }
 

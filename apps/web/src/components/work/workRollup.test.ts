@@ -616,6 +616,50 @@ describe("Work activity", () => {
     ).toBe("unconfirmed");
   });
 
+  it("checks relative citations and the selected inherited procedure without expanding checkout scope", () => {
+    const path = "/Team/Close/Instructions.md";
+    const run = {
+      ...report,
+      changes: [],
+      references: ["./Statement.csv"],
+      requestFiles: [path, "Statement.csv"],
+    };
+    const activity = new Map([[first.thread.id, [run]]]);
+    const records = fileRecords([first], activity, root.workspaceRoot);
+    const versions = new Map([
+      [owners.workspaceRoot + "/Statement.csv", file(earlier)],
+      [path, file(earlier)],
+    ]);
+    expect(records.map((r) => [r.path, r.fromRequest])).toEqual([
+      ["Statement.csv", false],
+      [path, true],
+    ]);
+    expect(reviewOutcome(run, assessFiles(records, versions))).toBeNull();
+    versions.set(path, file(now));
+    expect(reviewOutcome(run, assessFiles(records, versions))).toBe("changed");
+    expect(fileRecords([first], activity)).toHaveLength(1);
+    expect(
+      fileRecords(
+        [flow("review", { worktreePath: "/Team/Close/Other" })],
+        activity,
+        root.workspaceRoot,
+      ),
+    ).toHaveLength(1);
+    const outside = {
+      ...run,
+      requestFiles: [
+        "/Team/Bank/Instructions.md",
+        "/Team/Close/Policy.md",
+        "../Instructions.md",
+        "/Instructions.md",
+        ".//etc/outside",
+      ],
+    };
+    expect(
+      fileRecords([first], new Map([[first.thread.id, [outside]]]), root.workspaceRoot),
+    ).toHaveLength(1);
+  });
+
   it("does not repeat recommendations when source checks are unavailable", () => {
     const run = { ...report, changes: [], replyExcerpt: "Proceed." };
     const records = fileRecords([first], new Map([[first.thread.id, [run]]]));

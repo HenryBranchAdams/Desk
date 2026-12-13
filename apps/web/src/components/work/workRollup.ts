@@ -11,12 +11,19 @@ import type {
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed, hasQueuedTurnStart } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
+import {
+  FILESYSTEM_METADATA_BATCH_LIMIT,
+  FILESYSTEM_METADATA_PATH_MAX_LENGTH,
+  type ScopedThreadRef,
+  type ThreadId,
+} from "@t3tools/contracts";
 import { threadTitleTextFromPrompt } from "@t3tools/client-runtime/operations";
 import { truncate } from "@t3tools/shared/String";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   isHostPath,
+  isAbsolutePath,
+  isNetworkPath,
   isSameOrInsideProjectPath,
   isWindowsAbsolutePath,
   resolveWorkspaceFilePath,
@@ -112,6 +119,43 @@ export function workspaceRootFor(
       .filter((candidate) => contains(projectFolder(candidate), folder))
       .sort((a, b) => a.workspaceRoot.length - b.workspaceRoot.length)[0] ?? project
   );
+}
+
+export const instructionsFile = "Instructions.md";
+
+/** Walk the one authorized path, never siblings or the user's home directory above it. */
+export function instructionPaths(ceiling: string, root: string) {
+  const paths: string[] = [];
+  if (
+    [ceiling, root].some(
+      (path) =>
+        !isAbsolutePath(path) ||
+        isNetworkPath(path) ||
+        /[/\\]{2}|(?:^|[/\\])\.\.?(?:[/\\]|$)|[\0-\x1f]/.test(path),
+    )
+  )
+    return { paths, limited: true };
+  const route = workspaceRelativeFilePath(root, ceiling);
+  if (!route || (route !== "." && !workpaperPath(route, ceiling))) return { paths, limited: true };
+  const folders = route === "." ? [] : route.split("/");
+  if (folders.some((part) => !part || part.trim() !== part || part.toLowerCase() === ".git"))
+    return { paths, limited: true };
+  // Leave room for the root and the closest folders in a single metadata request.
+  const names = [instructionsFile, "AGENTS.md", "CLAUDE.md"];
+  const levels = Math.floor(FILESYSTEM_METADATA_BATCH_LIMIT / names.length);
+  let limited = folders.length >= levels;
+  for (let depth = 0; depth <= folders.length; depth++) {
+    if (depth && depth <= folders.length - levels + 1) continue;
+    const folder = depth
+      ? resolveWorkspaceFilePath(folders.slice(0, depth).join("/"), ceiling)
+      : ceiling;
+    for (const name of names) {
+      const file = resolveWorkspaceFilePath(name, folder);
+      if (file.length <= FILESYSTEM_METADATA_PATH_MAX_LENGTH) paths.push(file);
+      else limited = true;
+    }
+  }
+  return { paths, limited };
 }
 
 /** Include only as much of the actual path as needed to distinguish like-named projects. */

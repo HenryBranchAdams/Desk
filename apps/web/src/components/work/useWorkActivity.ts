@@ -14,6 +14,7 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
+import { workspaceRootFor } from "./workRollup";
 import type { useWorkNavigation } from "./useWorkNavigation";
 import {
   activityScope,
@@ -45,7 +46,10 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [revision, setRevision] = useState(0);
   // Keep the first view small. Explicit review expands only the folder being reviewed.
-  const scope = JSON.stringify([environmentId, home?.path, canReadFiles]);
+  const ceiling = navigation.project
+    ? workspaceRootFor(navigation.projects, navigation.project).workspaceRoot
+    : undefined;
+  const scope = JSON.stringify([environmentId, home?.path, canReadFiles, ceiling]);
   const [reviewed, setReviewed] = useState<string>();
   const expanded = reviewed === scope;
   const tasks = activityScope(navigation);
@@ -100,7 +104,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
       }
       if (unavailable && !activity.size) break;
     }
-    const records = fileRecords(selected, activity);
+    const records = fileRecords(selected, activity, ceiling);
     if (records.length && canReadFiles) {
       const locations = [...new Set(records.map((file) => file.absolute))];
       const limit = Math.min(locations.length, batchSize * (expanded ? 3 : 1));
@@ -142,7 +146,11 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   // Approval outcomes remain meaningful across a refresh. A file still needs a fresh stat
   // before we count it as a deliverable.
   const activity: Activity = recent?.activity ?? new Map();
-  const files = assessFiles(fileRecords(selected, activity), recent?.stats ?? new Map(), !current);
+  const files = assessFiles(
+    fileRecords(selected, activity, ceiling),
+    recent?.stats ?? new Map(),
+    !current,
+  );
 
   function readerRevision(surface: RightPanelSurface | null | undefined, mutation: string | null) {
     if (!recent || surface?.kind !== "file" || surface.attachment || !navigation.fileRoot)

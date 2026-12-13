@@ -1,16 +1,10 @@
-import {
-  FILESYSTEM_METADATA_BATCH_LIMIT,
-  FILESYSTEM_METADATA_PATH_MAX_LENGTH,
-  type ScopedThreadRef,
-  type ThreadContextRecord,
-} from "@t3tools/contracts";
+import { type ScopedThreadRef, type ThreadContextRecord } from "@t3tools/contracts";
 import {
   formatComposerContextReference,
   threadContextRecord,
 } from "@t3tools/shared/composerContextReferences";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import {
-  isAbsolutePath,
   isHostPath,
   isWindowsAbsolutePath,
   isNetworkPath,
@@ -31,43 +25,6 @@ import { markdownPlainText } from "../chat/timelineMinimapItems";
 import type { Work } from "./WorkContext";
 import type { Handoff } from "./WorkMode";
 import { linkedFiles, matchesThread, workpaperPath } from "./workRollup";
-
-export const instructionsFile = "Instructions.md";
-
-/** Walk the one authorized path, never siblings or the user's home directory above it. */
-export function instructionPaths(ceiling: string, root: string) {
-  const paths: string[] = [];
-  if (
-    [ceiling, root].some(
-      (path) =>
-        !isAbsolutePath(path) ||
-        isNetworkPath(path) ||
-        /[/\\]{2}|(?:^|[/\\])\.\.?(?:[/\\]|$)|[\0-\x1f]/.test(path),
-    )
-  )
-    return { paths, limited: true };
-  const route = workspaceRelativeFilePath(root, ceiling);
-  if (!route || (route !== "." && !workpaperPath(route, ceiling))) return { paths, limited: true };
-  const folders = route === "." ? [] : route.split("/");
-  if (folders.some((part) => !part || part.trim() !== part || part.toLowerCase() === ".git"))
-    return { paths, limited: true };
-  // Leave room for the root and the closest folders in a single metadata request.
-  const names = [instructionsFile, "AGENTS.md", "CLAUDE.md"];
-  const levels = Math.floor(FILESYSTEM_METADATA_BATCH_LIMIT / names.length);
-  let limited = folders.length >= levels;
-  for (let depth = 0; depth <= folders.length; depth++) {
-    if (depth && depth <= folders.length - levels + 1) continue;
-    const folder = depth
-      ? resolveWorkspaceFilePath(folders.slice(0, depth).join("/"), ceiling)
-      : ceiling;
-    for (const name of names) {
-      const file = resolveWorkspaceFilePath(name, folder);
-      if (file.length <= FILESYSTEM_METADATA_PATH_MAX_LENGTH) paths.push(file);
-      else limited = true;
-    }
-  }
-  return { paths, limited };
-}
 
 export function proposedFile(name: string, root: string) {
   if (

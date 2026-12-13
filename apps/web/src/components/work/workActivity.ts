@@ -12,7 +12,14 @@ import {
   resolveWorkspaceFilePath,
 } from "@t3tools/shared/path";
 import * as DateTime from "effect/DateTime";
-import { contains, matchesThread, projectFolder, workpaperPath, type WorkTask } from "./workRollup";
+import {
+  contains,
+  instructionPaths,
+  matchesThread,
+  projectFolder,
+  workpaperPath,
+  type WorkTask,
+} from "./workRollup";
 import type { useWorkNavigation } from "./useWorkNavigation";
 
 type Navigation = ReturnType<typeof useWorkNavigation>;
@@ -137,13 +144,22 @@ type FileRecord = {
   readonly fromRequest: boolean;
 };
 
+/** Markdown often spells the same file as `./file` and `file`. Only remove a
+ * leading current-directory prefix, never resolve traversal or change roots. */
+function relativeName(name: string) {
+  if (!name.startsWith("./")) return name;
+  const rest = name.slice(2);
+  return /^(?:[/\\~]|[a-z]:)/i.test(rest) ? name : rest;
+}
+
 /** A file mention is evidence, never a write. Keep the most recent record of each kind per task. */
-export function fileRecords(tasks: readonly Task[], activity: Activity) {
+export function fileRecords(tasks: readonly Task[], activity: Activity, ceiling?: string) {
   const records: FileRecord[] = [];
   for (const task of tasks) {
     const { thread, project } = task;
     const root = thread.worktreePath ?? project.workspaceRoot;
     if (isNetworkPath(root)) continue;
+    let inherited: string[] | undefined;
     const seen = new Map<string, number>();
     for (const run of activity.get(thread.id) ?? []) {
       if (run.status === "rolled_back") continue;
@@ -154,7 +170,13 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
         fromRequest = false,
       ) {
         if (isNetworkPath(name) || /[\0-\x1f]/.test(name)) return;
-        const path = workpaperPath(name, root);
+        let path = workpaperPath(relativeName(name), root);
+        // A procedure can live above the project. Only recognize the exact files
+        // offered by this workspace, never a sibling project, a write or another checkout.
+        if (!path && !change && !thread.worktreePath && ceiling && root !== ceiling) {
+          inherited ??= instructionPaths(ceiling, root).paths;
+          if (inherited.includes(name)) path = name;
+        }
         if (!path) return;
         const absolute = resolveWorkspaceFilePath(path, root);
         if (absolute.length > 4096 || isNetworkPath(absolute)) return;
@@ -317,6 +339,16 @@ export function canReportRun(status: Run["status"] | undefined) {
   );
 }
 
+function referenceCount(run: Run) {
+  return new Set(
+    [
+      ...run.references,
+      ...(run.earlierCitations ?? []).map((item) => item.path),
+      ...(run.requestFiles ?? []),
+    ].map(relativeName),
+  ).size;
+}
+
 /** Only the latest run can speak for the task. Never repeat a recommendation next to
  * evidence that invalidates it, or mistake the agent's prose for a successful write. */
 export function reviewOutcome(run: Run, files: readonly AssessedFile[]) {
@@ -331,10 +363,7 @@ export function reviewOutcome(run: Run, files: readonly AssessedFile[]) {
     // Independently recorded writes still stand on their own.
     (run.changes.length > 0
       ? !files.some((file) => file.change)
-      : files.length <
-        run.references.length +
-          (run.earlierCitations?.length ?? 0) +
-          (run.requestFiles?.length ?? 0)) ||
+      : files.length < referenceCount(run)) ||
     run.changes.some((change) => change.status !== "completed") ||
     files.some((file) => file.state === "unconfirmed")
   )

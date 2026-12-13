@@ -27,7 +27,7 @@ import { FolderInstructions, useFolderInstructions } from "./WorkInstructions";
 import { WorkPath } from "./WorkPath";
 import { useFileLabel } from "./WorkReviewControls";
 import { useWorkEnvironments } from "./useWorkEnvironments";
-import { instructionsFile, proposedFile, quoteForTask, sameFile } from "./handoffDraft";
+import { proposedFile, quoteForTask, sameFile } from "./handoffDraft";
 import {
   type Note,
   literal,
@@ -37,7 +37,7 @@ import {
   reviewSources,
   sameVersion,
 } from "./reviewRecord";
-import { workpaperPath } from "./workRollup";
+import { instructionsFile, workpaperPath } from "./workRollup";
 
 type Stamp = FilesystemEntryMetadata | null;
 const valid = (stamp?: Stamp) => stamp?.kind === "file" && stamp.mtimeMs !== undefined;

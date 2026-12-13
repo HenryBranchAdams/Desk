@@ -9,8 +9,7 @@ import { projectEnvironment } from "~/state/projects";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Checkbox } from "../ui/checkbox";
 import type { Work } from "./WorkContext";
-import { instructionPaths, instructionsFile } from "./handoffDraft";
-import { workspaceRootFor } from "./workRollup";
+import { instructionPaths, instructionsFile, workspaceRootFor } from "./workRollup";
 
 type Entry = { path: string; stamp: FilesystemEntryMetadata };
 const query = { refresh: true, reportFailure: false };

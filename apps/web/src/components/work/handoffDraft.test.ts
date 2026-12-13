@@ -6,14 +6,13 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import {
   addResultToDraft,
   handoffFiles,
-  instructionPaths,
   localSource,
   proposedFile,
   quoteForTask,
   sameFile,
 } from "./handoffDraft";
 
-import { linkedFiles } from "./workRollup";
+import { linkedFiles, instructionPaths } from "./workRollup";
 import { reviewLink, reviewName, sameVersion } from "./reviewRecord";
 
 describe("Task handoffs", () => {

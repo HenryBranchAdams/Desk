@@ -614,7 +614,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   const priorPrompt =
     userMessage.attribution === null &&
     !row.message.attachments?.length &&
-    ctx.presentation?.collapsePrompt(userMessage.text, row.message.runId);
+    ctx.presentation?.collapsePrompt(userMessage.text);
   const folded = userMessage.attribution === "agent" || !!priorPrompt;
   const [expanded, setExpanded] = useState(false);
   const revealFoldRef = findRevealRef(() => setExpanded(true));

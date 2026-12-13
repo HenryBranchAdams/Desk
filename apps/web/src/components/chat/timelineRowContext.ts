@@ -49,7 +49,7 @@ export interface TurnItemSource {
 
 export interface TimelinePresentation {
   readonly assistantHeading: (updatedAt: string, format: TimestampFormat) => ReactNode;
-  readonly collapsePrompt: (text: string, runId: RunId | null) => boolean;
+  readonly collapsePrompt: (text: string) => boolean;
   readonly summary: (text: string) => string;
   readonly fileApproval: (
     kind: PendingApproval["requestKind"],

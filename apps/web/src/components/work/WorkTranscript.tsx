@@ -1,5 +1,4 @@
 import { msg, T, useMessages } from "gt-react";
-import type { RunId } from "@t3tools/contracts";
 import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { formatDayAwareTimestamp } from "~/timestampFormat";
 import type { TimelinePresentation } from "../chat/timelineRowContext";
@@ -38,22 +37,16 @@ export function transcriptPresentation({
   scope,
   title,
   activity,
-  foldCurrent,
-  latest,
 }: {
   scope: string | null;
   title: string | undefined;
   activity: boolean;
-  foldCurrent: boolean;
-  latest: RunId | undefined;
 }): TimelinePresentation {
   return {
     assistantHeading: (updatedAt, format) =>
       scope ? <BriefingLabel scope={scope} updatedAt={updatedAt} format={format} /> : null,
-    collapsePrompt: (text, runId) =>
-      !activity &&
-      (foldCurrent || runId !== latest) &&
-      (text.length > 50 || text.includes("\n") || text.trim() === title),
+    collapsePrompt: (text) =>
+      !activity && (text.length > 50 || text.includes("\n") || text.trim() === title),
     summary: (text) =>
       markdownPlainText(text.slice(0, 1500), { escapeHtml: true, singleTilde: false }) || text,
     fileApproval: (kind) =>

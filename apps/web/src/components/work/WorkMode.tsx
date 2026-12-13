@@ -61,8 +61,6 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
     scope: navigation.coordinator ? (navigation.scopeName ?? null) : null,
     title: navigation.thread?.title,
     activity: navigation.activity,
-    latest: navigation.thread?.latestRun?.runId,
-    foldCurrent: !!navigation.pending || navigation.thread?.latestRun?.status === "completed",
   });
   const gt = useGT();
   const placeholder =

@@ -318,7 +318,7 @@ function Board({ work }: { work: Work }) {
   const { rows, ownRequest } = overview;
   return (
     <div
-      className="min-h-0 flex-1 scroll-pt-10 overflow-y-auto overscroll-contain bg-(--work-rail) px-3 pt-4 pb-5"
+      className="min-h-0 flex-1 scroll-pt-10 overflow-y-auto overscroll-contain bg-(--work-rail) px-3 pb-5 [&>:first-child]:mt-4"
       role="group"
       aria-label={gt`Updates`}
       onKeyDown={navigateRows}

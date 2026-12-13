@@ -65,7 +65,11 @@ export function navigateRows(event: React.KeyboardEvent<HTMLElement>) {
     return;
   }
   let next: HTMLElement | undefined | null;
-  if (key === "Home") next = rows[0];
+  if (key === "Home") {
+    // Moving focus to a pinned heading alone can leave the first row hundreds of items away.
+    currentTarget.scrollTop = 0;
+    next = rows[0];
+  }
   if (key === "End") next = rows.at(-1);
   if (key === "ArrowDown") next = rows[index + 1];
   if (key === "ArrowUp") next = rows[index - 1];

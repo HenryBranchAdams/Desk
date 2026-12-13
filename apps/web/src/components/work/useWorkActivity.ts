@@ -168,8 +168,11 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
     limited:
       tasks.length > selected.length ||
       (!!current &&
-        files.some(
-          (f) => !current?.stats.has(f.absolute) || (f.run.incomplete && f.state === "unconfirmed"),
-        )),
+        (files.some((file) => !current.stats.has(file.absolute)) ||
+          Array.from(activity.values()).some((runs) =>
+            runs.some(
+              (run) => run.referencesTruncated || (run.incomplete && run.completedAt !== null),
+            ),
+          ))),
   };
 }

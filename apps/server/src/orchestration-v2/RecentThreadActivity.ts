@@ -12,6 +12,9 @@ import type * as SqlClient from "effect/sql/SqlClient";
 
 const MAX_CHANGES = 12;
 const MAX_PATH = 1024;
+const MAX_TEXT = 8192;
+const MAX_REPLIES = 3;
+const MAX_REFERENCES = 6;
 
 type Activity = OrchestrationV2RecentRun;
 type FileEvent = {
@@ -67,7 +70,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     readonly prompt: string | null;
   }>`
     SELECT r.thread_id, r.run_id, r.status, r.requested_at, r.completed_at,
-      substr(json_extract(u.payload_json, '$.text'), 1, 8192) AS prompt
+      substr(json_extract(u.payload_json, '$.text'), 1, ${MAX_TEXT + 1}) AS prompt
     FROM orchestration_v2_projection_threads t
     CROSS JOIN orchestration_v2_projection_runs r
     LEFT JOIN orchestration_v2_projection_messages u
@@ -122,7 +125,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     readonly text: string;
     readonly created_at: string;
   }>`
-    SELECT r.run_id, substr(json_extract(m.payload_json, '$.text'), 1, 8192) AS text, m.created_at
+    SELECT r.run_id, substr(json_extract(m.payload_json, '$.text'), 1, ${MAX_TEXT + 1}) AS text, m.created_at
     FROM orchestration_v2_projection_runs r
     CROSS JOIN orchestration_v2_projection_messages m INDEXED BY orchestration_v2_projection_messages_run_idx
     WHERE r.run_id IN ${sql.in(runIds)}
@@ -130,7 +133,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       AND m.rowid IN (
         SELECT rowid FROM orchestration_v2_projection_messages
         WHERE run_id = r.run_id AND role = 'assistant' AND streaming = 0
-        ORDER BY created_at DESC, rowid DESC LIMIT 3
+        ORDER BY created_at DESC, rowid DESC LIMIT ${MAX_REPLIES + 1}
       )
     ORDER BY m.created_at DESC, m.rowid DESC
   `;
@@ -161,22 +164,28 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     // Parse each message independently so an unfinished fence cannot cross roles.
     const messages = byReply.get(run.run_id) ?? [];
     const latest = messages[0];
+    let referencesTruncated = messages.length > MAX_REPLIES;
     const references: string[] = [];
     const earlierCitations: NonNullable<Activity["earlierCitations"]>[number][] = [];
     const seen = new Set<string>();
     function collect(text: string | null, earlier?: string) {
-      if (!text || seen.size >= 6) return;
-      for (const href of extractMarkdownLinkHrefs(text)) {
+      if (!text) return;
+      if (text.length > MAX_TEXT) referencesTruncated = true;
+      for (const href of extractMarkdownLinkHrefs(text.slice(0, MAX_TEXT))) {
         const file = parseMarkdownFileLink(href);
-        if (!file || file.path.length > MAX_PATH || seen.has(file.path)) continue;
+        if (!file || seen.has(file.path)) continue;
+        if (seen.size >= MAX_REFERENCES || file.path.length > MAX_PATH) {
+          referencesTruncated = true;
+          if (seen.size >= MAX_REFERENCES) break;
+          continue;
+        }
         seen.add(file.path);
         if (earlier)
           earlierCitations.push({ path: file.path, citedAt: DateTime.makeUnsafe(earlier) });
         else references.push(file.path);
-        if (seen.size >= 6) break;
       }
     }
-    for (const reply of messages)
+    for (const reply of messages.slice(0, MAX_REPLIES))
       collect(reply.text, reply === latest ? undefined : reply.created_at);
     collect(run.prompt);
     const records = byRun.get(run.run_id) ?? [];
@@ -189,6 +198,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       run.completed_at &&
       latest?.text &&
       !incomplete &&
+      !referencesTruncated &&
       !summary.declined &&
       summary.changes.every((change) => change.status === "completed")
         ? truncate(latest.text, 360)
@@ -201,6 +211,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       completedAt: run.completed_at ? DateTime.makeUnsafe(run.completed_at) : null,
       replyAt: latest ? DateTime.makeUnsafe(latest.created_at) : null,
       references,
+      ...(referencesTruncated ? { referencesTruncated: true as const } : {}),
       ...(earlierCitations.length ? { earlierCitations } : {}),
       ...summary,
       incomplete,

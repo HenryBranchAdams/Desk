@@ -4566,6 +4566,8 @@ export const OrchestrationV2RecentRun = Schema.Struct({
   /** A short excerpt only on the newest complete result. */
   replyExcerpt: Schema.optionalKey(Schema.String),
   references: Schema.Array(Schema.String),
+  /** Citation limits need not invalidate independently recorded file changes. */
+  referencesTruncated: Schema.optionalKey(Schema.Literal(true)),
   /** Earlier recommendations can precede the final acknowledgement in the same run. */
   earlierCitations: Schema.optionalKey(
     Schema.Array(Schema.Struct({ path: Schema.String, citedAt: Schema.DateTimeUtc })),

@@ -1866,6 +1866,34 @@ it.effect(
       assert.deepEqual(after?.earlierCitations, [{ path: "ledger data.csv", citedAt: now }]);
       assert.deepEqual(after?.references, ["source.csv"]);
       assert.deepEqual(after?.replyAt, later);
+
+      for (const text of [
+        "Long ".repeat(1800) + "[Last](last.csv)",
+        Array.from({ length: 7 }, (_, i) => `[Source](source-${i}.md)`).join(" "),
+      ]) {
+        yield* store.apply({
+          ...base,
+          occurredAt: later,
+          id: EventId.make("event:link-files:long-" + text.length),
+          type: "message.updated",
+          payload: {
+            ...message,
+            id: MessageId.make("confirmed"),
+            createdBy: "agent",
+            creationSource: "provider",
+            role: "assistant",
+            createdAt: later,
+            updatedAt: later,
+            text,
+          },
+        });
+        const bounded = (yield* store.getThreadLinkMetadata([threadId], true))[threadId]
+          ?.recentRuns?.[0];
+        assert.isTrue(bounded?.referencesTruncated);
+        assert.isFalse(bounded?.incomplete);
+        assert.isAtMost(bounded?.references.length ?? 0, 6);
+        assert.equal(bounded?.changes[0]?.path, "note.md");
+      }
     }).pipe(Effect.provide(layerTest)),
 );
 

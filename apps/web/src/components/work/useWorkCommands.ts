@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { type CommandHandlers, registerCommands, registerMenuAction } from "~/shortcuts/dispatcher";
 import type { Work } from "./WorkContext";
@@ -7,9 +8,15 @@ import { nextDecision, openTask } from "./WorkReviewControls";
 
 /** Register the same live actions for T3's shortcut dispatcher and the palette. */
 export function useWorkCommands(work: Work, blocked: boolean) {
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- bind the active folder to the application dispatcher for the lifetime of this view.
+  // A file check or a visit mark must not reorder native shortcut scopes. Only
+  // register again when a command becomes available or leaves the palette.
+  const current = useStableCallback(() => work);
+  const enabled = !!work.home && !blocked && !work.modalOpen && !work.handoff;
+  const canDelegate = work.live && !work.readOnly && work.view !== "delegate";
+  const hasNext = !!nextDecision(work);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- bind available commands to the native menu and key dispatcher.
   useEffect(() => {
-    if (!work.home || blocked || work.modalOpen || work.handoff) return;
+    if (!enabled) return;
     const dispose: (() => void)[] = [];
     const handlers: CommandHandlers = {};
     const add = (id: WorkCommand, run: () => void) => {
@@ -20,14 +27,16 @@ export function useWorkCommands(work: Work, blocked: boolean) {
         if (!event.repeat) run();
       };
     };
-    add("work.catchUp", () => work.openReport("updates"));
-    add("work.decisions", () => work.openReport("decisions"));
-    add("work.deliverables", () => work.openReport("files"));
-    if (work.live && !work.readOnly && work.view !== "delegate") {
-      add("work.delegate", () => work.setHandoff({}));
-    }
-    const next = nextDecision(work);
-    if (next) add("work.nextDecision", () => openTask(work, next));
+    add("work.catchUp", () => current().openReport("updates"));
+    add("work.decisions", () => current().openReport("decisions"));
+    add("work.deliverables", () => current().openReport("files"));
+    if (canDelegate) add("work.delegate", () => current().setHandoff({}));
+    if (hasNext)
+      add("work.nextDecision", () => {
+        const work = current();
+        const next = nextDecision(work);
+        if (next) openTask(work, next);
+      });
     dispose.push(
       registerCommands(handlers, {
         when: (event) =>
@@ -42,5 +51,5 @@ export function useWorkCommands(work: Work, blocked: boolean) {
     return () => {
       for (const remove of dispose) remove();
     };
-  }, [work, blocked]);
+  }, [current, enabled, canDelegate, hasNext]);
 }

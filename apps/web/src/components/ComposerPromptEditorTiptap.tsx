@@ -183,6 +183,7 @@ export interface ComposerPromptEditorHandle {
   focus: () => void;
   focusAt: (cursor: number) => void;
   focusAtEnd: () => void;
+  appendBlock: (paste: PastedComposerClipboard) => boolean;
   pasteAtCodeBlockEnd: (clipboardData: DataTransfer) => boolean;
   readSelectionRange: () => { start: number; end: number };
   captureAttachmentInsertion: () => ComposerAttachmentInsertion | undefined;
@@ -1562,6 +1563,7 @@ function ComposerPromptEditorTiptapInner(
     return true;
   };
 
+  const pasteBlock = useStableCallback(insertClipboardText);
   const editor = useEditor(
     {
       extensions: richText ? RICH_TEXT_EXTENSIONS : PLAIN_TEXT_EXTENSIONS,
@@ -2350,6 +2352,17 @@ function ComposerPromptEditorTiptapInner(
               ),
         );
       },
+      appendBlock: (paste) => {
+        if (!editor?.isEditable) return false;
+        const { view } = editor;
+        const inserted = pasteBlock(
+          view,
+          paste,
+          editor.isEmpty ? undefined : view.state.doc.content.size,
+        );
+        if (inserted) view.focus();
+        return inserted;
+      },
       pasteAtCodeBlockEnd: (clipboardData) => {
         if (!editor?.isEditable) return false;
         const { view } = editor;
@@ -2431,7 +2444,7 @@ function ComposerPromptEditorTiptapInner(
           : edgeRect.bottom - caretRect.bottom < threshold;
       },
     }),
-    [editor, focusAt, literalText, readSnapshot],
+    [editor, focusAt, literalText, pasteBlock, readSnapshot],
   );
 
   const handleCopyCut = (event: React.ClipboardEvent, cut: boolean) => {

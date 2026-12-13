@@ -402,7 +402,11 @@ export interface ChatComposerHandle {
   hasPendingAttachments: () => boolean;
   insertTextAtEnd: (
     text: string,
-    options?: { ensureLeadingBoundary?: boolean; clipboardPaste?: PastedComposerClipboard },
+    options?: {
+      ensureLeadingBoundary?: boolean;
+      clipboardPaste?: PastedComposerClipboard;
+      asBlock?: boolean;
+    },
   ) => boolean;
   pasteTextAtEnd: (
     clipboardData: DataTransfer,
@@ -3638,7 +3642,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   );
 
   const insertComposerTextAtEnd: ChatComposerHandle["insertTextAtEnd"] = (text, options) => {
-    const inserted = insertComposerText(text, "end", options);
+    if (options?.asBlock && (!canInsertComposerText || pendingUserInputs.length)) return false;
+    const inserted =
+      options?.asBlock && options.clipboardPaste && composerEditorRef.current
+        ? composerEditorRef.current.appendBlock(options.clipboardPaste)
+        : insertComposerText(text, "end", options);
     if (inserted && isComposerCollapsedMobile) {
       // Reveal the mobile editor before its focus frame.
       expandMobileComposer();

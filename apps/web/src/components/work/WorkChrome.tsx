@@ -126,18 +126,16 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
         ? `These references cover ${tasks.length} of ${overview.total} tasks. Say which ones you checked.`
         : "Check these references for current facts.";
     const text =
-      (editor.readSnapshot().value.trim() ? "\n\n" : "") +
       [
         prompt,
         ...(work.partial || tasks.length || sources.length
           ? ["", ...tasks, ...sources.map(serializeComposerFileLink), "", coverage]
           : []),
-      ].join("\n") +
-      "\n";
+      ].join("\n") + "\n";
     const clipboardPaste = readPastedComposerClipboard({
       getData: (type) => (type === "text/plain" ? text : ""),
     });
-    editor.insertTextAtEnd(clipboardPaste.text, { clipboardPaste });
+    editor.insertTextAtEnd(clipboardPaste.text, { clipboardPaste, asBlock: true });
   };
   return (
     <>

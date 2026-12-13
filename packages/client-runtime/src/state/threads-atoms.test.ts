@@ -289,9 +289,9 @@ describe("createEnvironmentThreadStateAtoms", () => {
       const h = yield* makeHarness({
         snapshot: { ...SNAPSHOT, projection: { ...THREAD, messages: [message] } },
       });
-      const peek = () => h.rawAtoms.peekMessages(h.registry, TARGET.environmentId, THREAD_ID);
+      const peek = () => h.rawAtoms.peekProjection(h.registry, TARGET.environmentId, THREAD_ID);
       const beforePeek = h.registry.getNodes().size;
-      expect(peek()).toEqual([]);
+      expect(peek()).toBeNull();
       expect(h.registry.getNodes().size).toBe(beforePeek);
       const unmount = h.registry.mount(h.stateAtom);
       const first = yield* Queue.take(h.subscriptions);
@@ -311,7 +311,7 @@ describe("createEnvironmentThreadStateAtoms", () => {
       const before = currentThread(h.registry, h.stateAtom);
       unmount();
       yield* Deferred.await(first.closed);
-      expect(peek()).toEqual([message]);
+      expect(peek()?.messages).toEqual([message]);
       expect(h.counts()).toEqual({ httpLoads: 0, diskLoads: 1, opened: 1, active: 0 });
       const remount = h.registry.mount(h.stateAtom);
       expect(currentThread(h.registry, h.stateAtom)).toBe(before);

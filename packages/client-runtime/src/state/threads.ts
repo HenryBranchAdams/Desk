@@ -1784,7 +1784,7 @@ export function createEnvironmentThreadStateAtoms<R, E>(
     stateAtom: (environmentId: EnvironmentIdType, threadId: ThreadIdType) =>
       family(threadKey({ environmentId, threadId })),
     /** Peek at an already opened thread without mounting its live stream or loading history. */
-    peekMessages(
+    peekProjection(
       registry: AtomRegistry.AtomRegistry,
       environmentId: EnvironmentIdType,
       threadId: ThreadIdType,
@@ -1793,7 +1793,7 @@ export function createEnvironmentThreadStateAtoms<R, E>(
       const cache: Option.Option<ThreadResumeCache> =
         registry.getNodes().get(atom)?.valueOption() ?? Option.none();
       const data = Option.getOrUndefined(cache)?.snapshot?.state.data;
-      return data && Option.isSome(data) ? data.value.messages : [];
+      return data && Option.isSome(data) ? data.value : null;
     },
   };
 }

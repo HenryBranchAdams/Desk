@@ -1,7 +1,7 @@
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
-import { fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
+import { fileBasename, fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import {
   threadContextRecord,
   formatComposerContextReference,
@@ -512,26 +512,39 @@ export function WorkHandoff({
                         onChange={(e) => setQuote(e.target.value)}
                       />
                     ) : null}
-                    {sources.paths.map((path) => (
-                      <label key={path} className="flex min-w-0 items-center gap-2 py-1">
-                        <Checkbox
-                          checked={files.includes(path)}
-                          onCheckedChange={(checked) =>
-                            setFiles((current) =>
-                              checked
-                                ? [...current, path]
-                                : current.filter((file) => file !== path),
-                            )
-                          }
-                        />
-                        <FileGlyph path={path} />
-                        <span className="min-w-0 wrap-anywhere" aria-description={path}>
-                          {root
-                            ? (workspaceRelativeFilePath(path, root) ?? <WorkPath path={path} />)
-                            : fileDisplayName(path)}
-                        </span>
-                      </label>
-                    ))}
+                    {sources.paths.map((path) => {
+                      const display = workspaceRelativeFilePath(path, root) ?? path;
+                      const directory = display.slice(0, -fileBasename(display).length);
+                      return (
+                        <label
+                          key={path}
+                          className="flex min-w-0 items-start gap-2 py-1 leading-5 pointer-coarse:min-h-9"
+                        >
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={files.includes(path)}
+                            onCheckedChange={(checked) =>
+                              setFiles((current) =>
+                                checked
+                                  ? [...current, path]
+                                  : current.filter((file) => file !== path),
+                              )
+                            }
+                          />
+                          <span className="mt-0.5 shrink-0">
+                            <FileGlyph path={path} />
+                          </span>
+                          <span className="min-w-0 wrap-anywhere">
+                            <bdi>{fileDisplayName(path)}</bdi>
+                            {directory ? (
+                              <bdi className="block text-xs leading-4.5 text-muted-foreground">
+                                {directory}
+                              </bdi>
+                            ) : null}
+                          </span>
+                        </label>
+                      );
+                    })}
                     {normal && link && thread ? (
                       <p className="text-xs leading-4.5 text-muted-foreground">
                         <T>The assigned agent may read the linked conversation.</T>

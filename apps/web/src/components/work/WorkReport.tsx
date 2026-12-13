@@ -58,7 +58,7 @@ function Section({
   const [expanded, setExpanded] = useState(false);
   if (!count) return null;
   const tally = (
-    <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{count}</span>
+    <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums"> {count}</span>
   );
   return (
     <section className="mb-4 last:mb-1">

@@ -1,6 +1,7 @@
 import { fileBreadcrumbParent } from "../files/filePath";
 import { readThreadShells } from "~/state/entities";
-import { newActivity } from "./workActivity";
+import { useComposerDraftStore } from "~/composerDraftStore";
+import { newActivity, needsReview } from "./workActivity";
 import {
   selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
@@ -25,13 +26,14 @@ import { WorkPath } from "./WorkPath";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
-import { CatchUp, Delegate, needsReview } from "./WorkReviewControls";
+import { CatchUp, Delegate } from "./WorkReviewControls";
 import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkSummary";
 import type { Work } from "./WorkContext";
 import {
   briefingTasks,
   contains,
+  matchesThread,
   folderKey,
   projectFolder,
   taskRef,
@@ -157,6 +159,41 @@ function ReviewLocation({ root, file }: { root: string; file: string }) {
   );
 }
 
+/** A resumed assignment has no navigation history. Follow only a single
+ * reference still present in its draft, never a title or a remembered folder. */
+function AssignmentNavigation({ work }: { work: Work }) {
+  const references = useComposerDraftStore((store) =>
+    work.draftId ? store.getComposerDraft(work.draftId)?.threadContexts : undefined,
+  );
+  const link = references?.length === 1 ? references[0] : null;
+  const { home, briefing } = work;
+  if (!home) return null;
+  const origin =
+    link?.environmentId === home.environmentId
+      ? work.streams.flatMap(({ tasks }) => tasks).find(({ thread }) => matchesThread(thread, link))
+      : null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <Button variant="ghost-muted" size="xs" onClick={() => void work.coordinate(home)}>
+        <ArrowLeftIcon />
+        {briefing ? <T>Back to briefing</T> : <T>Home</T>}
+      </Button>
+      {origin && !matchesThread(origin.thread, briefing?.ref) ? (
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-description={origin.thread.title}
+          title={origin.thread.title}
+          onClick={() => work.focus(origin.thread)}
+        >
+          <ArrowUpRightIcon />
+          <T>Open linked task</T>
+        </Button>
+      ) : null}
+    </div>
+  );
+}
+
 export function WorkIntro({ work, composer }: WorkProps) {
   const gt = useGT();
   const { home, project, assigned, file } = work;
@@ -175,7 +212,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
       ?.tasks.filter(({ thread }) => !thread.worktreePath) ?? [];
   const pinned =
     folderKey(home) === folderKey(projectFolder(project))
-      ? tasks.filter((t) => t.thread.pinnedAt)
+      ? tasks.filter((t) => t.thread.pinnedAt && work.canResume(t.thread))
       : [];
   if (work.view === "review" && file) {
     const paper =
@@ -264,10 +301,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
   if (work.view === "delegate")
     return (
       <div className="@container space-y-4">
-        <Button variant="ghost-muted" size="xs" onClick={() => void work.coordinate(home)}>
-          <ArrowLeftIcon />
-          <T>Back to briefing</T>
-        </Button>
+        <AssignmentNavigation work={work} />
         <div className="space-y-2">
           <WorkHeadline>{gt`New task in ${{ folder: work.projectLabel(project) }}`}</WorkHeadline>
           <p className="flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground">
@@ -309,11 +343,13 @@ export function WorkIntro({ work, composer }: WorkProps) {
           className="max-w-full"
           size="sm"
           variant="ghost"
+          aria-label={gt`Open assignment`}
+          aria-description={assigned.title}
           onClick={() => work.focus(assigned)}
         >
           <ArrowUpRightIcon />
           <T>Open assignment</T>
-          <span className="sr-only">{assigned.title}</span>
+          <span className="truncate font-normal text-muted-foreground">{assigned.title}</span>
         </Button>
       ) : null}
     </div>

@@ -6,7 +6,11 @@ import {
   threadContextRecord,
   formatComposerContextReference,
 } from "@t3tools/shared/composerContextReferences";
-import { composerDraftHasUserContent, useComposerDraftStore } from "~/composerDraftStore";
+import {
+  composerDraftHasUserContent,
+  composerTargetKey,
+  useComposerDraftStore,
+} from "~/composerDraftStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
@@ -30,9 +34,9 @@ import type { Handoff } from "./WorkMode";
 import { FileGlyph } from "./WorkFiles";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { WorkPath } from "./WorkPath";
-import { needsReview, openTask } from "./WorkReviewControls";
+import { openTask } from "./WorkReviewControls";
 import { returnOutcome, useLabels } from "./WorkTask";
-import { canReportRun } from "./workActivity";
+import { canReportRun, needsReview } from "./workActivity";
 import { DestinationPicker, WorkInFolder } from "./WorkInFolder";
 import {
   addResultToDraft,
@@ -133,7 +137,7 @@ export function WorkHandoff({
     input.returnTo && thread && !resultChanged
       ? returnOutcome(work, thread, detail?.projection)
       : null;
-  const outcome = note && labels[note];
+  const outcome = note === "unconfirmed" ? labels.unverifiedResult : note && labels[note];
   const reviewNote = affected
     ? gt`Check the source again before relying on this result. Keep all actions on hold.`
     : gt`Please review this result before taking any further action.`;
@@ -222,6 +226,7 @@ export function WorkHandoff({
         handoffFiles(files, root),
       ].filter(Boolean);
       const body = goal.trim();
+      const sourcing = gt`Link the sources you used. Flag missing or conflicting evidence.`;
       if (input.returnTo) {
         if (!thread || !destination) return;
         if (!blocked) {
@@ -240,6 +245,7 @@ export function WorkHandoff({
           gt`Use delegate_task for this read-only investigation. Report back here. If the tool is unavailable, tell me instead of starting an independent task.`,
           body,
           ...context,
+          sourcing,
         ].join("\n\n");
         if (!appendRequest(composer.current, text)) {
           setError(gt`Resolve the current request before preparing another message.`);
@@ -255,19 +261,34 @@ export function WorkHandoff({
               work.coordinator && work.scopeName ? work.scopeName : thread.title,
             )
           : undefined;
-      const text = [
-        body,
-        ...context,
+      const directions = [
         expected
           ? gt`Prepare ${{ file: output }} in this folder. Ask before saving it. Never overwrite an existing file. Link the result and describe your changes.`
           : gt`Return your work in this conversation without writing files.`,
+        sourcing,
         gt`Keep drafts unsent. Ask before taking any external action.`,
+      ].join("\n");
+      const text = [
+        body,
+        ...context,
+        directions,
         record ? formatComposerContextReference(record) : "",
       ]
         .filter(Boolean)
         .join("\n\n");
-      if (await work.delegate(selected, text, record, group ?? undefined)) close();
-      else setError(gt`Could not open the draft.`);
+      const target = await work.delegate(selected, text, record, group ?? undefined);
+      if (!target?.draftId) {
+        setError(gt`Could not open the draft.`);
+        return;
+      }
+      close();
+      const key = composerTargetKey(target.draftId);
+      // Review a new assignment from the top. A route change or an edit wins.
+      window.requestAnimationFrame(() => {
+        const editor = composer.current;
+        if (editor?.getAttachmentTargetKey() === key && editor.readSnapshot().value === text)
+          editor.focusAt(0);
+      });
     } catch {
       setError(gt`Could not open the draft.`);
     } finally {
@@ -289,7 +310,7 @@ export function WorkHandoff({
         if (!open) close();
       }}
     >
-      <DialogPopup ref={panel} className="sm:max-w-lg">
+      <DialogPopup data-work-panel="" ref={panel} className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>
             {input.returnTo ? <T>Bring back for review</T> : <T>Delegate</T>}
@@ -322,6 +343,8 @@ export function WorkHandoff({
               </Button>
             </div>
           ) : null}
+        </DialogHeader>
+        <DialogPanel>
           <DialogDescription>
             {input.returnTo ? (
               <T>
@@ -339,8 +362,6 @@ export function WorkHandoff({
               </T>
             )}
           </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
           <fieldset disabled={saving} className="min-w-0 space-y-4 text-sm">
             <div className="space-y-1">
               {unregistered ? (
@@ -411,7 +432,14 @@ export function WorkHandoff({
             ) : (
               <>
                 {outcome ? (
-                  <p className="text-sm font-medium text-warning-foreground" role="status">
+                  <p
+                    className={
+                      note === "unlinked"
+                        ? "text-sm text-muted-foreground"
+                        : "text-sm font-medium text-warning-foreground"
+                    }
+                    role="status"
+                  >
                     {outcome}
                   </p>
                 ) : null}

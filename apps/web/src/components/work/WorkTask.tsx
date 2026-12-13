@@ -11,7 +11,7 @@ import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import { cn } from "~/lib/utils";
 import type { WorkTask } from "./workRollup";
 import type { Work } from "./WorkContext";
-import { competingWrite, reviewOutcome } from "./workActivity";
+import { competingWrite, questionPreview, reviewOutcome } from "./workActivity";
 import { truncate } from "@t3tools/shared/String";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
 
@@ -59,9 +59,19 @@ export function taskResult(work: Work, thread: WorkTask["thread"], detail?: Thre
     : run?.status === "completed"
       ? reviewOutcome(run, files)
       : null;
-  const output = files.find((file) => file.state === "recorded");
-  const excerpt = !warning && !output && run?.replyExcerpt ? resultExcerpt(run.replyExcerpt) : null;
-  return { warning, output, excerpt } as const;
+  const recorded = files.filter((file) => file.state === "recorded");
+  const output = recorded[0];
+  const excerpt =
+    !warning && run?.replyExcerpt && !run.changes.length ? resultExcerpt(run.replyExcerpt) : null;
+  const sources = !warning && !output ? files.filter((file) => file.state === "source") : [];
+  return {
+    warning,
+    recorded,
+    output,
+    excerpt,
+    sources,
+    unlinked: !!excerpt && !sources.some((file) => !file.fromRequest),
+  } as const;
 }
 
 /** Keep the outcome with a task link even when the user supplies a custom note. */
@@ -71,6 +81,7 @@ export function returnOutcome(work: Work, thread: WorkTask["thread"], detail?: T
   if (status === "failed") return "failed";
   const result = taskResult(work, thread, detail);
   if (result.warning) return result.warning;
+  if (result.unlinked) return "unlinked";
   const run = latestActivity(work, thread);
   return !run || run.referencesTruncated ? "unconfirmed" : null;
 }
@@ -92,6 +103,8 @@ export function taskAppearance(
               : null,
           output: null,
           excerpt: null,
+          sources: [],
+          unlinked: false,
         };
   const Icon =
     result.warning === "declined"
@@ -104,9 +117,17 @@ export function taskAppearance(
             status.reason === "auth"
           ? TriangleAlertIcon
           : icons[status.section];
+  const question =
+    work.live && status.reason === "input" && thread.environmentId === work.home?.environmentId
+      ? questionPreview(
+          thread.source.pendingRuntimeRequest,
+          work.reviewState.activity.get(thread.id),
+        )
+      : undefined;
   return {
     Icon,
     ...result,
+    question: question ? resultExcerpt(question) : null,
     tone: result.warning ? "text-warning-foreground" : tones[status.section],
   };
 }
@@ -117,6 +138,8 @@ export function useLabels() {
     attention: gt`Needs you`,
     working: gt`Working`,
     done: gt`Finished`,
+    reply: gt`Agent reply`,
+    unlinked: gt`No file links in the agent’s reply`,
     finished: gt`Run finished`,
     declined: gt`Action declined`,
     missing: gt`File unavailable`,
@@ -124,6 +147,7 @@ export function useLabels() {
     writeFailed: gt`File change failed`,
     changed: gt`Evidence changed`,
     unconfirmed: gt`Unverified`,
+    unverifiedResult: gt`Work couldn’t verify the result. Check the request and activity.`,
     approval: gt`Permission needed`,
     input: gt`Question for you`,
     request: gt`Guest request`,
@@ -162,18 +186,23 @@ export function TaskDetail({
   const status = task.status;
   if (!status) return null;
   const done = status.section === "done";
-  const { warning, output, excerpt } = taskAppearance(work, task.thread, status);
-  const result = !warning && (output?.path ?? excerpt);
+  const { warning, output, excerpt, question } = taskAppearance(work, task.thread, status);
+  const result = !warning && (question ?? output?.path ?? excerpt);
   if (result) {
     return (
-      <span className="mt-1 line-clamp-2 text-xs leading-4.5 wrap-anywhere text-muted-foreground">
+      <span
+        className={cn(
+          "mt-1 line-clamp-2 text-xs leading-4.5 wrap-anywhere text-muted-foreground",
+          question && "text-warning-foreground",
+        )}
+      >
         {time ? (
           <>
             {time}
             <span aria-hidden> · </span>
           </>
         ) : null}
-        {result}
+        {excerpt ? <q>{excerpt}</q> : result}
       </span>
     );
   }

@@ -1,27 +1,48 @@
 import { T, useGT } from "gt-react";
 import { ArrowUpRightIcon, CircleSlashIcon, TriangleAlertIcon } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
+import { fileBreadcrumbParent } from "../files/filePath";
 import { useQuietThreadProjection } from "~/state/entities";
-import { useLabels, taskAppearance, TaskCounts, taskResult } from "./WorkTask";
+import { useLabels, taskAppearance, taskResult } from "./WorkTask";
+import { BriefingUpdates, WorkQueue } from "./WorkUpdates";
 import { EvidenceWarning, ReturnResult } from "./WorkReviewControls";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import type { Work } from "./WorkContext";
 import { useSharedTooltip, withSharedTooltip } from "../ui/shared-tooltip";
 import { FileGlyph } from "./WorkFiles";
-import {
-  briefingTasks,
-  sinceBriefing,
-  taskHeading,
-  folderKey,
-  projectFolder,
-  matchesThread,
-} from "./workRollup";
+import { taskHeading, folderKey, projectFolder, matchesThread } from "./workRollup";
 
 export function WorkPostscript({ work }: { work: Work }) {
   const detail = useQuietThreadProjection(work.thread ? work.activeRef : null);
   const labels = useLabels();
-  const warning = work.thread && taskResult(work, work.thread, detail?.projection).warning;
+  const result = work.thread && taskResult(work, work.thread, detail?.projection);
+  const warning = result?.warning;
+  const activity = (
+    <Button
+      size="xs"
+      variant="outline"
+      aria-pressed={work.activity}
+      onClick={() => work.setActivity(!work.activity)}
+    >
+      {work.activity ? <T>Hide activity</T> : <T>Show activity</T>}
+    </Button>
+  );
+  const note =
+    warning === "unconfirmed" && !work.reviewState.checking
+      ? labels.unverifiedResult
+      : result?.unlinked
+        ? labels.unlinked
+        : null;
+  const notice =
+    note && work.live ? (
+      <div className="chat-content-lane px-1">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-2 text-xs text-muted-foreground">
+          <span className="min-w-0 flex-1 basis-52">{note}</span>
+          {activity}
+        </div>
+      </div>
+    ) : null;
   if (warning === "declined" || warning === "writeFailed") {
     const Icon = warning === "declined" ? CircleSlashIcon : TriangleAlertIcon;
     return (
@@ -32,48 +53,27 @@ export function WorkPostscript({ work }: { work: Work }) {
         >
           <Icon className="size-4 shrink-0" />
           {labels[warning]}
-          <Button
-            size="xs"
-            variant="outline"
-            aria-pressed={work.activity}
-            onClick={() => work.setActivity(!work.activity)}
-          >
-            {work.activity ? <T>Hide activity</T> : <T>Show activity</T>}
-          </Button>
+          {activity}
           <ReturnResult work={work} />
         </div>
       </div>
     );
   }
-  if (work.view === "home") {
-    const reply = detail?.projection.messages.some(
-      (message) =>
-        message.runId === work.thread?.latestRun?.runId &&
-        message.role === "assistant" &&
-        !message.streaming,
-    );
-    return reply ? <BriefingUpdates work={work} /> : null;
-  }
-  const files =
-    work.thread &&
-    work.reviewState.files.filter(
-      (file) =>
-        file.state === "recorded" &&
-        matchesThread(file.task.thread, work.activeRef) &&
-        file.run.runId === work.thread?.latestRun?.runId,
-    );
-  return (
-    <>
-      {files?.length ? (
-        <div className="chat-content-lane px-1">
-          <div
-            className="flex flex-wrap items-center gap-2 border-t pt-3 text-(length:--work-label) text-muted-foreground"
-            aria-live="polite"
-          >
-            <T>Changed files</T>
-            {files.slice(0, 2).map((file) => (
+  // When a reply omits citations, keep the user's files reachable without implying a read.
+  const files = result?.unlinked ? result.sources : result?.recorded;
+  const attachments = files?.length ? (
+    <div className="chat-content-lane px-1">
+      <div
+        className="flex flex-wrap items-center gap-2 border-t pt-3 text-(length:--work-label) text-muted-foreground"
+        aria-live="polite"
+      >
+        {result?.unlinked ? <T>From request</T> : <T>Changed files</T>}
+        {files.slice(0, 2).map((file) => {
+          const name = fileDisplayName(file.path);
+          const parent = fileBreadcrumbParent(file.path);
+          return (
+            <WorkFileHint key={file.path} path={file.absolute}>
               <Button
-                key={file.path}
                 size="sm"
                 variant="outline"
                 aria-description={file.absolute}
@@ -81,97 +81,50 @@ export function WorkPostscript({ work }: { work: Work }) {
                 className="max-w-full"
               >
                 <FileGlyph path={file.path} />
-                <span className="truncate">{fileDisplayName(file.path)}</span>
+                {parent ? (
+                  <span
+                    data-work-filename=""
+                    className="max-w-[40%] truncate text-muted-foreground"
+                  >
+                    {fileDisplayName(parent)} /
+                  </span>
+                ) : null}
+                <span data-work-filename="" className="truncate">
+                  {name}
+                </span>
               </Button>
-            ))}
-            <Button size="xs" variant="ghost" onClick={() => work.openReport("files")}>
-              <T>File activity</T>
-            </Button>
-          </div>
-        </div>
-      ) : null}
+            </WorkFileHint>
+          );
+        })}
+        <Button size="xs" variant="ghost" onClick={() => work.openReport("files")}>
+          <T>File activity</T>
+        </Button>
+      </div>
+    </div>
+  ) : null;
+  if (work.view === "home") {
+    const reply = detail?.projection.messages.some(
+      (message) =>
+        message.runId === work.thread?.latestRun?.runId &&
+        message.role === "assistant" &&
+        !message.streaming,
+    );
+    return reply ? (
+      <>
+        {notice}
+        {attachments}
+        <BriefingUpdates work={work} />
+      </>
+    ) : null;
+  }
+  return (
+    <>
+      {notice}
+      {attachments}
       <div className="chat-content-lane px-1 pt-3 empty:hidden">
         <ReturnResult work={work} />
       </div>
     </>
-  );
-}
-
-/** Keep later events out of the agent's words, even as tasks finish behind the scenes. */
-function BriefingUpdates({ work }: { work: Work }) {
-  const labels = useLabels();
-  const run = work.thread?.latestRun;
-  if (
-    !work.live ||
-    !work.overview ||
-    run?.status !== "completed" ||
-    !run.completedAt ||
-    !work.thread
-  )
-    return null;
-  const updates = sinceBriefing(work.overview.rows, run.completedAt);
-  if (!updates.length) return null;
-  return (
-    <div className="chat-content-lane px-1 @xl/work:pt-3">
-      <h3 className="border-t pt-2 text-xs font-semibold text-muted-foreground @xl/work:pt-4">
-        <T>Since this briefing</T>
-      </h3>
-      <ul className="mt-1">
-        {updates.map(({ project, thread, status }) => {
-          const { warning, Icon, tone, output, excerpt } = taskAppearance(work, thread, status);
-          const result = output ? fileDisplayName(output.path) : excerpt;
-          return (
-            <li key={thread.id}>
-              <button
-                type="button"
-                className="group flex w-full items-baseline gap-2 rounded-md py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl/work:gap-4 @xl/work:py-2"
-                aria-description={output?.absolute ?? project.workspaceRoot}
-                onClick={() => work.focus(thread, output?.path)}
-              >
-                <span className="flex min-w-0 flex-1 items-start gap-2.5">
-                  <span className="flex max-w-1/2 min-w-0 items-center gap-2.5 text-(length:--work-label) leading-5 font-medium">
-                    <span className={cn("flex min-w-0 items-center gap-1.5", tone)}>
-                      <Icon className="size-3.5 shrink-0" />
-                      <span className="truncate">
-                        {warning
-                          ? labels[warning]
-                          : status.section === "done" && !result
-                            ? labels.finished
-                            : labels[status.reason]}
-                      </span>
-                    </span>
-                  </span>
-                  <span className="min-w-0 flex-1 text-sm">
-                    <span className="flex min-w-0 items-baseline gap-2">
-                      <span className="max-w-2/5 truncate text-(length:--work-label) font-medium text-muted-foreground @max-xl/work:sr-only">
-                        {work.projectLabel(project)}
-                      </span>
-                      <span aria-hidden className="text-muted-foreground @max-xl/work:hidden">
-                        ·
-                      </span>
-                      <span
-                        className={cn(
-                          "truncate",
-                          result && "text-(length:--work-label) font-medium text-muted-foreground",
-                        )}
-                      >
-                        {thread.title}
-                      </span>
-                    </span>
-                    {result ? (
-                      <span className="mt-0.5 line-clamp-2 leading-5 text-pretty wrap-anywhere">
-                        {result}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-                <ArrowUpRightIcon className="mt-0.5 size-4 shrink-0 self-start text-muted-foreground group-hover:text-(--work-ink)" />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
   );
 }
 
@@ -241,47 +194,6 @@ export function WorkHeadline({
   );
 }
 
-function WorkQueue({ work }: { work: Work }) {
-  if (!work.overview) return null;
-  const { counts, rows } = work.overview;
-  const remaining = briefingTasks(rows)
-    .slice(1)
-    .filter((task) => task.status?.section === "attention")
-    .slice(0, 2);
-  return (
-    <>
-      {remaining.length ? (
-        <ul className="mt-4 mb-5 divide-y border-y *:flex *:flex-col">
-          {remaining.map(({ project, thread }) => (
-            <li key={thread.id}>
-              <button
-                type="button"
-                onClick={() => work.focus(thread)}
-                className="group -mx-2 flex items-center gap-4 rounded-md px-2 py-3 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <span className="flex min-w-0 flex-1 flex-col gap-1 @md:flex-row @md:items-baseline @md:gap-4">
-                  <span className="truncate text-(length:--work-label) font-medium text-muted-foreground @md:w-1/4">
-                    {work.projectLabel(project)}
-                  </span>
-                  <span className="line-clamp-2 min-w-0 flex-1 text-(length:--work-text) font-medium tracking-(--work-tracking) wrap-anywhere">
-                    {thread.title}
-                  </span>
-                </span>
-                <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground group-hover:text-(--work-ink)" />
-              </button>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      {counts.working || counts.done ? (
-        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-(length:--work-label) text-muted-foreground tabular-nums">
-          <TaskCounts work={work} tasks={rows.flatMap((row) => row.tasks)} />
-        </p>
-      ) : null}
-    </>
-  );
-}
-
 export function WorkSummary({ work }: { work: Work }) {
   const gt = useGT();
   const labels = useLabels();
@@ -346,6 +258,11 @@ export function WorkSummary({ work }: { work: Work }) {
       >
         {title}
       </WorkHeadline>
+      {decision && appearance?.question && appearance.question !== title ? (
+        <p className="mt-2 max-w-prose text-(length:--work-text) leading-6 text-pretty wrap-anywhere text-foreground/85 select-text">
+          {appearance.question}
+        </p>
+      ) : null}
       {!thread ? <EvidenceWarning work={work} /> : null}
       {coordinator &&
       work.live &&

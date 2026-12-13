@@ -248,6 +248,8 @@ function LinkedTasks({ work }: { work: Work }) {
         variant="ghost"
         size="xs"
         aria-label={label}
+        aria-description={first.title}
+        className="pointer-coarse:min-h-9 pointer-coarse:min-w-9"
         title={first.title}
         onClick={() => work.focus(first)}
       >

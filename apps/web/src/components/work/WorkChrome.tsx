@@ -13,6 +13,7 @@ import {
 import { T, useGT } from "gt-react";
 import {
   ActivityIcon,
+  NotebookTextIcon,
   ArrowLeftIcon,
   ChevronDownIcon,
   ChevronRightIcon,
@@ -160,7 +161,7 @@ export function WorkHeader({
             <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/75" />
           </div>
         ) : null}
-        <Popover>
+        <Popover key={coordinator ? "home" : "task"}>
           <PopoverTrigger
             render={<Button size="sm" variant="ghost" className="min-w-0 max-w-full shrink" />}
           >
@@ -169,7 +170,7 @@ export function WorkHeader({
             </span>
             <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
           </PopoverTrigger>
-          <PopoverPopup width="sm">
+          <PopoverPopup width="sm" aria-label={scope || project.title}>
             <p className="mb-2 flex items-center justify-between gap-2 text-sm font-medium">
               {coordinator ? <T>Coordinator</T> : project.title}
               {time}
@@ -191,6 +192,12 @@ export function WorkHeader({
                   <T>Folder overview</T>
                 </Button>
               )}
+              {!coordinator && thread && work.canResume(thread) ? (
+                <Button variant="ghost" size="sm" onClick={() => work.resume(thread)}>
+                  <NotebookTextIcon />
+                  <T>Use as briefing</T>
+                </Button>
+              ) : null}
             </div>
           </PopoverPopup>
         </Popover>

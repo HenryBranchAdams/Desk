@@ -22,6 +22,7 @@ import {
   useComposerDraftStore,
   type DraftId,
 } from "~/composerDraftStore";
+import { useStableCallback } from "~/hooks/useStableCallback";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useShownThreadRouteTarget } from "~/hooks/useShownThreadRouteTarget";
@@ -201,6 +202,20 @@ export function useWorkNavigation() {
     setOpenSheet(open ? sheetKey : null);
   };
 
+  // Decisions and returned drafts must be visible. Keep all reader tabs, and
+  // remember the active one so Evidence can reopen it with a single tap.
+  const revealConversation = useStableCallback((ref: ScopedThreadRef) => {
+    const key = scopedThreadKey(ref);
+    const panel = useRightPanelStore.getState();
+    const shown = panel.byThreadKey[key];
+    if (narrow) setOpenMobile(false);
+    if (shown?.maximized) panel.setMaximized(ref, false);
+    if (shown?.isOpen && narrow) {
+      panel.close(ref);
+      foldedPanel.current = { key, revision: panel.getUserActionRevision(ref) };
+    }
+  });
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep real requests above the sheet and restore the reader on widening unless someone changed it.
   useEffect(() => {
     if (!environmentId || !threadId) return;
@@ -220,14 +235,8 @@ export function useWorkNavigation() {
     // subsequent request, or when entering a task without choosing a file.
     const showEvidence = openingEvidence.current === sheetKey;
     openingEvidence.current = null;
-    if (!request || showEvidence) return;
-    if (narrow) setOpenMobile(false);
-    if (shown?.maximized) panel.setMaximized(ref, false);
-    if (shown?.isOpen && narrow) {
-      panel.close(ref);
-      foldedPanel.current = { key, revision: panel.getUserActionRevision(ref) };
-    }
-  }, [request, sheetKey, environmentId, threadId, narrow, setOpenMobile]);
+    if (request && !showEvidence) revealConversation(ref);
+  }, [request, sheetKey, environmentId, threadId, narrow, revealConversation]);
 
   const remember = () => {
     if (home && briefing) {
@@ -376,17 +385,23 @@ export function useWorkNavigation() {
     return true;
   };
 
+  // A user can choose an existing conversation on any client. Its own project
+  // determines the briefing scope, even if we arrived from a parent folder.
+  const canResume = (next: EnvironmentThreadShell) =>
+    !!project &&
+    !next.worktreePath &&
+    next.source.lineage.relationshipToParent !== "subagent" &&
+    next.projectId === project.id &&
+    next.environmentId === project.environmentId &&
+    owningProject(projects, projectFolder(project))?.id === project.id;
+
   const resume = (next: EnvironmentThreadShell) => {
-    if (
-      !home ||
-      !project ||
-      folderKey(home) !== folderKey(projectFolder(project)) ||
-      next.projectId !== project.id ||
-      next.environmentId !== project.environmentId
-    )
-      return;
+    if (!project || !canResume(next)) return;
     remember();
-    void show({ ref: taskRef(next), draftId: null }, { view: "home", home });
+    void show(
+      { ref: taskRef(next), draftId: null },
+      { view: "home", home: projectFolder(project) },
+    );
   };
   const delegate = async (
     destination: EnvironmentProject,
@@ -496,6 +511,7 @@ export function useWorkNavigation() {
       coordinate(projectFolder(workspaceRootFor(projects, recent)), true),
     focus,
     review,
+    canResume,
     resume,
     resumeDraft: (id: DraftId) => {
       if (!useComposerDraftStore.getState().getDraftSession(id)) return;
@@ -504,6 +520,7 @@ export function useWorkNavigation() {
       void router.navigate({ to: "/draft/$draftId", params: { draftId: id }, state: {} });
     },
     delegate,
+    revealConversation,
     openEvidence,
     filesRevision,
     refreshFiles: () => setFilesRevision((revision) => revision + 1),

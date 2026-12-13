@@ -1,4 +1,3 @@
-import { groupBy } from "effect/Array";
 import { useQuietThreadProjection } from "~/state/entities";
 import { documentSelection } from "./handoffDraft";
 import { useRightPanelStore } from "~/rightPanelStore";
@@ -12,17 +11,25 @@ import {
   ListPlusIcon,
   CornerUpLeftIcon,
 } from "lucide-react";
-import { fileDisplayName, normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import { fileDisplayName } from "@t3tools/shared/path";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useWork, type Work } from "./WorkContext";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { matchesThread, taskRef, type WorkTask } from "./workRollup";
-import { canReportRun, competingWrite, type AssessedFile } from "./workActivity";
+import {
+  byLocation,
+  canReportRun,
+  competingWrite,
+  fileGroups,
+  needsReview,
+  type AssessedFile,
+} from "./workActivity";
 
 export function openTask(work: Work, task: WorkTask, path?: string) {
   work.openReport(null);
   const thread = task.thread;
+  if (!path) work.revealConversation(taskRef(thread));
   if (matchesThread(thread, work.activeRef)) {
     if (path) work.openEvidence(path);
     else work.setSheet(false);
@@ -47,7 +54,7 @@ export function Delegate({
   return (
     <Button
       size="sm"
-      variant={compact || document ? "ghost" : "default"}
+      variant={compact || document || (!work.thread && work.overview?.total) ? "ghost" : "default"}
       aria-label={document ? gt`Delegate with this file` : gt`Delegate`}
       aria-description={document}
       title={document ? gt`Delegate with this file` + " · " + document : gt`Delegate`}
@@ -152,7 +159,7 @@ export function CatchUp({ work, compact = false }: { work: Work; compact?: boole
   if (!work.overview?.total && !work.overview?.ownRequest) return null;
   return (
     <Button
-      variant="ghost"
+      variant={compact || work.thread ? "ghost" : "default"}
       size="sm"
       aria-label={gt`Catch me up`}
       title={gt`Catch me up`}
@@ -163,35 +170,6 @@ export function CatchUp({ work, compact = false }: { work: Work; compact?: boole
         <T>Catch me up</T>
       </span>
     </Button>
-  );
-}
-
-export function needsReview(file: AssessedFile) {
-  return file.state === "changed" || file.state === "conflict" || file.state === "missing";
-}
-
-export function byLocation(files: readonly AssessedFile[], perTask = false) {
-  const entries = new Map<string, AssessedFile>();
-  for (const file of files) {
-    const path = normalizeProjectPathForComparison(file.absolute);
-    const key = perTask ? JSON.stringify([file.task.thread.id, path]) : path;
-    if (!entries.has(key) || file.state === "conflict") entries.set(key, file);
-  }
-  return [...entries.values()];
-}
-
-/** Keep every affected task reachable without repeating a shared warning for each one. */
-export function fileGroups(files: readonly AssessedFile[]) {
-  return Object.values(
-    groupBy(files, (file) =>
-      JSON.stringify([
-        file.task.project.id,
-        normalizeProjectPathForComparison(file.absolute),
-        file.state,
-        !!file.change,
-        needsReview(file) ? null : file.task.thread.id,
-      ]),
-    ),
   );
 }
 
@@ -210,7 +188,14 @@ export function useFileLabel(checking: boolean) {
     failed: gt`Failed`,
     removed: gt`Removal reported`,
   };
-  return ({ state, change }: AssessedFile) => {
+  return ({ state, change, fromRequest }: AssessedFile, group?: readonly AssessedFile[]) => {
+    if (
+      state === "changed" &&
+      group?.some((entry) => entry.fromRequest !== fromRequest || !!entry.change !== !!change)
+    )
+      return gt`Evidence changed`;
+    if (fromRequest && state === "source") return gt`From request`;
+    if (fromRequest && state === "changed") return gt`Changed since the request`;
     if (state === "changed" && change) return gt`Changed after the run`;
     if (state === "recorded") {
       if (/^(add|create)$/i.test(change?.operation ?? "")) return gt`File added`;
@@ -283,26 +268,31 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
       role="status"
     >
       <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
-      <button
-        type="button"
-        className="min-w-0 rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        aria-description={first.absolute}
-        onClick={() =>
-          warnings.length === 1 && first.state === "changed"
-            ? openTask(work, first.task, first.path)
-            : work.openReport("files")
+      <SharedTooltipTrigger
+        label={first.absolute}
+        render={
+          <button
+            type="button"
+            className="min-w-0 rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            aria-description={first.absolute}
+            onClick={() =>
+              warnings.length === 1 && first.state === "changed"
+                ? openTask(work, first.task, first.path)
+                : work.openReport("files")
+            }
+          />
         }
       >
-        <span>{label(first)} · </span>
+        <span>{label(first, groups[0])} · </span>
         <span
           className={compact ? "inline-block max-w-[65%] truncate align-bottom" : "wrap-anywhere"}
         >
-          {parent ? fileDisplayName(parent) + " / " : null}
+          {parent && !compact ? fileDisplayName(parent) + " / " : null}
           {fileDisplayName(first.path)}
         </span>
         {groups.length > 1 ? <span className="tabular-nums"> +{groups.length - 1}</span> : null}
         <ArrowUpRightIcon className="ml-1 inline size-3.5" />
-      </button>
+      </SharedTooltipTrigger>
     </div>
   );
 }

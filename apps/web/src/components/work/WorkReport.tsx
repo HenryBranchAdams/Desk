@@ -13,7 +13,9 @@ import {
 } from "~/timestampFormat";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { Button } from "../ui/button";
+import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
 import {
   Dialog,
   DialogTitle,
@@ -24,11 +26,18 @@ import {
   DialogFooter,
 } from "../ui/dialog";
 import { matchesThread } from "./workRollup";
-import { newActivity, type AssessedFile, type Task } from "./workActivity";
+import {
+  byLocation,
+  fileGroups,
+  needsReview,
+  newActivity,
+  type AssessedFile,
+  type Task,
+} from "./workActivity";
 import type { Work } from "./WorkContext";
 import { FileGlyph } from "./WorkFiles";
 import { taskAppearance, useLabels } from "./WorkTask";
-import { byLocation, fileGroups, needsReview, openTask, useFileLabel } from "./WorkReviewControls";
+import { openTask, useFileLabel } from "./WorkReviewControls";
 
 export type Report = "updates" | "files" | "decisions";
 const rowClass =
@@ -37,24 +46,43 @@ function Section({
   title,
   count,
   toggle,
+  fold,
   children,
 }: {
   title: string;
   count: number;
   toggle?: React.ReactNode;
+  fold?: boolean | undefined;
   children: React.ReactNode;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (!count) return null;
+  const tally = (
+    <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">{count}</span>
+  );
   return (
     <section className="mb-4 last:mb-1">
-      <h3 className="sticky top-0 z-1 flex items-baseline justify-between gap-2 border-b bg-popover py-2 text-sm font-semibold">
-        {title}
-        <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">
-          {count}
-        </span>
-        {toggle}
+      <h3 className="sticky top-0 z-1 border-b bg-background">
+        {fold ? (
+          <div className="-mx-2 py-1 pointer-coarse:[&_button]:min-h-10">
+            <CollapsibleSectionHeader
+              expanded={expanded}
+              tone="emphasized"
+              accessory={tally}
+              onClick={() => setExpanded(!expanded)}
+            >
+              <span className="text-sm font-semibold text-foreground">{title}</span>
+            </CollapsibleSectionHeader>
+          </div>
+        ) : (
+          <span className="flex items-baseline justify-between gap-2 py-2 text-sm font-semibold">
+            {title}
+            {tally}
+            {toggle}
+          </span>
+        )}
       </h3>
-      <ul className="-mx-2 divide-y divide-border/60">{children}</ul>
+      {!fold || expanded ? <ul className="-mx-2 divide-y divide-border/60">{children}</ul> : null}
     </section>
   );
 }
@@ -71,6 +99,7 @@ function Tasks({
   preview?: boolean;
 }) {
   const [expanded, setExpanded] = useState(false);
+  const fileLabel = useFileLabel(work.reviewState.checking);
   const collapsible = preview && tasks.length > 4;
   const visible = collapsible && !expanded ? tasks.slice(0, 2) : tasks;
   const labels = useLabels();
@@ -97,7 +126,9 @@ function Tasks({
         const { project, thread, status } = task;
         if (!status) return null;
         const time = status.when;
-        const { Icon, warning, tone, output, excerpt } = taskAppearance(work, thread, status);
+        const { Icon, warning, tone, output, excerpt, question, sources, unlinked } =
+          taskAppearance(work, thread, status);
+        const links = output ? [output] : sources.slice(0, 2);
         return (
           <li key={thread.id}>
             <button
@@ -112,7 +143,13 @@ function Tasks({
                   <span className="min-w-0 truncate">
                     {work.projectLabel(project)} ·{" "}
                     <span className={warning || status.section === "attention" ? tone : undefined}>
-                      {labels[warning ?? status.reason]}
+                      {warning
+                        ? labels[warning]
+                        : output
+                          ? fileLabel(output)
+                          : excerpt
+                            ? labels.reply
+                            : labels[status.reason]}
                     </span>
                   </span>
                   <time dateTime={time} className="shrink-0 tabular-nums">
@@ -120,23 +157,47 @@ function Tasks({
                   </time>
                 </span>
                 <span className="mt-0.5 block font-medium wrap-anywhere">{thread.title}</span>
-                {excerpt ? (
+                {question || excerpt ? (
                   <span className="mt-1 line-clamp-2 text-(length:--work-label) wrap-anywhere text-muted-foreground">
-                    {excerpt}
+                    {question ?? <q>{excerpt}</q>}
+                  </span>
+                ) : null}
+                {unlinked ? (
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {labels.unlinked}
                   </span>
                 ) : null}
               </span>
               <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground group-hover:text-(--work-ink)" />
             </button>
-            {output ? (
-              <button
-                type="button"
-                className="mb-2 ml-9 flex max-w-[85%] items-center gap-1.5 rounded-sm text-(length:--work-label) text-(--work-ink) hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                onClick={() => openTask(work, task, output.path)}
-              >
-                <FileGlyph path={output.path} />
-                <span className="truncate">{fileDisplayName(output.path)}</span>
-              </button>
+            {links.length ? (
+              <div className="ms-9 mb-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 pe-3">
+                {links.map((file) => {
+                  const parent = fileBreadcrumbParent(file.path);
+                  return (
+                    <SharedTooltipTrigger
+                      key={file.absolute}
+                      label={file.absolute}
+                      render={
+                        <button
+                          type="button"
+                          className="flex min-h-6 max-w-full items-center gap-1.5 rounded-sm pointer-coarse:min-h-9 text-(length:--work-label) text-(--work-ink) hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                          aria-description={fileLabel(file) + " · " + file.absolute}
+                          onClick={() => openTask(work, task, file.path)}
+                        />
+                      }
+                    >
+                      <FileGlyph path={file.path} />
+                      {parent ? (
+                        <span className="max-w-[40%] truncate text-muted-foreground">
+                          {fileDisplayName(parent)} /
+                        </span>
+                      ) : null}
+                      <span className="truncate">{fileDisplayName(file.path)}</span>
+                    </SharedTooltipTrigger>
+                  );
+                })}
+              </div>
             ) : null}
           </li>
         );
@@ -175,20 +236,23 @@ function Files({
   work,
   files,
   title,
+  fold,
 }: {
   work: Work;
   files: readonly AssessedFile[];
   title: string;
+  fold?: boolean;
 }) {
   const label = useFileLabel(work.reviewState.checking);
   const format = useClientSettings((s) => s.timestampFormat);
   const gt = useGT();
   const groups = fileGroups(files);
   return (
-    <Section title={title} count={groups.length}>
+    <Section title={title} count={groups.length} fold={fold}>
       {groups.map((group) => {
         const file = group[0];
         const { task, path, absolute, modifiedAt, state } = file;
+        const shared = group.some((entry) => entry.task.project.id !== task.project.id);
         const openFile = state === "recorded" || state === "source" || state === "changed";
         const multiple = group.length > 1;
         const date = modifiedAt === undefined ? null : new Date(modifiedAt).toISOString();
@@ -221,7 +285,12 @@ function Files({
                   ? null
                   : timestamp(new Date(entry.observedAt).toISOString());
               const origin =
-                time && (entry.change ? gt`Run finished ${{ time }}` : gt`Reply ${{ time }}`);
+                time &&
+                (entry.change
+                  ? gt`Run finished ${{ time }}`
+                  : entry.fromRequest
+                    ? gt`Requested ${{ time }}`
+                    : gt`Reply ${{ time }}`);
               return (
                 <button
                   type="button"
@@ -231,20 +300,17 @@ function Files({
                     multiple && "py-1.5 [&>svg:first-child]:mt-0.5 [&>svg:first-child]:self-start",
                     index > 0 && "pl-9",
                   )}
-                  aria-description={absolute}
+                  aria-description={entry.absolute}
                   onClick={() => openTask(work, entry.task, openFile ? entry.path : undefined)}
                 >
                   {index === 0 ? <FileGlyph path={path} /> : null}
                   <span className="min-w-0 flex-1">
                     {index === 0 ? (
                       <>
-                        <FileHeading file={file} label={label(file)} />
+                        <FileHeading file={file} label={label(file, group)} />
                         {multiple ? (
-                          <span className="mt-0.5 mb-1 block text-xs text-muted-foreground tabular-nums wrap-anywhere">
-                            {project}
-                            {modified ? (
-                              <span className="inline-block">{" · " + modified}</span>
-                            ) : null}
+                          <span className="mt-0.5 mb-2 block text-xs text-muted-foreground tabular-nums wrap-anywhere">
+                            {shared ? modified : [project, modified].filter(Boolean).join(" · ")}
                           </span>
                         ) : null}
                       </>
@@ -256,7 +322,11 @@ function Files({
                       )}
                     >
                       <span className="line-clamp-2">
-                        {multiple ? null : project + " · "}
+                        {shared
+                          ? work.projectLabel(entry.task.project) + " · "
+                          : multiple
+                            ? null
+                            : project + " · "}
                         {matchesThread(thread, work.briefing?.ref) ? (
                           <T>Coordinator</T>
                         ) : (
@@ -379,16 +449,12 @@ function Deliverables({ work, filter }: { work: Work; filter: string }) {
         </p>
       ) : null}
       <Files work={work} title={gt`Other file activity`} files={pending} />
-      {!query && sources.length && (recorded.length || pending.length) ? (
-        <details className="border-t">
-          <summary className="cursor-pointer py-2 text-sm font-medium text-muted-foreground">
-            <T>Referenced files</T> · {byLocation(sources).length}
-          </summary>
-          <Files work={work} title={gt`Sources`} files={byLocation(sources)} />
-        </details>
-      ) : (
-        <Files work={work} title={gt`Referenced files`} files={byLocation(sources)} />
-      )}
+      <Files
+        work={work}
+        title={gt`Referenced files`}
+        files={byLocation(sources)}
+        fold={!query && !!(recorded.length || pending.length)}
+      />
     </>
   );
 }
@@ -399,6 +465,7 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
   const files = view === "files";
   const [filter, setFilter] = useState("");
   const search = useRef<HTMLInputElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const queue = view === "decisions";
   return (
     <Dialog
@@ -407,34 +474,22 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
         if (!open) work.openReport(null);
       }}
     >
-      <DialogPopup className="sm:max-w-xl">
+      <DialogPopup data-work-panel="" initialFocus={title} className="sm:max-w-xl">
         <DialogHeader>
           <div className="mr-8 truncate text-xs font-medium text-muted-foreground">
             {work.scopeName}
           </div>
-          <DialogTitle>
+          <DialogTitle ref={title} tabIndex={-1}>
             {files ? <T>Deliverables</T> : queue ? <T>Decision queue</T> : <T>Catch me up</T>}
           </DialogTitle>
-          <DialogDescription>
-            {files ? (
-              <T>
-                Work checks file times against the last three runs of each task. Saving a file and
-                sending it are separate actions.
-              </T>
-            ) : queue ? (
-              <T>Open a request to review it. Nothing is approved here.</T>
-            ) : (
-              <T>
-                Pending requests and new activity since you last opened each task. Reading this
-                leaves tasks unread.
-              </T>
-            )}
-          </DialogDescription>
           {files && (filter || work.reviewState.files.length > 8) ? (
             <InputGroup className="mt-1">
               <InputGroupInput
                 ref={search}
-                type="search"
+                role="searchbox"
+                inputMode="search"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={filter}
                 aria-label={gt`Find a file, task or project`}
                 placeholder={gt`Find a file, task or project`}
@@ -465,7 +520,22 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
             </InputGroup>
           ) : null}
         </DialogHeader>
-        <DialogPanel>
+        <DialogPanel key={view} scrollFade={false}>
+          <DialogDescription>
+            {files ? (
+              <T>
+                Work checks file times against the last three runs of each task. Saving a file and
+                sending it are separate actions.
+              </T>
+            ) : queue ? (
+              <T>Open a request to review it. Nothing is approved here.</T>
+            ) : (
+              <T>
+                Pending requests and new activity since you last opened each task. Reading this
+                leaves tasks unread.
+              </T>
+            )}
+          </DialogDescription>
           <div role="status" className="space-y-1 text-xs text-muted-foreground empty:hidden">
             {!work.live ? (
               <p className="text-warning-foreground">
@@ -492,7 +562,7 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
             <CatchUp work={work} queue={queue} />
           )}
         </DialogPanel>
-        <DialogFooter>
+        <DialogFooter className="flex-row flex-wrap items-center justify-end pointer-coarse:[&_button]:min-h-10">
           <Button
             variant="ghost-muted"
             size="sm"
@@ -508,6 +578,7 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
             variant="outline"
             onClick={() => {
               setFilter("");
+              title.current?.focus();
               work.openReport(view === "updates" ? "files" : "updates");
             }}
           >

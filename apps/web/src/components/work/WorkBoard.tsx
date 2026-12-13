@@ -815,7 +815,7 @@ export function WorkSummary({ work }: { work: Work }) {
             </span>
           </button>
         ) : (
-          <span className="line-clamp-3 text-pretty">{title}</span>
+          <span className="line-clamp-3">{title}</span>
         )}
       </WorkHeadline>
       {coordinator &&

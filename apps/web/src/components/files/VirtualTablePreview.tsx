@@ -28,18 +28,14 @@ export default function VirtualTablePreview(props: {
   readonly revealLine?: number | null;
   readonly revealRequestId?: number;
 }) {
-  const minimum = useClientSettings((settings) => (settings.interfaceMode === "work" ? 96 : 128));
+  const work = useClientSettings((settings) => settings.interfaceMode === "work");
   const ref = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 600 });
   const { width } = size;
+  const widthRef = useRef(0);
   const measureRef = useRef<HTMLTableElement>(null);
-  const [layout, setLayout] = useState<{
-    width: number;
-    minimum: number;
-    columns: number[];
-  } | null>(null);
-  const measured = layout?.width === width && layout.minimum === minimum ? layout.columns : null;
+  const [measured, setMeasured] = useState<number[] | null>(null);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measure the viewport before paint and observe container resizes to invalidate column measurements.
   useLayoutEffect(() => {
     const node = ref.current;
@@ -48,6 +44,10 @@ export default function VirtualTablePreview(props: {
       const width = node.clientWidth;
       const height = node.clientHeight;
       setSize((old) => (old.width === width && old.height === height ? old : { width, height }));
+      if (widthRef.current !== width) {
+        widthRef.current = width;
+        setMeasured(null);
+      }
     };
     update();
     return observeResize(node, update);
@@ -58,16 +58,19 @@ export default function VirtualTablePreview(props: {
     const widths = [...measureRef.current.querySelectorAll("thead th")].map(
       (cell) => cell.getBoundingClientRect().width,
     );
-    if (widths.length) setLayout({ width, minimum, columns: widths });
-  }, [measured, width, minimum, props.header]);
+    if (widths.length) setMeasured(widths);
+  }, [measured, width, props.header]);
   const columnWidth = props.source
     ? 0
-    : Math.max(minimum, Math.min(320, (width - 56) / Math.min(props.columns, 6)));
+    : Math.max(128, Math.min(320, (width - 56) / Math.min(props.columns, 6)));
   const rowHeader = 56;
   const sizes = Array.from(
     { length: props.columns },
     (_, column) => measured?.[column] ?? columnWidth,
   );
+  // Keep small tables together when the last column would just miss the edge.
+  const fit = (width - rowHeader) / props.columns;
+  if (work && !props.source && fit >= 80 && fit < 128) sizes.fill(fit);
   const offsets = [0];
   for (const size of sizes) offsets.push(offsets[offsets.length - 1]! + size);
   const firstColumn = props.source
@@ -102,15 +105,15 @@ export default function VirtualTablePreview(props: {
         <table
           ref={measureRef}
           aria-hidden="true"
-          className="invisible absolute top-0 border-separate border-spacing-0 text-xs work:text-(length:--work-label) work:leading-4"
-          style={{ width: Math.max(width - rowHeader, props.columns * minimum) }}
+          className="invisible absolute top-0 border-separate border-spacing-0 text-xs"
+          style={{ width: Math.max(width - rowHeader, props.columns * 128) }}
         >
           <thead>
             <tr>
               {props.header.map((cell, i) => (
                 <th
                   key={i}
-                  className="min-w-32 max-w-80 border-b px-3 py-1.5 text-left font-medium whitespace-nowrap work:min-w-24"
+                  className="min-w-32 max-w-80 border-b px-3 py-1.5 text-left font-medium whitespace-nowrap"
                 >
                   {cell}
                 </th>
@@ -142,7 +145,7 @@ export default function VirtualTablePreview(props: {
           aria-label={props.name}
           aria-rowcount={props.count}
           aria-colcount={props.source ? undefined : props.columns}
-          className="flex h-full min-h-0 flex-col text-xs work:[&[role=table]]:text-(length:--work-label) work:leading-4"
+          className="flex h-full min-h-0 flex-col text-xs work:[&[role=table]]:text-(length:--work-label) work:[&[role=table]]:tracking-(--work-tracking) work:leading-4"
           style={{ width: tableWidth }}
           onKeyDown={selectRenderedContentOnSelectAll}
           onCopy={
@@ -179,7 +182,7 @@ export default function VirtualTablePreview(props: {
                     <div
                       role="columnheader"
                       aria-colindex={column + 1}
-                      className="shrink-0 overflow-hidden border-r border-border/40 px-3 py-1.5 text-ellipsis whitespace-pre"
+                      className="shrink-0 overflow-hidden border-r border-border/40 px-3 py-1.5 text-ellipsis whitespace-pre work:px-1.5"
                       style={{ width: sizes[column] }}
                     >
                       {props.header?.[column] ??
@@ -283,7 +286,7 @@ function RowPage(
                 className={
                   props.source
                     ? `min-w-0 flex-1 px-3 py-1 ${props.wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`
-                    : "shrink-0 border-r border-border/40 px-3 py-1.5 whitespace-pre-wrap break-words tabular-nums"
+                    : "shrink-0 border-r border-border/40 px-3 py-1.5 whitespace-pre-wrap break-words tabular-nums work:px-1.5"
                 }
                 style={props.source ? undefined : { width: props.sizes[column] }}
               >
@@ -361,7 +364,8 @@ function ScaledRows(
   }>({ key: "", heights: new Map() });
   const [, setRowMeasureTick] = useState(0);
   const typographyKey = useClientSettings(
-    (settings) => `${settings.fontFamilySans}:${settings.fontSizeInterface}`,
+    (settings) =>
+      `${settings.fontFamilySans}:${settings.fontSizeInterface}:${settings.interfaceMode}`,
   );
   const [layout, setLayout] = useState({ offset: 0, height: 0, rowHeight: 29 });
   const [top, setTop] = useState(0);

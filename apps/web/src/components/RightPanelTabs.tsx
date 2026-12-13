@@ -1283,7 +1283,7 @@ function RightPanelTab(
         "work:h-8 work:max-w-48 work:px-2 work:text-(length:--work-label)",
         !props.asEvidence &&
           surface.kind === "file" &&
-          "work:min-w-0 work:max-w-max work:flex-[1_0_7rem] work:px-1",
+          "work:min-w-0 work:max-w-max work:flex-[1_0_7rem] work:px-1 work:max-sm:flex-[1_0_5.5rem]",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"

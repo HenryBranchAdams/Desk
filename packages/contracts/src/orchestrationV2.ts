@@ -4561,6 +4561,7 @@ export const OrchestrationV2RunFileActivity = Schema.Struct({
   status: OrchestrationV2RunStatus,
   requestedAt: Schema.DateTimeUtc,
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
+  replyAt: Schema.NullOr(Schema.DateTimeUtc),
   references: Schema.Array(Schema.String),
   changes: Schema.Array(
     Schema.Struct({

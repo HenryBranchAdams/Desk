@@ -56,14 +56,17 @@ export const recentThreadFiles = Effect.fn("ProjectionStore.recentThreadFiles")(
     readonly requested_at: string;
     readonly completed_at: string | null;
     readonly reply: string | null;
+    readonly reply_at: string | null;
   }>`
     SELECT r.thread_id, r.run_id, r.status, r.requested_at, r.completed_at,
-      (SELECT substr(json_extract(m.payload_json, '$.text'), 1, 8192)
-       FROM orchestration_v2_projection_messages m
-       WHERE m.run_id = r.run_id AND m.role = 'assistant' AND m.streaming = 0
-       ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS reply
+      substr(json_extract(m.payload_json, '$.text'), 1, 8192) AS reply, m.updated_at AS reply_at
     FROM orchestration_v2_projection_threads t
     CROSS JOIN orchestration_v2_projection_runs r
+    LEFT JOIN orchestration_v2_projection_messages m ON m.rowid = (
+      SELECT rowid FROM orchestration_v2_projection_messages
+      WHERE run_id = r.run_id AND role = 'assistant' AND streaming = 0
+      ORDER BY created_at DESC, rowid DESC LIMIT 1
+    )
     WHERE t.thread_id IN ${sql.in(selected)} AND t.deleted_at IS NULL
       AND r.rowid IN (
         SELECT rowid FROM orchestration_v2_projection_runs
@@ -108,6 +111,7 @@ export const recentThreadFiles = Effect.fn("ProjectionStore.recentThreadFiles")(
       status: run.status,
       requestedAt: DateTime.makeUnsafe(run.requested_at),
       completedAt: run.completed_at ? DateTime.makeUnsafe(run.completed_at) : null,
+      replyAt: run.reply_at ? DateTime.makeUnsafe(run.reply_at) : null,
       references,
       ...summary,
       incomplete: summary.incomplete || records.length >= 25,

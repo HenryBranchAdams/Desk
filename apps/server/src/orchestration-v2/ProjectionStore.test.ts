@@ -1755,6 +1755,7 @@ it.effect(
           requestedAt: now,
           completedAt: now,
           changes: [{ path: "note.md", operation: "create", status: "completed" }],
+          replyAt: now,
           references: ["ledger data.csv"],
           declined: true,
           incomplete: false,

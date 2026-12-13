@@ -1,3 +1,4 @@
+import { useThreadWork } from "../work/WorkContext";
 import type { ChatComposerProps } from "./ChatComposer";
 import type { PromptUltrathink } from "./TraitsPicker";
 import type { ProviderInstanceEntry } from "../../providerInstances";
@@ -134,6 +135,12 @@ export function ComposerControlsBar(props: {
     modelPickerIconClassName,
     getModelDisabledReason,
   } = props;
+  const work = useThreadWork(routeThreadRef);
+  const workProvider =
+    work && routeThreadRef.environmentId === environmentId && multipleModelSelections === null
+      ? providerInstanceEntries.find((entry) => entry.instanceId === selectedInstanceId)
+          ?.displayName
+      : undefined;
   const accessMatchesDefault = compatibleRuntimeMode === defaultRuntimeMode;
   const {
     accessDisplay,
@@ -221,7 +228,7 @@ export function ComposerControlsBar(props: {
         MODEL_TRIGGER_STATES,
         composerControlsCollapsed ? "min-w-13 shrink text-xs!" : "min-w-13",
       )}
-      triggerSuffix={effort.suffix}
+      {...(workProvider ? { triggerLabel: workProvider } : { triggerSuffix: effort.suffix })}
       triggerDetail={effort.detail}
       triggerShortcuts={
         pickerOwnsModeShortcut ? "composer.effort composer.mode" : "composer.effort"

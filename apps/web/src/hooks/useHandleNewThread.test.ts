@@ -329,21 +329,29 @@ describe.each([
 });
 
 describe("useNewThreadHandler", () => {
-  it("seeds the prompt into the empty draft that is already open", async () => {
-    testState.reset(null);
-    testState.openEmptyDraft("draft-open");
+  it.each([
+    { kind: "ordinary", draftKey: null, target: "draft-open" },
+    { kind: "folder-scoped", draftKey: "work:folder", target: "draft-delayed" },
+  ])(
+    "puts a $kind prompt in its own draft when an empty project draft is open",
+    async ({ draftKey, target }) => {
+      testState.reset(null);
+      testState.openEmptyDraft("draft-open");
 
-    const opened = await useNewThreadHandler()(
-      { environmentId: "environment-ssh", projectId: "project-remote" } as never,
-      { prompt: "Read the playbook. " },
-    );
+      const opened = await useNewThreadHandler()(
+        { environmentId: "environment-ssh", projectId: "project-remote" } as never,
+        {
+          prompt: "Read the playbook. ",
+          ...(draftKey ? { draftKey, envMode: "local" as const } : {}),
+        },
+      );
 
-    expect(opened?.draftId).toBe("draft-open");
-    expect(testState.draftStore.setPrompt).toHaveBeenCalledWith(
-      "draft-open",
-      "Read the playbook. ",
-    );
-  });
+      expect(opened?.draftId).toBe(target);
+      expect(testState.draftStore.setPrompt.mock.calls).toEqual([[target, "Read the playbook. "]]);
+      const context = testState.draftStore.setLogicalProjectDraftThreadId.mock.lastCall?.[3];
+      expect(context?.environmentSelection).toBe(draftKey ? "manual" : undefined);
+    },
+  );
 });
 
 describe("useNewThreadHandler with a thread group", () => {

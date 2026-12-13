@@ -109,6 +109,7 @@ import {
   extendReplacementRangeForTrailingSpace,
   replaceTextRange,
 } from "../../composer-logic";
+import { useThreadWork } from "../work/WorkContext";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
 import { threadHasStarted } from "../../lib/chatThreadActions";
@@ -685,6 +686,14 @@ function createComposerCitationVoiceDraft(input: {
 
 export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
   const gt = useGT();
+  const work = useThreadWork(props.routeThreadRef);
+  const workPlaceholder = work
+    ? work.view === "delegate"
+      ? gt`Describe the result you want…`
+      : work.coordinator
+        ? gt`Ask or delegate…`
+        : gt`Ask here…`
+    : null;
   const m = useMessages();
   const {
     composerDraftTarget,
@@ -4607,7 +4616,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       {offeredPromptSuggestion}
                     </span>
                   ) : (
-                    gt`Ask anything...`
+                    (workPlaceholder ?? gt`Ask anything...`)
                   )}
                 </button>
                 {collapsedComposerImagePreviews}
@@ -4821,7 +4830,9 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               ? gt`Choose a project above to start a thread`
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
-                                : (offeredPromptSuggestion ?? m(DEFAULT_COMPOSER_PLACEHOLDER))
+                                : (offeredPromptSuggestion ??
+                                  workPlaceholder ??
+                                  m(DEFAULT_COMPOSER_PLACEHOLDER))
                       }
                       placeholderSuffix={
                         offeredPromptSuggestion !== null ? (

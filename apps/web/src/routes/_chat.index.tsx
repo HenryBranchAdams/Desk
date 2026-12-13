@@ -6,6 +6,9 @@ import { T, useGT } from "gt-react";
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
 import { isElectron } from "../env";
+import { WorkInFolder } from "../components/work/WorkInFolder";
+import { useWork } from "../components/work/WorkContext";
+import { projectFolder, workspaceRootFor } from "../components/work/workRollup";
 import { NoProjectsHero } from "../components/NoProjectsHero";
 import { sortScopedProjectsForSidebar } from "../components/Sidebar.logic";
 import { Button } from "../components/ui/button";
@@ -36,6 +39,7 @@ function ChatIndexRouteView() {
 
 function IndexDraftLanding() {
   const projects = useProjects();
+  const work = useWork();
   const threads = useVisibleThreadShells();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const handleNewThread = useNewThreadHandler();
@@ -47,11 +51,20 @@ function IndexDraftLanding() {
 
   const mostRecentProject =
     sortScopedProjectsForSidebar(
-      projects.filter((project) => project.archivedAt == null),
+      work?.projects ?? projects.filter((project) => project.archivedAt == null),
       threads,
       "updated_at",
     )[0] ?? null;
   const attempt = startState.retryRequest;
+  const startDraft = useEffectEvent((project: NonNullable<typeof mostRecentProject>) => {
+    if (!work)
+      return handleNewThread(scopeProjectRef(project.environmentId, project.id), { replace: true });
+    const workspace = workspaceRootFor(work.projects, project);
+    return work.coordinate(projectFolder(workspace), true).then((opened) => {
+      if (!opened) throw new Error("No unambiguous workspace for the Work draft");
+      return opened;
+    });
+  });
 
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- starts a draft thread in the most recent project and navigates to it while still on the index
   useEffect(() => {
@@ -64,7 +77,7 @@ function IndexDraftLanding() {
       return;
     }
     startedAttemptRef.current = attempt;
-    void handleNewThread(projectRef, { replace: true })
+    void startDraft(mostRecentProject)
       .then((opened) => {
         if (opened === null) {
           setStartState((state) => ({ ...state, retryRequest: state.retryRequest + 1 }));
@@ -73,7 +86,7 @@ function IndexDraftLanding() {
       .catch(() => {
         setStartState((state) => ({ ...state, failed: true }));
       });
-  }, [attempt, handleNewThread, mostRecentProject]);
+  }, [attempt, mostRecentProject]);
 
   if (mostRecentProject !== null) {
     return startState.failed ? (
@@ -88,7 +101,9 @@ function IndexDraftLanding() {
     ) : null;
   }
   // A pending environment cannot prove the workspace is empty.
-  return bootstrapped ? <NoProjectsHero /> : null;
+  return bootstrapped ? (
+    <NoProjectsHero openFolder={work ? <WorkInFolder work={work} from="empty" /> : null} />
+  ) : null;
 }
 
 function DraftStartError({ onRetry }: { readonly onRetry: () => void }) {

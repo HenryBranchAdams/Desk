@@ -213,11 +213,15 @@ const fileSaveSessions = createFileSaveSessions({
 export function useFileSaveSession(
   { environmentId, cwd, relativePath }: FileSaveTarget,
   onPendingChange: FilePendingListener,
+  enabled = true,
 ): void {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- the lease is a mount-scoped external resource; React runs every unmount cleanup before mount setups, so a surface switch flushes before the next surface recovers.
   useEffect(
-    () => fileSaveSessions.acquire({ environmentId, cwd, relativePath }, onPendingChange),
-    [environmentId, cwd, relativePath, onPendingChange],
+    () =>
+      enabled
+        ? fileSaveSessions.acquire({ environmentId, cwd, relativePath }, onPendingChange)
+        : undefined,
+    [enabled, environmentId, cwd, relativePath, onPendingChange],
   );
 }
 

@@ -11,7 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
-export function NoProjectsHero() {
+export function NoProjectsHero({ openFolder }: { openFolder?: React.ReactNode }) {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -34,16 +34,20 @@ export function NoProjectsHero() {
                 <T>What should we work on?</T>
               </EmptyTitle>
               <EmptyDescription>
-                {scratchTargetEnvironmentId === null
-                  ? gt`Add a project to start your first thread.`
-                  : gt`Add a project, or start without one.`}
+                {openFolder
+                  ? gt`Choose a folder to see its files and start working.`
+                  : scratchTargetEnvironmentId === null
+                    ? gt`Add a project to start your first thread.`
+                    : gt`Add a project, or start without one.`}
               </EmptyDescription>
               <div className="mt-6 flex justify-center gap-2">
-                <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
-                  <PlusIcon className="size-4" />
-                  <T>Add project</T>
-                </Button>
-                {scratchTargetEnvironmentId === null ? null : (
+                {openFolder ?? (
+                  <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
+                    <PlusIcon className="size-4" />
+                    <T>Add project</T>
+                  </Button>
+                )}
+                {openFolder || scratchTargetEnvironmentId === null ? null : (
                   <Button
                     size="sm"
                     variant="outline"

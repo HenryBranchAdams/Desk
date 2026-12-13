@@ -9,6 +9,7 @@ import { T, useMessages } from "gt-react";
 import { useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
+import { PromotedThreadRedirect } from "./work/WorkContext";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
 import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
 import { Button } from "./ui/button";
@@ -23,7 +24,6 @@ import { appAtomRegistry } from "../rpc/atomRegistry";
 import { useEnvironmentShellStatus } from "../state/shell";
 import { environmentThreadShells, threadFamilies, useEnvironmentThread } from "../state/threads";
 import {
-  buildThreadRouteParams,
   isThreadRouteSnapshotAuthoritative,
   resolveThreadRouteRenderState,
   type ThreadRouteRenderState,
@@ -216,13 +216,7 @@ export function ThreadRouteView({
       redirect = <Navigate to="/" replace />;
     } else if (draftRedirect && hidingAnywhere && draftRedirectShell === null) {
       // While hiding, a thread outside the live list is judged by the server route, unmounted here.
-      redirect = (
-        <Navigate
-          to="/$environmentId/$threadId"
-          params={buildThreadRouteParams(draftRedirect)}
-          replace
-        />
-      );
+      redirect = <PromotedThreadRedirect target={draftRedirect} />;
     } else if (draftRedirect) {
       // Same slot and key as the server route renders, so the swap keeps this instance.
       view = (
@@ -233,13 +227,7 @@ export function ThreadRouteView({
           routeKind="server"
         />
       );
-      redirect = (
-        <Navigate
-          to="/$environmentId/$threadId"
-          params={buildThreadRouteParams(draftRedirect)}
-          replace
-        />
-      );
+      redirect = <PromotedThreadRedirect target={draftRedirect} />;
     } else {
       redirect = <Navigate to="/" replace />;
     }

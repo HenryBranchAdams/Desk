@@ -385,6 +385,12 @@ const SETTINGS_SEARCH_ITEMS = [
     targetId: "appearance",
   },
   {
+    id: "interface-mode",
+    title: msg("Display mode"),
+    to: "/settings/appearance",
+    searchTerms: [msg("code work coordinator workspace folders")],
+  },
+  {
     // Prefixed because the slider control already owns the `appearance-contrast` id.
     id: "setting-appearance-contrast",
     title: msg("Contrast"),

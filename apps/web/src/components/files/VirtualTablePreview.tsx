@@ -229,7 +229,7 @@ function RowPage(
   const start = props.page * PREVIEW_PAGE_ROWS;
   const count = Math.min(PREVIEW_PAGE_ROWS, props.count - start, props.limit ?? PREVIEW_PAGE_ROWS);
   return (
-    <div role="rowgroup">
+    <div>
       {Array.from({ length: count }, (_, local) => {
         const row = rows?.[local];
         const index = start + local;
@@ -663,6 +663,7 @@ function ScaledRows(
     <div
       ref={ref}
       tabIndex={0}
+      role={props.source ? undefined : "rowgroup"}
       aria-keyshortcuts="Space Shift+Space"
       className="min-h-0 flex-1 overflow-auto"
       onKeyDown={(event) => {

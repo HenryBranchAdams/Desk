@@ -2,6 +2,7 @@ import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
   DownloadIcon,
+  RefreshCwIcon,
   CopyIcon,
   CheckIcon,
   Code2Icon,
@@ -953,6 +954,7 @@ function WorkspaceSourcePreview({
 }
 
 interface EditableFileSurfaceProps {
+  reviewOnly: boolean;
   environmentId: EnvironmentId;
   projectId?: ProjectId | undefined;
   cwd: string;
@@ -973,6 +975,7 @@ interface FileSelectionOverride {
 }
 
 function EditableFileSurface({
+  reviewOnly,
   environmentId,
   projectId,
   cwd,
@@ -1014,7 +1017,7 @@ function EditableFileSurface({
   };
   const selectionFrameRef = useRef<number | null>(null);
   const saveTarget = { environmentId, cwd, relativePath };
-  useFileSaveSession(saveTarget, onPendingChange);
+  useFileSaveSession(saveTarget, onPendingChange, !reviewOnly);
   // Retain file identity for echoed editor changes; only external changes replace the editor's draft.
   const [externalFile, setExternalFile] = useState(() =>
     editableFileContents(environmentId, cwd, relativePath, contents),
@@ -1056,6 +1059,7 @@ function EditableFileSurface({
     editor,
     lineAnnotations: nextLineAnnotations,
   }: EditorChangeEvent<"file", FileCommentAnnotationGroup, undefined>) => {
+    if (reviewOnly) return;
     // The editor echoes a file reloaded from disk with one line ending for the whole file, so a
     // mixed-EOL file is not an edit. It applies the reload as an undoable edit; undoing it would
     // autosave the earlier contents over the file on disk, so the reload starts a new history.
@@ -1310,7 +1314,7 @@ function EditableFileSurface({
         >
           <File<FileCommentAnnotationGroup>
             file={externalFile}
-            edit={editable}
+            edit={editable && !reviewOnly}
             editorOptions={editorOptions}
             onEditChange={handleEditChange}
             options={{
@@ -1391,6 +1395,7 @@ function EditableFileSurface({
 }
 
 function RenderedMarkdownSurface({
+  reviewOnly,
   environmentId,
   cwd,
   relativePath,
@@ -1414,18 +1419,26 @@ function RenderedMarkdownSurface({
   workspaceMutationId: string | null;
 }) {
   const saveTarget = { environmentId, cwd, relativePath };
-  useFileSaveSession(saveTarget, onPendingChange);
+  useFileSaveSession(saveTarget, onPendingChange, !reviewOnly);
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
-  const onTaskListChange = readOnly
-    ? undefined
-    : ({ markerOffset, checked }: { readonly markerOffset: number; readonly checked: boolean }) => {
-        const currentContents =
-          getOptimisticProjectFileQueryData(environmentId, cwd, relativePath)?.contents ?? contents;
-        const nextContents = setMarkdownTaskChecked(currentContents, markerOffset, checked);
-        if (nextContents === currentContents) return;
-        setProjectFileQueryData(environmentId, cwd, relativePath, nextContents);
-        changeFileSaveSession(saveTarget, nextContents);
-      };
+  const onTaskListChange =
+    reviewOnly || readOnly
+      ? undefined
+      : ({
+          markerOffset,
+          checked,
+        }: {
+          readonly markerOffset: number;
+          readonly checked: boolean;
+        }) => {
+          const currentContents =
+            getOptimisticProjectFileQueryData(environmentId, cwd, relativePath)?.contents ??
+            contents;
+          const nextContents = setMarkdownTaskChecked(currentContents, markerOffset, checked);
+          if (nextContents === currentContents) return;
+          setProjectFileQueryData(environmentId, cwd, relativePath, nextContents);
+          changeFileSaveSession(saveTarget, nextContents);
+        };
 
   return (
     <ChunkedMarkdown
@@ -1589,18 +1602,19 @@ function FilePreviewPanelContent({
   });
   // Everything preview-related keys off previewPath; a folder has no preview.
   const previewPath = isFolder ? null : relativePath;
-  const [explorerOpen, setExplorerOpen] = useState(initialExplorerOpen);
+  const work = useClientSettings((s) => s.interfaceMode === "work");
+  const [codeExplorer, setCodeExplorer] = useState(initialExplorerOpen);
+  const [workExplorer, setWorkExplorer] = useState(false);
+  const explorerOpen = work ? workExplorer : codeExplorer;
   const [documentActionsSlot, setDocumentActionsSlot] = useState<HTMLElement | null>(null);
   const showExplorer = shouldShowFileExplorer({
     relativePath: previewPath,
     explorerOpen,
     attachmentOpen: attachment !== undefined,
   });
-  const [renderMarkdownPreferred, setRenderMarkdownPreferred] = useLocalStorage(
-    RENDER_MARKDOWN_STORAGE_KEY,
-    false,
-    Schema.Boolean,
-  );
+  const workMarkdown = useState(true);
+  const codeMarkdown = useLocalStorage(RENDER_MARKDOWN_STORAGE_KEY, false, Schema.Boolean);
+  const [renderMarkdownPreferred, setRenderMarkdownPreferred] = work ? workMarkdown : codeMarkdown;
   const [renderBrowserFilePreferred, setRenderBrowserFilePreferred] = useLocalStorage(
     RENDER_BROWSER_FILE_STORAGE_KEY,
     true,
@@ -1662,6 +1676,7 @@ function FilePreviewPanelContent({
     !renderBrowserFile &&
     !isDocument;
   const mayOpenEditor =
+    !work &&
     previewPath !== null &&
     !isHostFile &&
     canWriteFiles &&
@@ -1837,7 +1852,8 @@ function FilePreviewPanelContent({
   }, [breadcrumbPath, breadcrumbTrail, canReadFiles]);
 
   const toggleExplorer = () => {
-    setExplorerOpen((current) => {
+    if (work) return setWorkExplorer((current) => !current);
+    setCodeExplorer((current) => {
       const next = !current;
       try {
         setLocalStorageItem(FILE_EXPLORER_STORAGE_KEY, next, Schema.Boolean);
@@ -1889,6 +1905,10 @@ function FilePreviewPanelContent({
     );
   }
 
+  const refreshFile = () => {
+    if (!isDocument && !isPdf && !isMedia) file.refresh();
+    setFileRefreshRevision((value) => value + 1);
+  };
   const showsHeader = breadcrumbPath !== null && breadcrumbTrail !== null;
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
@@ -1929,6 +1949,11 @@ function FilePreviewPanelContent({
               compact
               fileManagerAction={fileManagerAction}
             />
+          ) : null}
+          {work && previewPath && !attachment ? (
+            <FileSurfaceAction label={gt`Reload from disk`} onPress={refreshFile}>
+              <RefreshCwIcon className="size-3.5" />
+            </FileSurfaceAction>
           ) : null}
           {showsRawText ? (
             <FileSurfaceAction
@@ -1989,7 +2014,10 @@ function FilePreviewPanelContent({
             </FileSurfaceAction>
           ) : null}
           {handleSave ? (
-            <FileSurfaceAction label={gt`Save file`} onPress={handleSave}>
+            <FileSurfaceAction
+              label={work ? gt`Download file` : gt`Save file`}
+              onPress={handleSave}
+            >
               <DownloadIcon className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
@@ -2004,6 +2032,11 @@ function FilePreviewPanelContent({
               <FolderTree className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
+        </div>
+      ) : null}
+      {work && showsRawText && canWriteFiles && !isHostFile ? (
+        <div className="shrink-0 border-b px-3 py-1.5 text-xs text-muted-foreground">
+          <T>Review only. Select lines to discuss them in chat.</T>
         </div>
       ) : null}
       {relativePath && !attachment && !isHostFile && !canWriteFiles && !fileAccess.isPending ? (
@@ -2184,6 +2217,7 @@ function FilePreviewPanelContent({
               </Suspense>
             ) : isMarkdown && renderMarkdown ? (
               <RenderedMarkdownSurface
+                reviewOnly={work}
                 key={relativePath}
                 environmentId={environmentId}
                 cwd={cwd}
@@ -2221,7 +2255,8 @@ function FilePreviewPanelContent({
             ) : (
               <DiffWorkerPoolProvider>
                 <EditableFileSurface
-                  key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}`}
+                  reviewOnly={work}
+                  key={`${threadRef.threadId}:${relativePath}:${resolvedTheme}:${work}`}
                   environmentId={environmentId}
                   projectId={projectId}
                   cwd={cwd}
@@ -2269,10 +2304,7 @@ function FilePreviewPanelContent({
                 workspaceMutationId={workspaceMutationId}
                 {...(previewPath
                   ? {
-                      onRefreshSelectedFile: () => {
-                        if (!isDocument && !isPdf && !isMedia) file.refresh();
-                        setFileRefreshRevision((value) => value + 1);
-                      },
+                      onRefreshSelectedFile: refreshFile,
                     }
                   : {})}
               />

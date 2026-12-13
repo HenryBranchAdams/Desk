@@ -1,0 +1,274 @@
+import {
+  scopedProjectKey,
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
+import type {
+  EnvironmentProject,
+  EnvironmentThreadShell,
+} from "@t3tools/client-runtime/state/models";
+import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
+import { effectiveSnoozed, hasQueuedTurnStart } from "@t3tools/client-runtime/state/thread-settled";
+import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
+import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
+import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
+import {
+  isSameOrInsideProjectPath,
+  isWindowsAbsolutePath,
+  normalizeProjectPathForComparison,
+  workspaceRelativeFilePath,
+} from "@t3tools/shared/path";
+import {
+  extractMarkdownLinkHrefs,
+  resolveMarkdownFileLinkTarget,
+} from "@t3tools/shared/markdownLinks";
+import * as DateTime from "effect/DateTime";
+
+export type Folder = { readonly environmentId: EnvironmentId; readonly path: string };
+export type Section = "attention" | "working" | "done";
+export const projectFolder = (project: EnvironmentProject): Folder => ({
+  environmentId: project.environmentId,
+  path: project.workspaceRoot,
+});
+export const projectRef = (project: EnvironmentProject) =>
+  scopeProjectRef(project.environmentId, project.id);
+export const taskRef = (thread: EnvironmentThreadShell) =>
+  scopeThreadRef(thread.environmentId, thread.id);
+export const folderKey = (folder: Folder) =>
+  JSON.stringify([folder.environmentId, normalizeProjectPathForComparison(folder.path)]);
+
+export function contains(folder: Folder, target: Folder) {
+  return (
+    folder.environmentId === target.environmentId &&
+    !/(?:^|[/\\])\.{1,2}(?:[/\\]|$)/.test(target.path) &&
+    isSameOrInsideProjectPath(folder.path, target.path) &&
+    workspaceRelativeFilePath(target.path, folder.path) !== null
+  );
+}
+
+export function owningProject(projects: readonly EnvironmentProject[], folder: Folder) {
+  const matches = projects
+    .filter((project) => contains(projectFolder(project), folder))
+    .sort((a, b) => b.workspaceRoot.length - a.workspaceRoot.length);
+  const first = matches[0];
+  return !first ||
+    (matches[1] && folderKey(projectFolder(first)) === folderKey(projectFolder(matches[1])))
+    ? null
+    : first;
+}
+
+export function workspaceRootFor(
+  projects: readonly EnvironmentProject[],
+  project: EnvironmentProject,
+) {
+  const folder = projectFolder(project);
+  return (
+    projects
+      .filter((candidate) => contains(projectFolder(candidate), folder))
+      .sort((a, b) => a.workspaceRoot.length - b.workspaceRoot.length)[0] ?? project
+  );
+}
+
+/** Include only as much of the actual path as needed to distinguish like-named projects. */
+export function projectLabel(projects: readonly EnvironmentProject[], target: EnvironmentProject) {
+  const duplicates = projects.filter(
+    (p) =>
+      p.environmentId === target.environmentId && p.id !== target.id && p.title === target.title,
+  );
+  if (!duplicates.length) return target.title;
+  const parts = (path: string) =>
+    path.split(isWindowsAbsolutePath(path) ? /[/\\]/ : "/").filter(Boolean);
+  const own = parts(target.workspaceRoot);
+  const others = duplicates.map((p) => parts(p.workspaceRoot));
+  for (let length = 2; length < own.length; length++) {
+    const tail = own.slice(-length).join("/");
+    if (others.every((path) => path.slice(-length).join("/") !== tail)) return tail;
+  }
+  return target.workspaceRoot;
+}
+
+export function parentFolder(projects: readonly EnvironmentProject[], project: EnvironmentProject) {
+  const folder = projectFolder(project);
+  const parent = owningProject(
+    projects.filter((p) => p.id !== project.id),
+    folder,
+  );
+  return parent ? projectFolder(parent) : folder;
+}
+
+/** Keep a narrower selection, but don't carry an entire portfolio into a task's sidebar. */
+export function threadScope(
+  projects: readonly EnvironmentProject[],
+  home: Folder,
+  project: EnvironmentProject,
+) {
+  const parent = parentFolder(projects, project);
+  return contains(parent, home) && contains(home, projectFolder(project)) ? home : parent;
+}
+
+export function matchesThread(thread: EnvironmentThreadShell, ref?: ScopedThreadRef | null) {
+  return ref?.environmentId === thread.environmentId && ref.threadId === thread.id;
+}
+
+/** Only infer a reader target from an actual link inside this checkout. */
+export function linkedFiles(text: string, cwd: string) {
+  const paths = new Set<string>();
+  for (const href of extractMarkdownLinkHrefs(text)) {
+    const absolute = resolveMarkdownFileLinkTarget(href, cwd);
+    if (!absolute) continue;
+    const path = workspaceRelativeFilePath(absolute, cwd);
+    if (path && path !== "." && !/(?:^|[/\\])\.{1,2}(?:[/\\]|$)/.test(path)) paths.add(path);
+  }
+  return [...paths];
+}
+
+function classify(thread: EnvironmentThreadShell, now: string) {
+  const status = resolveThreadListStatus(thread);
+  const request = thread.source.pendingRuntimeRequest;
+  if (effectiveSnoozed(thread, { now })) return null;
+  if (
+    status === "approval" ||
+    status === "input" ||
+    status === "request" ||
+    request?.kind === "auth_refresh"
+  ) {
+    return {
+      section: "attention",
+      reason: status === "approval" || status === "input" || status === "request" ? status : "auth",
+      when: request
+        ? DateTime.formatIso(request.createdAt)
+        : (thread.pendingUserInputAt ?? thread.updatedAt),
+      priority: 0,
+    } as const;
+  }
+  if (thread.hasActionableProposedPlan) {
+    return { section: "attention", reason: "plan", when: thread.updatedAt, priority: 0 } as const;
+  }
+  if (thread.settledOverride === "settled") return null;
+  if (
+    status === "limited" ||
+    status === "failed" ||
+    (thread.latestRun?.status === "failed" && status === "ready")
+  ) {
+    return {
+      section: "attention",
+      reason: status === "limited" ? "limited" : "failed",
+      when: thread.latestRun?.completedAt ?? thread.updatedAt,
+      priority: 1,
+    } as const;
+  }
+  if (status === "connecting" || status === "reconnecting" || status === "offline") {
+    return { section: "attention", reason: status, when: thread.updatedAt, priority: 1 } as const;
+  }
+  const waiting =
+    backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks) ||
+    (thread.runningSubagentCount ?? 0) > 0 ||
+    thread.runtime?.status === "waiting" ||
+    thread.blockedOnThreadWait === true;
+  if (
+    status === "preparing" ||
+    status === "working" ||
+    waiting ||
+    hasQueuedTurnStart(thread, { now })
+  ) {
+    return {
+      section: "working",
+      reason: waiting ? "waiting" : "working",
+      when: thread.updatedAt,
+      priority: 2,
+    } as const;
+  }
+  if (
+    thread.latestRun?.status === "completed" &&
+    thread.latestRun.completedAt !== null &&
+    thread.runtime?.status !== "idle"
+  ) {
+    return {
+      section: "done",
+      reason: "done",
+      when: thread.latestRun.completedAt,
+      priority: 3,
+    } as const;
+  }
+  return null;
+}
+
+export interface WorkTask {
+  readonly thread: EnvironmentThreadShell;
+  readonly status: ReturnType<typeof classify>;
+}
+export interface Workstream {
+  readonly project: EnvironmentProject;
+  readonly tasks: WorkTask[];
+}
+
+function compareTasks(a: WorkTask, b: WorkTask) {
+  const rank = (a.status?.priority ?? 4) - (b.status?.priority ?? 4);
+  if (rank !== 0) return rank;
+  const byTime = (a.status?.when ?? a.thread.updatedAt).localeCompare(
+    b.status?.when ?? b.thread.updatedAt,
+  );
+  return a.status?.section === "attention" ? byTime : -byTime;
+}
+
+/** Bound the editable prompt without letting one project's finished work displace other requests. */
+export function briefingTasks(rows: readonly Workstream[]) {
+  return rows
+    .flatMap(({ project, tasks }) => tasks.slice(0, 3).map((task) => ({ ...task, project })))
+    .sort(compareTasks)
+    .slice(0, 8);
+}
+
+/** Join by physical project id before any folder filtering. A nested project has one owner. */
+export function workstreams(
+  projects: readonly EnvironmentProject[],
+  threads: readonly EnvironmentThreadShell[],
+  delegatedUnderParent: ReadonlySet<string>,
+  now: string,
+) {
+  const groups = new Map<string, Workstream>();
+  for (const project of projects) {
+    if (project.archivedAt == null)
+      groups.set(scopedProjectKey(projectRef(project)), { project, tasks: [] });
+  }
+  const seen = new Set<string>();
+  for (const thread of filterVisibleThreadListThreads(threads, { delegatedUnderParent })) {
+    const key = scopedThreadKey(taskRef(thread));
+    if (thread.deletedAt !== null || seen.has(key)) continue;
+    seen.add(key);
+    const group = groups.get(
+      scopedProjectKey(scopeProjectRef(thread.environmentId, thread.projectId)),
+    );
+    group?.tasks.push({ thread, status: classify(thread, now) });
+  }
+  const streams = [...groups.values()].filter((group) => group.tasks.length > 0);
+  for (const group of streams) group.tasks.sort(compareTasks);
+  return streams;
+}
+
+export function rollup(
+  streams: readonly Workstream[],
+  scope: Folder,
+  coordinator?: ScopedThreadRef | null,
+) {
+  const rows: Workstream[] = [];
+  const counts = { attention: 0, working: 0, done: 0 };
+  let ownRequest: WorkTask | null = null;
+  for (const { project, tasks } of streams) {
+    if (!contains(scope, projectFolder(project))) continue;
+    const visible: WorkTask[] = [];
+    for (const task of tasks) {
+      if (!task.status) continue;
+      if (matchesThread(task.thread, coordinator)) {
+        if (task.status.section === "attention") ownRequest = task;
+        continue;
+      }
+      counts[task.status.section]++;
+      visible.push(task);
+    }
+    if (visible.length) rows.push({ project, tasks: visible });
+  }
+  rows.sort((a, b) => compareTasks(a.tasks[0]!, b.tasks[0]!));
+  return { rows, counts, ownRequest, total: counts.attention + counts.working + counts.done };
+}

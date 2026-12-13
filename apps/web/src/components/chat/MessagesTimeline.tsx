@@ -1,3 +1,4 @@
+import { useThreadWork } from "../work/WorkContext";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
 import { readAloudSourceAt } from "../../speech/readAloudHighlight";
@@ -635,7 +636,13 @@ const ConversationTimeline = memo(function ConversationTimeline({
     }
   }
 
-  const preferredToolCallVisibility = useClientSettings((settings) => settings.toolCallVisibility);
+  const configuredVisibility = useClientSettings((settings) => settings.toolCallVisibility);
+  const work = useThreadWork(citationThreadRef);
+  const preferredToolCallVisibility = work
+    ? work.activity
+      ? "showAll"
+      : "zen"
+    : configuredVisibility;
   const screenReaderAnnouncements = useClientSettings(
     (settings) => settings.screenReaderAnnouncements,
   );
@@ -748,7 +755,8 @@ const ConversationTimeline = memo(function ConversationTimeline({
     subagentRequests,
     expandedAttemptIds: visibleExpandedAttemptIds,
     expandedWorkGroupIds: paintedExpandedWorkGroupIds,
-    isWorking,
+    // Show the reply behind a decision instead of Zen's in-progress excerpt and timer.
+    isWorking: isWorking && !(work && awaitingUser && !work.activity),
     runlessWorkActive,
     activeTurnStartedAt,
     turnDiffSummaries,

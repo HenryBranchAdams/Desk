@@ -19,6 +19,8 @@ import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3too
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
+import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
+import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentCatalog } from "../connection/catalog";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -42,6 +44,22 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
 );
 const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
 export const environmentThreadStateAtom = environmentThreads.stateAtom;
+
+/** A newer run must never inherit an earlier reply. */
+export function readRecentReply(thread: EnvironmentThreadShell) {
+  const run = thread.latestRun;
+  if (!run) return null;
+  const summary = thread.source.latestVisibleMessage;
+  if (summary?.role === "assistant" && summary.id === run.assistantMessageId) return summary.text;
+  return (
+    environmentThreads
+      .peekMessages(appAtomRegistry, thread.environmentId, thread.id)
+      .findLast(
+        (message) =>
+          message.runId === run.runId && message.role === "assistant" && !message.streaming,
+      )?.text ?? null
+  );
+}
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreads.stateAtom,
 );

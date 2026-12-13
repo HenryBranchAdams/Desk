@@ -38,8 +38,9 @@ function ChatIndexRouteView() {
 }
 
 function IndexDraftLanding() {
-  const projects = useProjects();
+  const loadedProjects = useProjects();
   const work = useWork();
+  const projects = work?.projects ?? loadedProjects;
   const threads = useVisibleThreadShells();
   const bootstrapped = useAllEnvironmentShellsBootstrapped();
   const handleNewThread = useNewThreadHandler();
@@ -51,7 +52,7 @@ function IndexDraftLanding() {
 
   const mostRecentProject =
     sortScopedProjectsForSidebar(
-      work?.projects ?? projects.filter((project) => project.archivedAt == null),
+      projects.filter((project) => project.archivedAt == null),
       threads,
       "updated_at",
     )[0] ?? null;

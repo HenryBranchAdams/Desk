@@ -1,5 +1,5 @@
 import { WorkReport, type Report } from "./WorkReport";
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { useWorkCommands } from "./useWorkCommands";
 import { useWorkActivity } from "./useWorkActivity";
 import { useWorkNavigation } from "./useWorkNavigation";
@@ -47,6 +47,14 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
   const [draft, setDraft] = useState<{ key: string; input: Handoff } | null>(null);
   const key = JSON.stringify([navigation.activeRef, navigation.home, navigation.fileRoot]);
   if (draft && draft.key !== key) setDraft(null);
+  // An editor or another agent can change a source while the window stays focused.
+  // Capture the visible handoff selection first, then check it against the host.
+  const { refresh } = reviewState;
+  const reviewing = !!report || !!draft;
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an explicit review opens a new read of external files even without a window focus event.
+  useEffect(() => {
+    if (reviewing) refresh();
+  }, [refresh, reviewing]);
   const timeline = transcriptPresentation({
     scope: navigation.coordinator ? (navigation.scopeName ?? null) : null,
     title: navigation.thread?.title,

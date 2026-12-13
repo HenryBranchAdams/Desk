@@ -120,7 +120,7 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
     const { thread, project } = task;
     const root = thread.worktreePath ?? project.workspaceRoot;
     if (isNetworkPath(root)) continue;
-    const seen = new Set<string>();
+    const seen = new Map<string, number>();
     for (const run of activity.get(thread.id) ?? []) {
       if (run.status === "rolled_back") continue;
       function add(name: string, change: FileRecord["change"]) {
@@ -131,16 +131,21 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
         const absolute = resolveWorkspaceFilePath(path, root);
         if (absolute.length > 4096 || isNetworkPath(absolute)) return;
         const key = (change ? "change" : "reference") + normalizeProjectPathForComparison(absolute);
-        if (seen.has(key)) return;
-        seen.add(key);
-        records.push({
+        const prior = seen.get(key);
+        // A follow-up can name the same source before it has a reply. It must not
+        // hide a dated recommendation or erase its warning during an approval.
+        if (prior !== undefined && (change || !observed || records[prior]?.observedAt !== null))
+          return;
+        const index = prior ?? records.length;
+        seen.set(key, index);
+        records[index] = {
           task,
           run,
           path,
           absolute,
           change,
           observedAt: observed ? DateTime.toEpochMillis(observed) : null,
-        });
+        };
       }
       for (const ref of run.references) add(ref, null);
       for (const change of run.changes) add(change.path, change);
@@ -219,7 +224,7 @@ export function reviewOutcome(run: Run, files: readonly AssessedFile[]) {
   if (
     run.incomplete ||
     run.changes.some((change) => change.status !== "completed") ||
-    files.some((file) => file.change && file.state === "unconfirmed")
+    files.some((file) => file.state === "unconfirmed")
   )
     return "unconfirmed";
   return null;

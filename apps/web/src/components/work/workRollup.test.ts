@@ -451,6 +451,28 @@ describe("Work activity", () => {
     ).toBeNull();
   });
 
+  it("does not repeat recommendations when source checks are unavailable", () => {
+    const run = { ...report, changes: [], replyExcerpt: "Proceed." };
+    const records = fileRecords([first], new Map([[first.thread.id, [run]]]));
+    expect(reviewOutcome(run, assessFiles(records, new Map()))).toBe("unconfirmed");
+    expect(reviewOutcome(run, assessFiles(records, stats))).toBe("changed");
+  });
+
+  it("keeps the warning while the same source is attached to a pending request", () => {
+    const next = {
+      ...report,
+      runId: RunId.make("next"),
+      replyAt: null,
+      completedAt: null,
+      changes: [],
+      status: "waiting" as const,
+    };
+    const records = fileRecords([first], new Map([[first.thread.id, [next, report]]]));
+    const files = assessFiles(records, stats);
+    expect(files.map((file) => file.state)).toEqual(["changed", "recorded"]);
+    expect(files[0]?.run.runId).toBe(report.runId);
+  });
+
   it("keeps a citation available during follow-up, using the most recent reply for that file", () => {
     const record = (references: string[]) =>
       fileRecords(

@@ -199,7 +199,7 @@ export function WorkHandoff({
         message.runId === thread?.latestRun?.runId &&
         !message.streaming,
     );
-    return sourcesFor(work, input, current?.text);
+    return { ...sourcesFor(work, input, current?.text), runId: thread?.latestRun?.runId };
   });
   const [files, setFiles] = useState(sources.selected);
   const [includeQuote, setIncludeQuote] = useState(!!input.selection);
@@ -260,6 +260,9 @@ export function WorkHandoff({
   const affected = work.reviewState.files.find(
     (file) => matchesThread(file.task.thread, work.activeRef) && needsReview(file),
   );
+  const resultChanged =
+    !!input.returnTo &&
+    (thread?.latestRun?.status !== "completed" || sources.runId !== thread.latestRun.runId);
   const reviewNote = affected
     ? gt`Check the source again before relying on this result. Keep all actions on hold.`
     : gt`Please review this result before taking any further action.`;
@@ -290,7 +293,8 @@ export function WorkHandoff({
     work.live &&
     !work.readOnly &&
     !saving &&
-    (!expected || !work.reviewState.checking) &&
+    !resultChanged &&
+    ((!expected && !input.returnTo) || !work.reviewState.checking) &&
     !conflict &&
     (prior || input.returnTo || goal.trim()) &&
     (!subagent || !work.pending);
@@ -402,9 +406,11 @@ export function WorkHandoff({
   }
   const validation = !work.live
     ? gt`Reconnect to prepare this draft.`
-    : !normal && (!selected || !root)
-      ? gt`The destination is unavailable.`
-      : conflict || error;
+    : resultChanged
+      ? gt`This task has a new run. Review it before bringing back a result.`
+      : !normal && (!selected || !root)
+        ? gt`The destination is unavailable.`
+        : conflict || error;
   return (
     <Dialog
       open

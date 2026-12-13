@@ -204,6 +204,13 @@ describe("extractMarkdownLinkHrefs", () => {
 });
 
 describe("resolveMarkdownFileLinkTarget", () => {
+  it.each([
+    ["Visits%2C%202019%E2%80%932026.md", "Visits, 2019–2026.md"],
+    ["Reviews—final/May%E2%80%99s%20workbook.xlsx", "Reviews—final/May’s workbook.xlsx"],
+  ])("preserves typographic punctuation in a relative file link %s", (href, file) => {
+    expect(resolveMarkdownFileLinkTarget(href, "/project")).toBe(`/project/${file}`);
+  });
+
   // regression: #33625 backslash-separated relative links open the workspace file
   it.each([
     ["src/Example.cs", "C:\\repo\\src\\Example.cs"],

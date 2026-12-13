@@ -2285,6 +2285,12 @@ function OpenCommandPaletteDialog(props: {
       input.currentProjectCwd,
       input.platform,
     )}`;
+    if (existingOnly && /\s[/\\]*$/.test(input.rawCwd)) {
+      setWorkspaceFolderError(
+        gt`This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.`,
+      );
+      return;
+    }
     const pending = pendingAddProjects.current.get(key);
     if (pending?.isCurrentView()) {
       addProjectSubmission.current = pending;
@@ -2846,9 +2852,12 @@ function OpenCommandPaletteDialog(props: {
     );
   };
 
-  const resolvedAddProjectPath = hasTrailingPathSeparator(query)
-    ? (browseResult?.parentPath ?? query.trim())
-    : (exactBrowseEntry?.fullPath ?? query.trim());
+  const resolvedAddProjectPath =
+    existingOnly && /\s[/\\]*$/.test(query)
+      ? query
+      : hasTrailingPathSeparator(query)
+        ? (browseResult?.parentPath ?? query.trim())
+        : (exactBrowseEntry?.fullPath ?? query.trim());
 
   const canBrowseUp = !relativePathNeedsActiveProject && browsePath.canBrowseUp;
 

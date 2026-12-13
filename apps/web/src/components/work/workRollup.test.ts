@@ -206,6 +206,8 @@ describe("physical folder ownership", () => {
       "~/Outside.md",
       "../file",
       "a/../b",
+      "Accounts.csv ",
+      "/Team/ Accounts.csv",
       "a\\..\\b",
       "/Teams/Rates.xlsx",
       "C:\\Other\\Bills.md",

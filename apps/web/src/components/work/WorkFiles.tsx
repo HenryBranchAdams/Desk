@@ -296,6 +296,16 @@ export function FolderContents({
       ) : null}
       <ul>
         {visible.map(({ path, kind, label }) => {
+          // Native path dispatch trims the selection. Opening its sibling is worse than showing why.
+          if (label !== label.trim() || /[\r\n]/.test(label))
+            return (
+              <li key={path} className="px-2 py-1 text-sm break-all text-muted-foreground">
+                <span className="whitespace-pre-wrap">{JSON.stringify(label)}</span>
+                <p className="mt-0.5 text-xs">
+                  <T>Rename this item to remove line breaks or spaces at the start or end.</T>
+                </p>
+              </li>
+            );
           if (kind === "directory")
             return <FolderRow key={path} work={work} root={root} path={path} label={label} />;
           return (

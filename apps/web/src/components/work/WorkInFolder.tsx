@@ -146,6 +146,11 @@ export function WorkInFolder({
     const folder = from === "here" ? home : await choose();
     if (!folder || router.latestLocation !== origin) return;
     const { environmentId, path } = folder;
+    if (/\s[/\\]*$/.test(path)) {
+      throw new Error(
+        gt`This folder's name ends in whitespace, which project paths cannot keep. Rename the folder, then choose it again.`,
+      );
+    }
     const existing = findProjectByPath(
       readProjects().filter((p) => p.environmentId === environmentId),
       path,

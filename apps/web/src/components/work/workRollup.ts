@@ -159,7 +159,7 @@ export function matchesThread(thread: EnvironmentThreadShell, ref?: ScopedThread
 export function workpaperPath(file: string, root: string) {
   if (!file || dotSegment.test(file) || /[\r\n]/.test(file)) return null;
   const path = workspaceRelativeFilePath(resolveWorkspaceFilePath(file, root), root);
-  return path && path !== "." && !isHostPath(path) ? path : null;
+  return path && path !== "." && path === path.trim() && !isHostPath(path) ? path : null;
 }
 
 /** Expand only an exact native placeholder copied from the initial prompt. The underlying

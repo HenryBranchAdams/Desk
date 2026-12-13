@@ -281,7 +281,11 @@ export function DestinationPicker({
         </span>
         <ChevronDownIcon />
       </ComboboxTrigger>
-      <ComboboxPopup align="start" className="w-80 max-w-[var(--available-width)]">
+      <ComboboxPopup
+        align="start"
+        data-work-picker=""
+        className="w-80 max-w-[var(--available-width)]"
+      >
         <ComboboxSearchInput
           aria-label={gt`Search projects`}
           placeholder={gt`Search projects...`}
@@ -291,7 +295,15 @@ export function DestinationPicker({
         </ComboboxEmpty>
         <ComboboxList scrollAreaClassName="max-h-64">
           {(item: EnvironmentProject) => (
-            <ComboboxItem key={item.id} value={item} aria-description={item.workspaceRoot}>
+            <ComboboxItem
+              key={item.id}
+              value={item}
+              aria-description={item.workspaceRoot}
+              onPointerDownCapture={(event) => {
+                // Canceling pointerdown suppresses the option's click in touch WebKit.
+                if (event.pointerType === "touch") event.preventBaseUIHandler();
+              }}
+            >
               <span className="min-w-0">
                 <span className="block font-medium wrap-anywhere">{work.projectLabel(item)}</span>
                 <span className="block text-xs wrap-anywhere text-muted-foreground">

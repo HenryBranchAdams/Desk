@@ -2782,8 +2782,9 @@ export default function ChatView(props: ChatViewProps) {
     composerExpandedHeightRef.current = 0;
     publishComposerOverlayHeightStable(composerOverlayElement.getBoundingClientRect().height);
   }, [
-    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A thread switch or a composer mount/unmount must re-measure the overlay for the new timeline.
+    // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A thread or context strip can mount after the first measurement, before WebKit delivers resize events.
     activeThreadKey,
+    showComposerContextStrip,
     composerMounted,
     composerOverlayElement,
     publishComposerOverlayHeightStable,
@@ -4412,7 +4413,7 @@ export default function ChatView(props: ChatViewProps) {
                                 activeThreadRuns={serverProjection?.runs ?? EMPTY_RUNS}
                                 readPromptHistory={readPromptHistory}
                                 forceExpandedOnMobile={
-                                  forceExpandedMobileComposer && isDraftHeroState
+                                  !!work || (forceExpandedMobileComposer && isDraftHeroState)
                                 }
                                 projectSelectionRequired={
                                   isLocalDraftThread && activeProject === null

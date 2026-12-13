@@ -56,6 +56,7 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
     --background: #191e1d;
     --foreground: #eaf0ed;
     --card: #202624;
+    --popover: var(--card);
     --muted-foreground: #a5b3ae;
     --muted: #272e2c;
     --accent: #2a3330;
@@ -74,6 +75,20 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
     --success-foreground: #89d3bc;
     --message-surface: #29322f;
     --work-selection: #253e36;
+  }
+}
+
+/* On touch WebKit a sheet or menu can leave the conversation legible through the controls. */
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  [data-interface-mode="work"] :is(.dialog-glass, .dropdown-glass) {
+    --glass-opacity: 100%;
+  }
+}
+
+/* Match the composer on iOS so searching for a destination does not zoom the whole window. */
+@media (pointer: coarse) {
+  [data-interface-mode="work"] [data-work-picker] input {
+    font-size: var(--font-size-prompt-touch);
   }
 }
 
@@ -109,11 +124,9 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   overflow-wrap: anywhere;
 }
 
-/* Let a briefing show its request and the list of sources together when space permits. */
-@media (min-width: 60rem) and (min-height: 45rem) {
-  [data-work-draft] .composer-tiptap:has(.node-composer-context-reference) {
-    max-height: min(26rem, 44dvh);
-  }
+/* Let a prepared draft show the goal, supporting files and constraints together. */
+[data-work-draft] .composer-tiptap {
+  max-height: clamp(13rem, 44dvh, 26rem);
 }
 
 /* Spend a compact window's width on the active source, especially at high zoom. */
@@ -138,12 +151,43 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   }
 }
 
-/* At high zoom keep the thread reachable even alongside a large, multi-part request. */
-@media (max-height: 34rem) {
+/* One editable line on phones keeps the real placeholder and Send action in place. */
+@media (width < 40rem), (max-height: 34rem) {
   [data-interface-mode="work"] [data-chat-composer-body] .composer-tiptap {
     min-height: calc(1lh + 0.5rem);
   }
+}
 
+/* Short windows need room for a real document row, even with the search field open. */
+@media (max-height: 34rem) {
+  [data-interface-mode="work"] [data-slot="dialog-viewport"]:has([data-work-panel]) {
+    padding-top: 0.75rem;
+  }
+
+  [data-interface-mode="work"] [data-work-panel] {
+    & [data-slot="dialog-header"] {
+      gap: 0.25rem;
+      padding: 0.75rem 1rem 0.5rem;
+    }
+
+    & [data-slot="dialog-title"] {
+      padding-inline-end: 2rem;
+    }
+
+    & [data-slot="dialog-panel"] {
+      padding-inline: 1rem;
+    }
+
+    & [data-slot="dialog-footer"] {
+      flex-flow: row wrap;
+      justify-content: flex-end;
+      padding: 0.5rem 1rem;
+    }
+  }
+}
+
+/* At high zoom keep the thread reachable even alongside a large, multi-part request. */
+@media (max-height: 34rem) {
   [data-interface-mode="work"] [data-chat-composer-overlay]:not([data-work-draft]) {
     max-height: calc(100% - 3rem);
     overflow-y: auto;
@@ -164,22 +208,24 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   visibility: hidden;
 }
 
-/* Keep T3’s scroll viewport and reserved composer space. Anchor to the pane, not
-   a virtualized row. Resizing the observing canvas itself causes layout feedback. */
-@supports (bottom: anchor(--work-page bottom)) {
-  [data-interface-mode="work"]
-    [data-chat-workspace-drop-target]:has(
-      > [data-chat-composer-overlay]:not([data-work-draft])
-    ):has(.messages-timeline-scroll) {
-    anchor-scope: --work-page;
+/* Keep the editor within thumb reach on touch and narrow screens. At a desk,
+   place it just below a short answer without changing T3’s reserved inset. */
+@media (min-width: 40rem) and (pointer: fine) {
+  @supports (bottom: anchor(--work-page bottom)) {
+    [data-interface-mode="work"]
+      [data-chat-workspace-drop-target]:has(
+        > [data-chat-composer-overlay]:not([data-work-draft])
+      ):has(.messages-timeline-scroll) {
+      anchor-scope: --work-page;
 
-    & > [data-workspace-area="conversation"] {
-      flex: 0 1 auto;
-      anchor-name: --work-page;
-    }
+      & > [data-workspace-area="conversation"] {
+        flex: 0 1 auto;
+        anchor-name: --work-page;
+      }
 
-    & > [data-chat-composer-overlay] {
-      bottom: anchor(--work-page bottom, 0px);
+      & > [data-chat-composer-overlay] {
+        bottom: anchor(--work-page bottom, 0px);
+      }
     }
   }
 }

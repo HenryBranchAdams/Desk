@@ -14,6 +14,7 @@ import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-st
 import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
+  isHostPath,
   isSameOrInsideProjectPath,
   isWindowsAbsolutePath,
   normalizeProjectPathForComparison,
@@ -28,6 +29,8 @@ import * as DateTime from "effect/DateTime";
 import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import { fileBreadcrumbParent } from "../files/filePath";
+
+const dotSegment = /(?:^|[/\\])\.{1,2}(?:[/\\]|$)/;
 
 export type Folder = { readonly environmentId: EnvironmentId; readonly path: string };
 export type Section = "attention" | "working" | "done";
@@ -58,6 +61,45 @@ export function workDraftKey(
   ]);
 }
 
+/** A draft opened from Code or a direct URL may have no matching history entry. */
+export function recoverWorkDraft(key: string, project: EnvironmentProject) {
+  if (!key.startsWith('["work",')) return null;
+  try {
+    const parts: unknown = JSON.parse(key);
+    if (!Array.isArray(parts) || typeof parts[3] !== "string") return null;
+    const [, view, , , file]: unknown[] = parts;
+    const folder: string = parts[3];
+    const scope: unknown = JSON.parse(folder);
+    if (!Array.isArray(scope) || typeof scope[1] !== "string") return null;
+    const home = { environmentId: project.environmentId, path: scope[1] };
+    // Round-trip with the real owner. A renamed project, different host or path escape
+    // must never acquire a briefing just because the draft is still on the device.
+    if (!contains(projectFolder(project), home)) return null;
+    if (view === "home" || view === "delegate") {
+      if (view === "delegate" && folder !== folderKey(projectFolder(project))) return null;
+      return key === workDraftKey(project, home, view) ? ({ view, home } as const) : null;
+    }
+    if (
+      view !== "review" ||
+      typeof file !== "string" ||
+      !file ||
+      isHostPath(file) ||
+      dotSegment.test(file)
+    )
+      return null;
+    const parent = fileBreadcrumbParent(file);
+    const path = parent
+      ? resolveWorkspaceFilePath(parent, project.workspaceRoot)
+      : project.workspaceRoot;
+    return folder === folderKey({ ...home, path }) &&
+      key === workDraftKey(project, home, view, file)
+      ? ({ view: "review", home, file } as const)
+      : null;
+  } catch {
+    return null;
+  }
+}
+
 /** A Work visit pre-fills one native link. A different path or even one more character is an edit. */
 export function isWorkReference(key: string, prompt: string, project: EnvironmentProject) {
   if (!prompt.startsWith("[") || !prompt.endsWith(") ")) return false;
@@ -78,7 +120,7 @@ export function isWorkReference(key: string, prompt: string, project: Environmen
 export function contains(folder: Folder, target: Folder) {
   return (
     folder.environmentId === target.environmentId &&
-    !/(?:^|[/\\])\.{1,2}(?:[/\\]|$)/.test(target.path) &&
+    !dotSegment.test(target.path) &&
     isSameOrInsideProjectPath(folder.path, target.path) &&
     workspaceRelativeFilePath(target.path, folder.path) !== null
   );
@@ -155,7 +197,7 @@ export function linkedFiles(text: string, cwd: string) {
     const absolute = resolveMarkdownFileLinkTarget(href, cwd);
     if (!absolute) continue;
     const path = workspaceRelativeFilePath(absolute, cwd);
-    if (path && path !== "." && !/(?:^|[/\\])\.{1,2}(?:[/\\]|$)/.test(path)) paths.add(path);
+    if (path && path !== "." && !dotSegment.test(path)) paths.add(path);
   }
   return [...paths];
 }

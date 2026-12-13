@@ -44,6 +44,7 @@ import {
   parentFolder,
   projectFolder,
   projectRef,
+  recoverWorkDraft,
   rollup,
   taskRef,
   projectLabel,
@@ -89,7 +90,7 @@ function useWorkNavigation(enabled: boolean) {
       (state.isLoading && state.resolvedLocation ? state.resolvedLocation : state.location).state
         .work,
   });
-  const location = modalOpen ? getAppModalReturnWork() : routed;
+  const historyEntry = modalOpen ? getAppModalReturnWork() : routed;
   const draftId = enabled && shownTarget?.kind === "draft" ? shownTarget.draftId : null;
   const draft = useComposerDraftStore((store) => draftId && store.getDraftSession(draftId));
   const redirect = useComposerDraftStore(
@@ -107,6 +108,11 @@ function useWorkNavigation(enabled: boolean) {
       (candidate) =>
         candidate.environmentId === active.environmentId && candidate.id === active.projectId,
     );
+  const location: WorkLocation | undefined =
+    historyEntry ??
+    (draft && project
+      ? (recoverWorkDraft(draft.logicalProjectKey, project) ?? undefined)
+      : undefined);
   const threads = useQuietThreadShells(false, enabled);
   const underParent = useDelegatedUnderParent();
   const now = useNowMinute();
@@ -138,7 +144,7 @@ function useWorkNavigation(enabled: boolean) {
     AuthOrchestrationOperateScope,
   );
   const view =
-    location?.view === "review" && thread
+    thread && (location?.view === "review" || (location?.view === "delegate" && !location.briefing))
       ? "task"
       : (location?.view ?? (draft && !draft.worktreePath && !draft.group ? "home" : "task"));
   const coordinator = !home || view === "home" || view === "delegate";
@@ -281,6 +287,9 @@ function useWorkNavigation(enabled: boolean) {
         session || threads.find((t) => matchesThread(t, saved.ref) && t.archivedAt === null);
       if (
         existing &&
+        (!session ||
+          !session.logicalProjectKey.startsWith('["work",') ||
+          session.logicalProjectKey === workDraftKey(owner, folder, "home")) &&
         existing.projectId === owner.id &&
         existing.environmentId === owner.environmentId
       ) {

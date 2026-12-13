@@ -14,6 +14,7 @@ import {
   sinceBriefing,
   contains,
   isWorkReference,
+  recoverWorkDraft,
   workDraftKey,
   linkedFiles,
   owningProject,
@@ -98,6 +99,35 @@ function streams(threads: EnvironmentThreadShell[], underParent = new Set<string
 }
 
 describe("physical folder ownership", () => {
+  it("recovers the exact folder after opening a Work draft outside its history entry", () => {
+    const folder = projectFolder(owners);
+    const key = workDraftKey(root, folder, "home");
+    expect(recoverWorkDraft(key, root)).toEqual({ view: "home", home: folder });
+    expect(recoverWorkDraft(key, away)).toBeNull();
+    expect(recoverWorkDraft(key, close)).toBeNull();
+    const file = "Close/Owners/May review.md";
+    expect(recoverWorkDraft(workDraftKey(root, folder, "review", file), root)).toEqual({
+      view: "review",
+      file,
+      home: folder,
+    });
+    const home = projectFolder(root);
+    expect(recoverWorkDraft(workDraftKey(root, home, "delegate"), root)).toEqual({
+      view: "delegate",
+      home,
+    });
+    for (const invalid of [
+      "native",
+      '["work",',
+      workDraftKey(root, { ...folder, path: "/Team/../Outside" }, "home"),
+      workDraftKey(root, folder, "review", "Other/Memo.md"),
+      workDraftKey(root, home, "review", "../Memo.md"),
+      workDraftKey(root, home, "review", "..\\Memo.md"),
+      workDraftKey(root, home, "review", "~/.hidden"),
+    ])
+      expect(recoverWorkDraft(invalid, root)).toBeNull();
+  });
+
   it("recognizes only an unchanged link to the draft's own file or folder", () => {
     const key = workDraftKey(root, projectFolder(owners), "home");
     const folder = "[Owners](Close/Owners) ";

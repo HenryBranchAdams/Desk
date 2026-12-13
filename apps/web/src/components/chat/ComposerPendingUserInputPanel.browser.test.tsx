@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
 
-import { render } from "../../../test/render";
+import { act, fakeTimers, render } from "../../../test/render";
 import type { PendingUserInput } from "../../session-logic";
 import type { ChatComposerHandle } from "./ChatComposer";
 import { ComposerPendingUserInputPanel } from "./ComposerPendingUserInputPanel";
@@ -87,6 +87,52 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean; work?: boolean }>
     }
   },
 );
+
+it("lets the same Work action submit a restored single choice and retry if still pending", async () => {
+  using _timers = fakeTimers();
+  const onAdvance = vi.fn();
+  const onToggle = vi.fn(() => true).mockReturnValueOnce(false);
+  const single = {
+    ...prompt,
+    questions: prompt.questions.map((q) => ({
+      ...q,
+      multiSelect: false,
+      allowCustomAnswer: false,
+    })),
+  };
+  const view = (disabled = false) => (
+    <ComposerPendingUserInputPanel
+      work
+      cwd={undefined}
+      threadRef={threadRef}
+      pendingUserInputs={[single]}
+      disabled={disabled}
+      respondingRequestIds={[]}
+      answers={{ question: { selectedOptionValues: ["Incremental"] } }}
+      questionIndex={0}
+      onToggleOption={onToggle}
+      onAdvance={onAdvance}
+      onDismiss={vi.fn()}
+    />
+  );
+  await using screen = await render(view());
+  const option = screen.getByRole("button", { name: /Incremental/ });
+  const select = () => (option.element() as HTMLButtonElement).click();
+  await act(select);
+  await act(() => vi.advanceTimersByTime(200));
+  expect(onAdvance).not.toHaveBeenCalled(); // Rejected selection
+  await act(select);
+  await act(() => vi.advanceTimersByTime(200));
+  expect(onAdvance).toHaveBeenCalledTimes(1);
+  await act(select);
+  await act(() => vi.advanceTimersByTime(200));
+  expect(onAdvance).toHaveBeenCalledTimes(2); // Can retry the same answer
+  await act(select);
+  await screen.rerender(view(true));
+  await screen.rerender(view());
+  await act(() => vi.advanceTimersByTime(200));
+  expect(onAdvance).toHaveBeenCalledTimes(2);
+});
 
 it("picks an option with Alt+1 from the answer box while keeping bare digits typing", async () => {
   const onToggleOption = vi.fn(() => true);

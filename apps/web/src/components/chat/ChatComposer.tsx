@@ -1508,13 +1508,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const isChoiceOnlyPendingQuestion =
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
   const choiceOnly = work && isChoiceOnlyPendingQuestion;
-  // A choice-only single selection advances through T3 without a Submit click.
-  // Keep the fallback action available if an answer is restored or needs resubmission.
+  // A standalone choice sends immediately, even when picking a restored answer again.
+  // Keep the native progress indicator and the final submit action for multi-step forms.
   const directChoice =
     choiceOnly &&
-    !activePendingProgress?.activeQuestion?.multiSelect &&
-    activePendingProgress?.isLastQuestion &&
-    !activePendingResolvedAnswers &&
+    !!activePendingProgress?.activeQuestion?.options.length &&
+    !activePendingProgress.activeQuestion.multiSelect &&
+    activePendingProgress.isLastQuestion &&
+    (!activePendingResolvedAnswers || activePendingUserInput?.questions.length === 1) &&
     !activePendingIsResponding;
   const showComposerTopDrawer = pendingUserInputs.length > 0;
   const showCollapsedMobilePromptRow = isComposerCollapsedMobile;

@@ -620,7 +620,9 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     !work.activity &&
     userMessage.attribution === null &&
     !row.message.attachments?.length &&
-    (userMessage.text.length > 96 || userMessage.text.includes("\n")) &&
+    (userMessage.text.length > 50 ||
+      userMessage.text.includes("\n") ||
+      userMessage.text.trim() === work.thread?.title) &&
     (work.pending || latest?.status === "completed" || row.message.runId !== latest?.runId);
   const folded = userMessage.attribution === "agent" || !!priorPrompt;
   const [expanded, setExpanded] = useState(false);

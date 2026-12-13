@@ -135,6 +135,13 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   }
 }
 
+/* In a two-column window the conversation extends under the native controls. */
+.wco[data-interface-mode="work"]
+  [data-chat-column]:not(:has(~ [data-preview-panel-mode="inline"]))
+  > [data-chat-header] {
+  padding-right: var(--workspace-native-controls-inset);
+}
+
 /* A right sheet can cover the entire window, including the fixed sidebar control. */
 [data-interface-mode="work"]:has([data-slot="sheet-popup"] [data-preview-panel-mode="sheet"])
   [data-sidebar-control] {

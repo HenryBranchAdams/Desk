@@ -26,6 +26,7 @@ import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { PreviewPanelShell } from "../preview/PreviewPanelShell";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { Button } from "../ui/button";
+import { useSidebarVisibility } from "../ui/sidebar";
 import type { Work } from "./WorkContext";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -34,6 +35,7 @@ import {
   briefingTasks,
   sinceBriefing,
   folderKey,
+  projectFolder,
   linkedFiles,
   matchesThread,
   type Workstream,
@@ -411,6 +413,7 @@ function Board({ work }: { work: Work }) {
 }
 
 function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
+  const filesVisible = useSidebarVisibility();
   const { project, fileRoot, thread, activeRef } = work;
   const ref = thread ? activeRef : null;
   // The native shell deliberately omits bodies. Only inspect the task already open in chat.
@@ -446,70 +449,101 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
       panel.openFile(ref, firstLink);
   }, [ref, sheet, firstLink, status, chosen]);
   if (!project || !fileRoot) return null;
+  // The sidebar already offers this folder. Only spend a second column on
+  // different information, or on the picker when it is the sole way to browse.
+  if (!sheet && filesVisible && !linked.size && !prior.surfaces.length) return null;
   return (
-    <div
-      role="group"
-      onKeyDown={navigateRows}
-      className="min-h-0 flex-1 overflow-y-auto bg-(--work-rail) px-4 pt-4 pb-6"
-    >
-      {prior.surfaces.length && activeRef ? (
-        <Button
-          size="sm"
-          className="mb-4"
-          variant="outline"
-          onClick={() => {
-            work.setSheet(false);
-            useRightPanelStore.getState().show(activeRef);
-          }}
-        >
-          <T>Reopen tabs</T>
-        </Button>
-      ) : null}
-      {linked.size > 0 ? (
-        <div className="mb-4 border-b pb-3">
-          <h3 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">
-            <T>Linked in the conversation</T>
-          </h3>
-          {[...linked].map((path) => (
-            <button
-              key={path}
-              data-work-row
-              type="button"
-              onClick={() => work.openEvidence(path)}
-              aria-description={path}
-              className="group flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            >
-              <FileGlyph path={path} />
-              <span className="min-w-0 flex-1">
-                <span className="block text-sm font-medium wrap-anywhere group-hover:text-(--work-ink)">
-                  {fileDisplayName(path)}
-                </span>
-                {fileBreadcrumbParent(path) ? (
-                  <span className="block text-xs leading-5 wrap-anywhere text-muted-foreground">
-                    {fileBreadcrumbParent(path)?.replaceAll("/", " / ")}
+    <WorkPanelFrame work={work} sheet={sheet}>
+      <div
+        role="group"
+        onKeyDown={navigateRows}
+        className="min-h-0 flex-1 overflow-y-auto bg-(--work-rail) px-4 pt-4 pb-6"
+      >
+        {prior.surfaces.length && activeRef ? (
+          <Button
+            size="sm"
+            className="mb-4"
+            variant="outline"
+            onClick={() => {
+              work.setSheet(false);
+              useRightPanelStore.getState().show(activeRef);
+            }}
+          >
+            <T>Reopen tabs</T>
+          </Button>
+        ) : null}
+        {linked.size > 0 ? (
+          <div className="mb-4 border-b pb-3">
+            <h3 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">
+              <T>Linked in the conversation</T>
+            </h3>
+            {[...linked].map((path) => (
+              <button
+                key={path}
+                data-work-row
+                type="button"
+                onClick={() => work.openEvidence(path)}
+                aria-description={path}
+                className="group flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <FileGlyph path={path} />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium wrap-anywhere group-hover:text-(--work-ink)">
+                    {fileDisplayName(path)}
                   </span>
-                ) : null}
-              </span>
-              <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
-            </button>
-          ))}
-        </div>
-      ) : null}
-      <FolderContents
-        work={work}
-        linked={linked}
-        root={{ environmentId: project.environmentId, path: fileRoot }}
-      />
-    </div>
+                  {fileBreadcrumbParent(path) ? (
+                    <span className="block text-xs leading-5 wrap-anywhere text-muted-foreground">
+                      {fileBreadcrumbParent(path)?.replaceAll("/", " / ")}
+                    </span>
+                  ) : null}
+                </span>
+                <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <FolderContents
+          work={work}
+          linked={linked}
+          root={{ environmentId: project.environmentId, path: fileRoot }}
+        />
+      </div>
+    </WorkPanelFrame>
   );
 }
 
 export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
+  if (sheet && !work.sheet) return null;
+  if (!work.coordinator) return <Evidence work={work} sheet={sheet} />;
+  if (
+    !sheet &&
+    work.live &&
+    !work.partial &&
+    !work.thread &&
+    !work.overview?.rows.length &&
+    !work.overview?.ownRequest
+  )
+    return null;
+  return (
+    <WorkPanelFrame work={work} sheet={sheet}>
+      <Board work={work} />
+    </WorkPanelFrame>
+  );
+}
+
+function WorkPanelFrame({
+  work,
+  sheet,
+  children,
+}: {
+  work: Work;
+  sheet: boolean;
+  children: React.ReactNode;
+}) {
   const gt = useGT();
   const label = work.coordinator ? gt`Updates` : gt`Evidence`;
   const overview = work.coordinator ? work.overview : null;
   const close = () => work.setSheet(false);
-  if (sheet && !work.sheet) return null;
   const panel = (
     <PreviewPanelShell
       mode={sheet ? "sheet" : "inline"}
@@ -540,7 +574,7 @@ export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
           )
         ) : null}
       </div>
-      {work.coordinator ? <Board work={work} /> : <Evidence work={work} sheet={sheet} />}
+      {children}
     </PreviewPanelShell>
   );
   return sheet ? (
@@ -792,9 +826,16 @@ export function WorkSummary({ work }: { work: Work }) {
         <WorkQueue work={work} />
       ) : null}
       {thread && coordinator ? <div className="mt-7 hidden border-b @xl/work:block" /> : null}
-      {!thread && !rows.length ? (
+      {!thread && !rows.length && work.live && !work.partial ? (
         <p className="mt-3 text-sm text-muted-foreground">
-          <T>Open a file, ask a question or delegate a task.</T>
+          {work.readOnly ||
+          (work.home &&
+            work.project &&
+            folderKey(work.home) !== folderKey(projectFolder(work.project))) ? (
+            <T>No visible task updates in this folder.</T>
+          ) : (
+            <T>Open a file, ask a question or delegate a task.</T>
+          )}
         </p>
       ) : null}
     </div>

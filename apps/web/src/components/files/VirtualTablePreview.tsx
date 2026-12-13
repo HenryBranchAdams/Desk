@@ -1,5 +1,13 @@
 /* oxlint-disable react/no-array-index-key -- Positions identify source rows and columns. */
-import { useContext, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useContext,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { observeResize } from "~/lib/observeResize";
 import { PREVIEW_PAGE_ROWS } from "./largeTextProtocol";
@@ -140,40 +148,29 @@ export default function VirtualTablePreview(props: {
         </table>
       ) : null}
       {width > 0 && (!props.header || props.columns > 30 || measured) ? (
-        <div
-          role={props.source ? "region" : "table"}
-          aria-label={props.name}
-          aria-rowcount={props.count}
-          aria-colcount={props.source ? undefined : props.columns}
-          className="flex h-full min-h-0 flex-col text-xs work:[&[role=table]]:text-(length:--work-label) work:[&[role=table]]:tracking-(--work-tracking) work:leading-4"
-          style={{ width: tableWidth }}
-          onKeyDown={selectRenderedContentOnSelectAll}
-          onCopy={
-            props.onCopyAll
-              ? (event) => {
-                  const table = event.currentTarget;
-                  const selection = table.ownerDocument.getSelection();
-                  if (selection?.rangeCount !== 1 || selection.isCollapsed) return;
-                  const range = selection.getRangeAt(0);
-                  if (
-                    range.startContainer !== table ||
-                    range.startOffset !== 0 ||
-                    range.endContainer !== table ||
-                    range.endOffset !== table.childNodes.length
-                  )
-                    return;
-                  event.preventDefault();
-                  props.onCopyAll?.(event.clipboardData);
-                }
-              : undefined
-          }
+        <ScaledRows
+          {...props}
+          columnsVisible={columns}
+          sizes={sizes}
+          hasHorizontalOverflow={hasHorizontalOverflow}
+          rowHeader={rowHeader}
+          firstColumn={firstColumn}
+          viewportHeight={size.height - (props.source ? 0 : BASE_ROW_HEIGHT)}
+          tableWidth={tableWidth}
         >
           {!props.source ? (
             <div
               role="row"
-              className="relative z-10 flex min-h-[29px] shrink-0 border-b border-border bg-muted/60 font-medium backdrop-blur"
+              aria-rowindex={1}
+              className="sticky top-0 z-10 flex min-h-[29px] border-b border-border bg-muted font-medium"
             >
-              <div className="sticky left-0 z-10 w-14 shrink-0 border-r border-border bg-background" />
+              <div
+                role="columnheader"
+                aria-colindex={1}
+                aria-label="#"
+                className="relative z-10 w-14 shrink-0 border-r border-border bg-background"
+                style={{ transform: "translateX(var(--preview-scroll-left, 0px))" }}
+              />
               <div style={{ width: offset(firstColumn), flexShrink: 0 }} />
               {columns.map((column) => (
                 <SharedTooltipTrigger
@@ -181,7 +178,7 @@ export default function VirtualTablePreview(props: {
                   render={
                     <div
                       role="columnheader"
-                      aria-colindex={column + 1}
+                      aria-colindex={column + 2}
                       className="shrink-0 overflow-hidden border-r border-border/40 px-3 py-1.5 text-ellipsis whitespace-pre work:px-1.5"
                       style={{ width: sizes[column] }}
                     >
@@ -196,16 +193,7 @@ export default function VirtualTablePreview(props: {
               ))}
             </div>
           ) : null}
-          <ScaledRows
-            {...props}
-            columnsVisible={columns}
-            sizes={sizes}
-            hasHorizontalOverflow={hasHorizontalOverflow}
-            rowHeader={rowHeader}
-            firstColumn={firstColumn}
-            viewportHeight={size.height - (props.source ? 0 : 29)}
-          />
-        </div>
+        </ScaledRows>
       ) : null}
     </div>
   );
@@ -244,7 +232,7 @@ function RowPage(
             key={local}
             data-preview-row={index}
             role={props.source ? undefined : "row"}
-            aria-rowindex={props.source ? undefined : index + 1}
+            aria-rowindex={props.source ? undefined : index + (props.header ? 1 : 2)}
             className={
               props.source
                 ? `flex min-h-[29px] font-mono ${props.revealLine != null && Math.min(props.count, Math.max(1, props.revealLine)) === index + 1 ? "bg-primary/10" : ""}`
@@ -260,13 +248,14 @@ function RowPage(
           >
             <div
               role={props.source ? undefined : "rowheader"}
+              aria-colindex={props.source ? undefined : 1}
               className={`${props.source ? "sticky left-0" : "relative"} z-1 shrink-0 border-r border-border bg-background px-2 py-1.5 text-right font-normal text-muted-foreground tabular-nums select-none`}
               style={{
                 width: props.rowHeader,
                 transform: props.source ? undefined : "translateX(var(--preview-scroll-left, 0px))",
               }}
             >
-              <span className="sticky top-0 block">
+              <span className={props.source ? "sticky top-0 block" : "sticky top-[29px] block"}>
                 {(props.rowIndexes?.[index] ?? index - (props.header ? 1 : 0)) + 1}
               </span>
             </div>
@@ -282,7 +271,7 @@ function RowPage(
               <div
                 key={column}
                 role={props.source ? undefined : "cell"}
-                aria-colindex={props.source ? undefined : column + 1}
+                aria-colindex={props.source ? undefined : column + 2}
                 className={
                   props.source
                     ? `min-w-0 flex-1 px-3 py-1 ${props.wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`
@@ -349,6 +338,8 @@ const MODIFIED_SCROLL_KEYS = new Set([
 function ScaledRows(
   props: Omit<Parameters<typeof RowPage>[0], "page" | "rowHeights"> & {
     hasHorizontalOverflow: boolean;
+    tableWidth: string | number;
+    children: ReactNode;
   },
 ) {
   const ref = useRef<HTMLDivElement>(null);
@@ -376,6 +367,7 @@ function ScaledRows(
   const handledReveal = useRef<string | null>(savedPosition?.revealKey ?? null);
   const pendingRestore = useRef(savedPosition?.position);
   const position = { top, height: props.viewportHeight };
+  const headerHeight = props.source ? 0 : BASE_ROW_HEIGHT;
   const scrollHeight = Math.min(8_000_000, props.count * 29);
   // Chromium caps a scroll surface at 33 million pixels. Scale the track for
   // multi-million-line logs while retaining real row heights in the viewport.
@@ -619,11 +611,12 @@ function ScaledRows(
       return;
     const bounds = row.getBoundingClientRect();
     const viewport = node.getBoundingClientRect();
+    const viewportTop = viewport.top + headerHeight;
     const delta =
-      alignStart || bounds.top < viewport.top
-        ? bounds.top - viewport.top
-        : Math.min(bounds.bottom, bounds.top + viewport.height) > viewport.bottom
-          ? Math.min(bounds.bottom, bounds.top + viewport.height) - viewport.bottom
+      alignStart || bounds.top < viewportTop
+        ? bounds.top - viewportTop
+        : Math.min(bounds.bottom, bounds.top + viewport.height - headerHeight) > viewport.bottom
+          ? Math.min(bounds.bottom, bounds.top + viewport.height - headerHeight) - viewport.bottom
           : 0;
     if (Math.abs(delta) < 1 || pending.attempts++ >= 8) {
       pendingReveal.current = null;
@@ -664,14 +657,39 @@ function ScaledRows(
         ? null
         : node.scrollTop;
   });
+  // Focus the named scroll surface. A focusable rowgroup can crash Electron on Linux with Orca.
   return (
     <div
       ref={ref}
       tabIndex={0}
-      role={props.source ? undefined : "rowgroup"}
+      role={props.source ? "region" : "table"}
+      aria-label={props.name}
+      aria-rowcount={props.source ? undefined : props.count + (props.header ? 0 : 1)}
+      aria-colcount={props.source ? undefined : props.columns + 1}
+      className="h-full min-h-0 overflow-auto text-xs work:[&[role=table]]:text-(length:--work-label) work:[&[role=table]]:tracking-(--work-tracking) work:leading-4"
+      style={{ width: props.tableWidth }}
+      onCopy={
+        props.onCopyAll
+          ? (event) => {
+              const table = event.currentTarget;
+              const selection = table.ownerDocument.getSelection();
+              if (selection?.rangeCount !== 1 || selection.isCollapsed) return;
+              const range = selection.getRangeAt(0);
+              if (
+                range.startContainer !== table ||
+                range.startOffset !== 0 ||
+                range.endContainer !== table ||
+                range.endOffset !== table.childNodes.length
+              )
+                return;
+              event.preventDefault();
+              props.onCopyAll?.(event.clipboardData);
+            }
+          : undefined
+      }
       aria-keyshortcuts="Space Shift+Space"
-      className="min-h-0 flex-1 overflow-auto"
       onKeyDown={(event) => {
+        selectRenderedContentOnSelectAll(event);
         const modifiers =
           (event.altKey ? "Alt+" : "") +
           (event.ctrlKey ? "Control+" : "") +
@@ -683,17 +701,18 @@ function ScaledRows(
         )
           return;
         const node = event.currentTarget;
+        const pageHeight = node.clientHeight - headerHeight;
         const delta =
           event.key === "ArrowDown"
             ? 29
             : event.key === "ArrowUp"
               ? -29
               : event.key === "PageDown"
-                ? node.clientHeight
+                ? pageHeight
                 : event.key === "PageUp"
-                  ? -node.clientHeight
+                  ? -pageHeight
                   : event.key === " " && event.target === node
-                    ? (event.shiftKey ? -1 : 1) * node.clientHeight
+                    ? (event.shiftKey ? -1 : 1) * pageHeight
                     : null;
         if (delta !== null) {
           pendingEnd.current = null;
@@ -729,7 +748,12 @@ function ScaledRows(
         });
       }}
     >
-      <div className="relative" style={{ height: scrollHeight }}>
+      {props.children}
+      <div
+        className="relative"
+        role={props.source ? undefined : "rowgroup"}
+        style={{ height: scrollHeight }}
+      >
         {!props.source ? (
           <div
             ref={rowProbeRef}

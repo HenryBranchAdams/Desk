@@ -12,6 +12,8 @@ import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/th
 import { effectiveSnoozed, hasQueuedTurnStart } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
 import type { ScopedThreadRef } from "@t3tools/contracts";
+import { threadTitleTextFromPrompt } from "@t3tools/client-runtime/operations";
+import { truncate } from "@t3tools/shared/String";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
   isHostPath,
@@ -158,6 +160,19 @@ export function workpaperPath(file: string, root: string) {
   if (!file || dotSegment.test(file) || /[\r\n]/.test(file)) return null;
   const path = workspaceRelativeFilePath(resolveWorkspaceFilePath(file, root), root);
   return path && path !== "." && !isHostPath(path) ? path : null;
+}
+
+/** Expand only an exact native placeholder copied from the initial prompt. The underlying
+ * title (including a manual rename) is never changed. Don't page in history for a heading. */
+export function taskHeading(title: string, initial: string | undefined) {
+  if (!initial || !title.endsWith("...")) return title;
+  const text = threadTitleTextFromPrompt(initial.slice(0, 4096));
+  if (text === title || truncate(text) !== title) return title;
+  const line = threadTitleTextFromPrompt(initial.split("\n", 1)[0]?.slice(0, 512) ?? "");
+  const first = new Intl.Segmenter(undefined, { granularity: "sentence" })
+    .segment(line)
+    .containing(0);
+  return first && first.segment.trim().length >= 18 ? first.segment.trim() : title;
 }
 
 /** Only infer a reader target from an actual link inside this checkout. */

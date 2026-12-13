@@ -82,8 +82,16 @@ export function WorkDestination({
   const unsupported = providers.filter(
     (provider) => resolveCompatibleRuntimeMode(mode, provider.supportedRuntimeModes).mode !== mode,
   );
-  const fullAccess =
-    mode === "full-access" && (!providers.length || unsupported.length !== providers.length);
+  const notice =
+    work.readOnly || (providers.length && unsupported.length === providers.length)
+      ? null
+      : mode === "full-access"
+        ? gt`Commands and file edits can run without approval.`
+        : mode === "auto-accept-edits"
+          ? gt`The agent can save edits without asking.`
+          : mode === "auto"
+            ? gt`The provider may approve routine actions.`
+            : null;
   return (
     <ComposerSurface.ContextStrip className="flex-wrap gap-x-2 gap-y-1 text-xs work-short:pt-0.5">
       {work.readOnly ? (
@@ -159,11 +167,17 @@ export function WorkDestination({
       <span
         className={cn(
           "flex shrink-0 items-center",
-          fullAccess && "rounded-md bg-warning/10 text-warning-foreground",
+          notice &&
+            "rounded-md bg-warning/10 text-warning-foreground [&_button]:text-warning-foreground",
         )}
       >
         {children}
       </span>
+      {notice ? (
+        <p role="status" className="w-full text-right leading-4.5 text-warning-foreground">
+          {notice}
+        </p>
+      ) : null}
       {unsupported.length ? (
         <p role="status" className="w-full wrap-anywhere text-warning-foreground">
           {gt`${{ permission: messages(runtimeModeConfig[mode].label) }} is unavailable for ${{ names: unsupported.map((p) => p.displayName ?? p.instanceId).join(", ") }}. Check permissions before sending.`}

@@ -22,6 +22,7 @@ import { makeThreadFixture } from "~/test-fixtures";
 import {
   briefingTasks,
   sinceBriefing,
+  taskHeading,
   contains,
   recoverWorkDraft,
   workDraftKey,
@@ -377,6 +378,15 @@ describe("Work updates", () => {
 });
 
 describe("Work activity", () => {
+  it("uses a complete opening sentence only for an exact native truncated seed", () => {
+    const request =
+      "Read the event brief and name one constraint. Do not edit files or run commands.";
+    const stub = "Read the event brief and name one constraint. Do n...";
+    expect(taskHeading(stub, request)).toBe("Read the event brief and name one constraint.");
+    expect(taskHeading("Manual title...", request)).toBe("Manual title...");
+    expect(taskHeading(stub, undefined)).toBe(stub);
+    expect(taskHeading(stub, "Different prompt")).toBe(stub);
+  });
   const reply = DateTime.makeUnsafe("2026-05-01T11:30:00Z");
   const report: OrchestrationV2RecentRun = {
     runId: RunId.make("r1"),

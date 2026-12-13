@@ -13,6 +13,7 @@ import { FileGlyph } from "./WorkFiles";
 import {
   briefingTasks,
   sinceBriefing,
+  taskHeading,
   folderKey,
   projectFolder,
   matchesThread,
@@ -285,9 +286,7 @@ export function WorkSummary({ work }: { work: Work }) {
   const gt = useGT();
   const labels = useLabels();
   const { overview, thread, coordinator } = work;
-  const detail = useQuietThreadProjection(
-    !coordinator && thread?.latestRun?.status === "completed" ? work.activeRef : null,
-  );
+  const detail = useQuietThreadProjection(!coordinator && thread ? work.activeRef : null);
   if (!overview) return null;
   const { counts, rows, ownRequest } = overview;
   const first = rows[0];
@@ -307,7 +306,14 @@ export function WorkSummary({ work }: { work: Work }) {
     appearance?.warning === "declined" || appearance?.warning === "writeFailed"
       ? null
       : appearance?.Icon;
-  const title = coordinator ? (decision?.thread.title ?? work.scopeName) : thread?.title;
+  const opening = thread?.title.endsWith("...")
+    ? detail?.projection.runs.find((run) => run.ordinal === 1)
+    : null;
+  const prompt =
+    opening && detail?.projection.messages.find((message) => message.id === opening.userMessageId);
+  const title = coordinator
+    ? (decision?.thread.title ?? work.scopeName)
+    : thread && taskHeading(thread.title, prompt?.text);
   const total = counts.attention + (ownRequest ? 1 : 0);
   return (
     <div

@@ -367,9 +367,10 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
             <h3 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">
               <T>Linked in the conversation</T>
             </h3>
-            {[...linked].map((path) => (
+            {[...linked].map((path, index) => (
               <button
                 key={path}
+                data-workspace-focus-default={index === 0 || undefined}
                 data-work-row
                 type="button"
                 onClick={() => work.openEvidence(path)}

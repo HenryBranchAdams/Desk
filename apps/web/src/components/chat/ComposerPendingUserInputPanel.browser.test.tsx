@@ -116,6 +116,9 @@ it("lets the same Work action submit a restored single choice and retry if still
     />
   );
   await using screen = await render(view());
+  await expect
+    .element(screen.getByRole("button", { name: "Rollout" }))
+    .toHaveAccessibleDescription("How should this ship?");
   const option = screen.getByRole("button", { name: /Incremental/ });
   const select = () => (option.element() as HTMLButtonElement).click();
   await act(select);

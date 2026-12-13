@@ -7,6 +7,7 @@ import {
   use,
   useEffect,
   useEffectEvent,
+  useId,
   useRef,
   useState,
   useSyncExternalStore,
@@ -102,6 +103,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
   onDismiss: (requestId: RuntimeRequestId) => void;
 }) {
   const gt = useGT();
+  const questionId = useId();
   // Message-mode requests remain answerable after their provider turn ends.
   const canRespond = prompt.responseCapability !== "not_resumable";
   const responseDisabled = disabled || isResponding || !canRespond;
@@ -272,6 +274,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
         data-workspace-focus-default={
           (work && activeQuestion.allowCustomAnswer === false) || undefined
         }
+        aria-describedby={work && !isCollapsed ? questionId : undefined}
         data-pending-user-input-toggle={isCollapsed ? "collapsed" : "expanded"}
         className="px-4 py-1.5 work:px-3.5 work:py-1 work-short:min-h-7 work-short:py-0.5"
       >
@@ -346,16 +349,18 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
           }
         >
           <ComposerBanner.Body className="ps-6 pe-4 pb-1 wrap-anywhere sm:ps-5.5 work:px-3.5 work:pb-2 work-short:pb-1">
-            <ChatMarkdown
-              text={activeQuestion.question}
-              cwd={cwd}
-              threadRef={threadRef}
-              lineBreaks
-              className={cn(
-                "pt-0.5 text-foreground/85 work:text-base work:leading-normal work:font-medium work:tracking-(--work-tracking) work:text-pretty work:@lg/work:text-(length:--work-question) work:text-foreground work-short:text-sm work-short:leading-5",
-                questionTextAlign,
-              )}
-            />
+            <div id={work ? questionId : undefined}>
+              <ChatMarkdown
+                text={activeQuestion.question}
+                cwd={cwd}
+                threadRef={threadRef}
+                lineBreaks
+                className={cn(
+                  "pt-0.5 text-foreground/85 work:text-base work:leading-normal work:font-medium work:tracking-(--work-tracking) work:text-pretty work:@lg/work:text-(length:--work-question) work:text-foreground work-short:text-sm work-short:leading-5",
+                  questionTextAlign,
+                )}
+              />
+            </div>
             {replyHint ? (
               <p className="mt-1.5 text-xs leading-4.5 text-muted-foreground work-short:mt-1">
                 {replyHint}

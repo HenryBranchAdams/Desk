@@ -18,6 +18,7 @@ interface ComposerPendingApprovalActionsProps {
   canRespond: boolean;
   disabled?: boolean;
   size?: "sm" | "default";
+  describedBy?: string | undefined;
   options?: ReadonlyArray<ProviderApprovalOption> | undefined;
   onRespondToApproval: (
     requestId: RuntimeRequestId,
@@ -48,6 +49,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
   disabled = false,
   size = "sm",
   options: providerOptions,
+  describedBy,
   onRespondToApproval,
 }: ComposerPendingApprovalActionsProps) {
   const gt = useGT();
@@ -69,6 +71,8 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
         const buttonProps = {
           disabled: disabled || isResponding || !canRespond,
           "aria-description": option.warning,
+          // Preserve provider warnings, which aria-describedby would otherwise override.
+          "aria-describedby": option.warning ? undefined : describedBy,
           onClick: () => {
             if (!disabled && !isResponding && canRespond) {
               void onRespondToApproval(requestId, option.decision);
@@ -118,6 +122,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                   key={option.decision}
                   disabled={disabled || isResponding || !canRespond}
                   aria-description={option.warning}
+                  aria-describedby={option.warning ? undefined : describedBy}
                   onClick={() => {
                     if (!disabled && !isResponding && canRespond)
                       void onRespondToApproval(requestId, option.decision);

@@ -22,6 +22,7 @@ export function ThreadContextChip(props: {
   record: Pick<ThreadContextRecord, "environmentId" | "threadId" | "title">;
   projectId?: ProjectId | null;
   copyMarkdown?: string;
+  writtenLabel?: string | null;
   unreadable?: boolean;
 }) {
   const gt = useGT();
@@ -40,6 +41,9 @@ export function ThreadContextChip(props: {
   const projectId = shell?.projectId ?? props.projectId ?? metadata?.projectId;
   const project = useProject(projectId ? scopeProjectRef(environmentId, projectId) : null);
   const title = shell?.title?.trim() || metadata?.title.trim() || props.record.title;
+  // Work reads like a document. Keep the author's wording in the sentence and the
+  // current destination in the hover card, including after a rename.
+  const label = (work && props.writtenLabel?.trim()) || title;
   const navigate = useNavigate();
   const view = useOwnerWindow();
   return (
@@ -79,7 +83,8 @@ export function ThreadContextChip(props: {
                 draggable={false}
               />
             }
-            aria-label={gt`Thread, ${{ title }}`}
+            aria-label={gt`Thread, ${{ title: label }}`}
+            aria-description={label !== title ? title : undefined}
             data-markdown-copy={props.copyMarkdown}
             className="no-underline"
           >
@@ -88,7 +93,7 @@ export function ThreadContextChip(props: {
             ) : (
               <MessagesSquareIcon />
             )}
-            <ContextChipLabel dir={textDirection(title)}>{title}</ContextChipLabel>
+            <ContextChipLabel dir={textDirection(label)}>{label}</ContextChipLabel>
           </ContextChip>
         }
       />

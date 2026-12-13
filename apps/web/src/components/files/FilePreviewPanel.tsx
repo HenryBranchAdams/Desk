@@ -1841,8 +1841,7 @@ function FilePreviewPanelContent({
       if (
         crumb &&
         bounds.width < width &&
-        crumb.left >= bounds.left - 1 &&
-        crumb.right <= bounds.left + width + 1 &&
+        (work || (crumb.left >= bounds.left - 1 && crumb.right <= bounds.left + width + 1)) &&
         crumb.right > bounds.right + 1
       ) {
         element?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -1850,7 +1849,7 @@ function FilePreviewPanelContent({
       width = bounds.width;
     });
     // oxlint-disable-next-line react/exhaustive-effect-dependencies -- A new path or trail re-renders the crumbs, and read access mounts them, so the current one scrolls back into view.
-  }, [breadcrumbPath, breadcrumbTrail, canReadFiles]);
+  }, [breadcrumbPath, breadcrumbTrail, canReadFiles, work]);
 
   const toggleExplorer = () => {
     if (work) return setWorkExplorer((current) => !current);
@@ -1927,6 +1926,7 @@ function FilePreviewPanelContent({
             ref={breadcrumbRef}
             hideScrollbars
             scrollFade
+            scrollFadePadding={!work}
             className="min-w-0 flex-1"
             data-file-breadcrumbs
           >
@@ -1963,7 +1963,14 @@ function FilePreviewPanelContent({
               <RefreshCwIcon className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-          <FileActionsMenu enabled={work && !!previewPath && !attachment && !isHostFile}>
+          <FileActionsMenu
+            enabled={
+              work &&
+              !!previewPath &&
+              !attachment &&
+              (!isHostFile || canToggleRendered || copyableContents !== null || !!handleSave)
+            }
+          >
             {showsRawText ? (
               <FileSurfaceAction
                 label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}

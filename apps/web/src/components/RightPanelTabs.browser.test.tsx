@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { page, userEvent } from "vite-plus/test/browser";
 
 import { InputGroup, InputGroupAddon, InputGroupInput } from "~/components/ui/input-group";
+import { __setClientSettingsForTests, getClientSettings } from "~/hooks/useSettings";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { act, render } from "../../test/render";
 import { RightPanelTabs, type RightPanelTabsProps } from "./RightPanelTabs";
@@ -133,6 +134,51 @@ async function pressModT() {
   });
   return event.defaultPrevented;
 }
+
+it("keeps the current workpaper in view when a third file opens and the panel narrows", async () => {
+  const settings = getClientSettings();
+  __setClientSettingsForTests({ ...settings, interfaceMode: "work" });
+  const files = ["Draft.md", "Ledger.csv", "Procedure.md"].map(
+    (relativePath): RightPanelSurface => ({
+      id: `file:${relativePath}`,
+      kind: "file",
+      relativePath,
+      revealLine: null,
+      revealRequestId: 0,
+    }),
+  );
+  const reader = (width: number, count: number) => (
+    <div data-interface-mode="work" style={{ width }}>
+      <RightPanelTabs
+        {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
+        open
+        maximized
+        layoutControls={<span />}
+        surfaces={files.slice(0, count)}
+        activeSurfaceId={files[count - 1]!.id}
+      />
+    </div>
+  );
+  try {
+    await using screen = await render(reader(254, 2));
+    for (const width of [254, 184]) {
+      await screen.rerender(reader(width, 3));
+      await vi.waitFor(() => {
+        const tab = screen.container.querySelector("[data-active-tab='true']")!;
+        const bounds = tab.closest("[data-slot='scroll-area-viewport']")!.getBoundingClientRect();
+        expect(tab.textContent).toContain("Procedure.md");
+        expect(tab.getBoundingClientRect().left).toBeGreaterThanOrEqual(bounds.left - 1);
+        expect(tab.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 1);
+      });
+    }
+    await screen.rerender(reader(254, 2));
+    await expect
+      .element(screen.getByRole("button", { name: "Scroll tabs left" }))
+      .not.toBeInTheDocument();
+  } finally {
+    __setClientSettingsForTests(settings);
+  }
+});
 
 describe("add surface launcher", () => {
   it("keeps menu focus and surface shortcuts working when Mod+T is pressed again while the Add menu is open", async () => {

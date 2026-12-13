@@ -100,9 +100,25 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   }
 }
 
-@media (max-width: 28rem) {
+/* Spend a compact window's width on the active source, especially at high zoom. */
+@media (width > 40rem) {
+  [data-interface-mode="work"]
+    [data-slot="sheet-popup"]:has(> [data-preview-panel-mode="sheet"] [data-right-panel-tabbar]) {
+    width: min(100%, 40rem);
+    max-width: 100%;
+  }
+
+  /* Base UI omits the backdrop when the panel is nested. */
+  [data-interface-mode="work"]
+    [data-slot="sheet-viewport"][data-nested][data-open]:has([data-preview-panel-mode="sheet"]) {
+    background: color-mix(in srgb, var(--sidebar) 64%, transparent);
+  }
+}
+
+@media (width <= 40rem) {
   [data-interface-mode="work"] [data-slot="sheet-popup"]:has(> [data-preview-panel-mode="sheet"]) {
     width: 100%;
+    max-width: 100%;
   }
 }
 
@@ -319,6 +335,19 @@ html[data-interface-mode="work"][data-chat-width="comfortable"] {
     > :last-child:has(button):not(:has([data-popup-open], table)) {
     opacity: 0;
   }
+}
+
+/* Keep the edge fade outside an active 5.5rem tab, even in a sheet at high zoom. */
+[data-interface-mode="work"] [data-right-panel-tab-list] {
+  container-type: inline-size;
+
+  [data-slot="scroll-area-viewport"] {
+    --fade-size: clamp(0px, 50cqi - 2.75rem, 1.5rem);
+  }
+}
+
+[data-interface-mode="work"] [data-file-breadcrumbs] {
+  container-type: inline-size;
 }
 
 [data-interface-mode="work"] [data-current-file-crumb="true"] [aria-current="page"] {

@@ -81,6 +81,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 
 import { isElectron } from "~/env";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
@@ -277,6 +278,11 @@ type TabContextMenuAction =
 
 const TAB_SCROLL_EDGE_TOLERANCE = 1;
 const TAB_DRAG_MODIFIERS = [restrictToHorizontalAxis, restrictToFirstScrollableAncestor];
+
+function revealActiveTab(list: HTMLDivElement | null) {
+  const activeTab = list?.querySelector<HTMLElement>("[data-active-tab='true']");
+  activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
 
 function tabScrollViewport(root: HTMLDivElement | null): HTMLDivElement | null {
   return root?.querySelector<HTMLDivElement>('[data-slot="scroll-area-viewport"]') ?? null;
@@ -1283,7 +1289,7 @@ function RightPanelTab(
         "work:h-8 work:max-w-48 work:px-2 work:text-(length:--work-label)",
         !props.asEvidence &&
           surface.kind === "file" &&
-          "work:min-w-0 work:max-w-max work:flex-[1_0_7rem] work:px-1 work:max-sm:flex-[1_0_5.5rem]",
+          "work:w-22 work:min-w-0 work:max-w-max work:flex-[1_0_auto] work:px-1",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1313,6 +1319,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const browserProfiles = useBrowserDefaults().profiles;
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
+  const fileStrip = work && props.surfaces.every((surface) => surface.kind === "file");
+  const lastTabWidth = useRef(0);
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
   const [renamingDevice, setRenamingDevice] = useState<string | null>(null);
   const [selection, setSelection] = useState<{
@@ -1683,8 +1691,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- scrolls the active tab DOM node into view after it changes or the tab strip starts overflowing
   useEffect(() => {
     if (!props.activeSurfaceId || !tabScrollState.hasOverflow) return;
-    const activeTab = tabListRef.current?.querySelector<HTMLElement>("[data-active-tab='true']");
-    activeTab?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    revealActiveTab(tabListRef.current);
   }, [props.activeSurfaceId, tabScrollState.hasOverflow]);
 
   const attachTabStrip = (strip: HTMLDivElement | null) => {
@@ -1710,18 +1717,34 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     };
 
     const content = viewport.firstElementChild;
+    // The arrows resize the file strip. Commit them before the next observer
+    // delivery so a change of tab count can't cause a resize loop.
+    let frame = 0;
+    const measure = fileStrip
+      ? () => {
+          if (frame) return;
+          frame = view.requestAnimationFrame(() => {
+            frame = 0;
+            const width = viewport.clientWidth;
+            if (width < lastTabWidth.current) revealActiveTab(list);
+            lastTabWidth.current = width;
+            flushSync(update);
+          });
+        }
+      : update;
     const stopObserving = observeResize(
       content ? [strip, viewport, content] : [strip, viewport],
-      update,
+      measure,
     );
-    viewport.addEventListener("scroll", update, { passive: true });
+    viewport.addEventListener("scroll", measure, { passive: true });
     viewport.addEventListener("wheel", handleWheel, { passive: false });
-    update();
+    measure();
 
     return () => {
       tabListRef.current = null;
       stopObserving();
-      viewport.removeEventListener("scroll", update);
+      if (frame) view.cancelAnimationFrame(frame);
+      viewport.removeEventListener("scroll", measure);
       viewport.removeEventListener("wheel", handleWheel);
     };
   };
@@ -1792,7 +1815,8 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
             <div
               className={cn(
                 "flex h-full min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip",
-                work && props.surfaces.every((s) => s.kind === "file") ? "w-full" : "w-max",
+                // Fit to the strip before arrows. Let native overflow kick in at the tabs' minimum.
+                fileStrip ? "w-min" : "w-max",
               )}
             >
               <SortableTabList
@@ -1996,7 +2020,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         </div>
         {props.layoutControls}
         {ownsDesktopTitleBar && !props.layoutControls ? (
-          <span aria-hidden className="hidden w-24 shrink-0 wco:block" />
+          <span aria-hidden className="hidden w-24 shrink-0 wco:block work:w-20" />
         ) : null}
         {ownsDesktopTitleBar ? (
           <span

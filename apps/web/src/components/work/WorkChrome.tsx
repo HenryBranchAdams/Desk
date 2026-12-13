@@ -496,8 +496,8 @@ export function WorkHeader({
         {parent !== null && !scope?.includes("/") ? (
           <div
             className={cn(
-              "hidden min-w-0 max-w-[36%] items-center",
-              coordinator && thread ? "@2xl:flex" : "@md:flex",
+              "hidden min-w-0 max-w-[44%] items-center",
+              coordinator && thread ? "@2xl:flex" : "@sm:flex",
               isMobile && coordinator && "max-sm:@min-[19rem]:flex",
             )}
           >

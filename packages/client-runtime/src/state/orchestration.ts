@@ -99,6 +99,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       refreshTrigger: refreshThreadLookup,
       execute: Effect.fn("orchestration.threadLinkMetadata")(function* (input: {
+        readonly includeRecentFiles?: boolean;
         readonly threadIds: ReadonlyArray<ThreadId>;
       }) {
         const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;
@@ -113,7 +114,9 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         if (config.threadLinkMetadata === true) {
           return yield* request(ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata, input);
         }
-        const titles = yield* request(ORCHESTRATION_V2_WS_METHODS.getThreadTitles, input);
+        const titles = yield* request(ORCHESTRATION_V2_WS_METHODS.getThreadTitles, {
+          threadIds: input.threadIds,
+        });
         return Object.fromEntries(
           Object.entries(titles).map(([id, title]) => [
             id,

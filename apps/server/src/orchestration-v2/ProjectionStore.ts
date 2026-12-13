@@ -10,6 +10,7 @@ import { projectTurnItemForWire } from "./WireProjection.ts";
 import * as Digest from "effect/crypto/Digest";
 import * as Stream from "effect/Stream";
 import * as NodeSqliteClient from "@t3tools/shared/nodeSqliteClient";
+import { recentThreadFiles } from "./RecentThreadFiles.ts";
 import { makeThreadFind } from "./ThreadFind.ts";
 import { unsentManualContinuationSource } from "@t3tools/shared/orchestrationV2ManualContinuation";
 import { truncatedCommandNotificationPrefix } from "@t3tools/shared/toolActivity";
@@ -866,6 +867,7 @@ export interface ProjectionStoreV2Shape {
   /** Titles of the given threads that exist, archived ones included. */
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
+    includeRecentFiles?: boolean,
   ) => Effect.Effect<Record<ThreadId, OrchestrationV2ThreadLinkMetadata>, ProjectionStoreV2Error>;
   readonly getThreadTitles: (
     threadIds: ReadonlyArray<ThreadId>,
@@ -12153,6 +12155,7 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
 
     const getThreadLinkMetadata = Effect.fn("ProjectionStore.getThreadLinkMetadata")(function* (
       threadIds: ReadonlyArray<ThreadId>,
+      includeRecentFiles?: boolean,
     ) {
       if (threadIds.length === 0) return {};
       const rows = yield* sql<{
@@ -12164,8 +12167,22 @@ export const layer: Layer.Layer<ProjectionStoreV2, never, ProjectionStoreService
         FROM orchestration_v2_projection_threads
         WHERE deleted_at IS NULL AND thread_id IN ${sql.in(threadIds)}
       `;
+      const files =
+        includeRecentFiles && rows.length
+          ? yield* recentThreadFiles(
+              sql,
+              rows.map((row) => row.thread_id),
+            )
+          : null;
       return Object.fromEntries(
-        rows.map((row) => [row.thread_id, { title: row.title, projectId: row.project_id }]),
+        rows.map((row) => [
+          row.thread_id,
+          {
+            title: row.title,
+            projectId: row.project_id,
+            ...(files?.has(row.thread_id) ? { recentFiles: files.get(row.thread_id)! } : {}),
+          },
+        ]),
       );
     }, Effect.mapError(shellSnapshotReadError));
 

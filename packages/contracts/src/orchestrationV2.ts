@@ -4555,7 +4555,27 @@ export const OrchestrationV2GetThreadTitlesInput = Schema.Struct({
 /** Titles of the requested threads that exist, archived ones included. Deleted and unknown ids are absent. */
 export const OrchestrationV2ThreadTitles = Schema.Record(ThreadId, Schema.String);
 
+/** A bounded index of files mentioned or reported changed. No messages, diffs or tool results. */
+export const OrchestrationV2RunFileActivity = Schema.Struct({
+  runId: RunId,
+  status: OrchestrationV2RunStatus,
+  requestedAt: Schema.DateTimeUtc,
+  completedAt: Schema.NullOr(Schema.DateTimeUtc),
+  references: Schema.Array(Schema.String),
+  changes: Schema.Array(
+    Schema.Struct({
+      path: Schema.String,
+      operation: Schema.optionalKey(Schema.String),
+      status: OrchestrationV2TurnItemStatus,
+    }),
+  ),
+  declined: Schema.Boolean,
+  incomplete: Schema.Boolean,
+});
+export type OrchestrationV2RunFileActivity = typeof OrchestrationV2RunFileActivity.Type;
+
 export const OrchestrationV2ThreadLinkMetadata = Schema.Struct({
+  recentFiles: Schema.optionalKey(Schema.Array(OrchestrationV2RunFileActivity)),
   title: Schema.String,
   projectId: Schema.NullOr(ProjectId),
 });
@@ -5169,7 +5189,10 @@ export const OrchestrationV2RpcSchemas = {
     output: OrchestrationV2ThreadTitles,
   },
   getThreadLinkMetadata: {
-    input: OrchestrationV2GetThreadTitlesInput,
+    input: Schema.Struct({
+      ...OrchestrationV2GetThreadTitlesInput.fields,
+      includeRecentFiles: Schema.optionalKey(Schema.Boolean),
+    }),
     output: Schema.Record(ThreadId, OrchestrationV2ThreadLinkMetadata),
   },
   getWorktreeThreadIds: {

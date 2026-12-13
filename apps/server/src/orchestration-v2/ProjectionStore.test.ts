@@ -1644,6 +1644,125 @@ it.effect("record reads filter notification sources without dropping matching me
   }).pipe(Effect.provide(layerTest)),
 );
 
+it.effect(
+  "keeps file changes separate from citations, declined approvals and rolled-back runs",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* ProjectionStore.ProjectionStoreV2;
+      const threadId = yield* addRolledBackRecoveryCandidate("link-files");
+      const first = (yield* store.getThreadRecords(threadId, ["runs"])).runs[0]!;
+      const now = first.requestedAt;
+      const runId = RunId.make("run:link-files");
+      const nodeId = NodeId.make("node:link-files");
+      const base = { threadId, runId, nodeId, driver, occurredAt: now };
+      yield* store.apply({
+        ...base,
+        id: EventId.make("event:link-files:run"),
+        type: "run.created",
+        payload: {
+          ...first,
+          id: runId,
+          ordinal: 2,
+          rootNodeId: nodeId,
+          status: "completed",
+          completedAt: now,
+        },
+      });
+      const requestId = RuntimeRequestId.make("request:link-files");
+      yield* store.apply({
+        ...base,
+        type: "runtime-request.updated",
+        id: EventId.make("event:link-files:request"),
+        payload: {
+          id: requestId,
+          nodeId,
+          providerTurnId: null,
+          nativeRequestRef: null,
+          kind: "file-change",
+          status: "resolved",
+          responseCapability: { type: "not_resumable", reason: "Closed" },
+          createdAt: now,
+          resolvedAt: now,
+          decision: "decline",
+        },
+      });
+      const item = {
+        threadId,
+        runId,
+        nodeId,
+        providerThreadId: null,
+        providerTurnId: null,
+        nativeItemRef: null,
+        parentItemId: null,
+        status: "completed" as const,
+        title: null,
+        startedAt: now,
+        completedAt: now,
+        updatedAt: now,
+      };
+      for (const payload of [
+        {
+          ...item,
+          id: TurnItemId.make("approval"),
+          ordinal: 2,
+          type: "approval_request",
+          requestId,
+          requestKind: "file-change",
+          prompt: "Save file?",
+        },
+        {
+          ...item,
+          id: TurnItemId.make("write"),
+          ordinal: 3,
+          type: "file_change",
+          fileName: "files",
+          changes: [{ operation: "create", path: "note.md" }],
+          diffStr: "private content",
+        },
+      ] satisfies OrchestrationV2TurnItem[]) {
+        yield* store.apply({
+          ...base,
+          type: "turn-item.updated",
+          id: EventId.make(`event:link-files:${payload.id}`),
+          payload,
+        });
+      }
+      yield* store.apply({
+        ...base,
+        id: EventId.make("event:link-files:reply"),
+        type: "message.updated",
+        payload: {
+          id: MessageId.make("reply"),
+          createdBy: "agent",
+          creationSource: "provider",
+          threadId,
+          runId,
+          nodeId,
+          role: "assistant",
+          streaming: false,
+          createdAt: now,
+          updatedAt: now,
+          attachments: [],
+          text: "See [source](ledger%20data.csv) and [web](https://example.com).",
+        },
+      });
+      assert.isUndefined((yield* store.getThreadLinkMetadata([threadId]))[threadId]?.recentFiles);
+      const files = (yield* store.getThreadLinkMetadata([threadId], true))[threadId]?.recentFiles;
+      assert.deepEqual(files, [
+        {
+          runId,
+          status: "completed",
+          requestedAt: now,
+          completedAt: now,
+          changes: [{ path: "note.md", operation: "create", status: "completed" }],
+          references: ["ledger data.csv"],
+          declined: true,
+          incomplete: false,
+        },
+      ]);
+    }).pipe(Effect.provide(layerTest)),
+);
+
 it.effect("reads a delegated child's recent, unfinished and task runs without its history", () =>
   Effect.gen(function* () {
     const store = yield* ProjectionStore.ProjectionStoreV2;

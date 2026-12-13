@@ -1,0 +1,117 @@
+import type { OrchestrationV2RunFileActivity, ThreadId, RunId } from "@t3tools/contracts";
+import { extractMarkdownLinkHrefs, parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
+import * as DateTime from "effect/DateTime";
+import * as Effect from "effect/Effect";
+import type * as SqlClient from "effect/sql/SqlClient";
+
+const MAX_CHANGES = 12;
+const MAX_PATH = 1024;
+
+type Activity = OrchestrationV2RunFileActivity;
+type FileEvent = {
+  readonly run_id: RunId;
+  readonly type: "approval_request" | "file_change";
+  readonly status: Activity["changes"][number]["status"];
+  readonly decision: string | null;
+  readonly path: string | null;
+  readonly operation: string | null;
+};
+
+/** A provider can close a change item successfully even when its approval was declined. */
+function summarizeChanges(events: readonly FileEvent[]) {
+  const changes: Activity["changes"][number][] = [];
+  let incomplete = false;
+  let declined = false;
+  for (const event of events) {
+    if (event.type === "approval_request") {
+      if (event.decision === "decline" || event.decision === "cancel") declined = true;
+      if (!event.decision || event.status !== "completed") incomplete = true;
+      continue;
+    }
+    if (!event.path || event.path.length > MAX_PATH || changes.length >= MAX_CHANGES) {
+      incomplete = true;
+      continue;
+    }
+    changes.push({
+      path: event.path,
+      status: event.status,
+      ...(event.operation ? { operation: event.operation } : {}),
+    });
+  }
+  return { changes, declined, incomplete };
+}
+
+export const recentThreadFiles = Effect.fn("ProjectionStore.recentThreadFiles")(function* (
+  sql: SqlClient.SqlClient,
+  ids: ReadonlyArray<ThreadId>,
+) {
+  const result = new Map<ThreadId, Activity[]>();
+  // Use the thread/ordinal index per id, not a window over the run history.
+  const selected = ids.slice(0, 16);
+  for (const id of selected) result.set(id, []);
+  const runs = yield* sql<{
+    readonly thread_id: ThreadId;
+    readonly run_id: RunId;
+    readonly status: Activity["status"];
+    readonly requested_at: string;
+    readonly completed_at: string | null;
+    readonly reply: string | null;
+  }>`
+    SELECT r.thread_id, r.run_id, r.status, r.requested_at, r.completed_at,
+      (SELECT substr(json_extract(m.payload_json, '$.text'), 1, 8192)
+       FROM orchestration_v2_projection_messages m
+       WHERE m.run_id = r.run_id AND m.role = 'assistant' AND m.streaming = 0
+       ORDER BY m.created_at DESC, m.rowid DESC LIMIT 1) AS reply
+    FROM orchestration_v2_projection_threads t
+    CROSS JOIN orchestration_v2_projection_runs r
+    WHERE t.thread_id IN ${sql.in(selected)} AND t.deleted_at IS NULL
+      AND r.rowid IN (
+        SELECT rowid FROM orchestration_v2_projection_runs
+        WHERE thread_id = t.thread_id AND status <> 'rolled_back'
+        ORDER BY ordinal DESC LIMIT 3
+      )
+    ORDER BY r.ordinal DESC
+  `;
+  if (!runs.length) return result;
+  const events = yield* sql<FileEvent>`
+    SELECT r.run_id, i.type, i.status,
+      CASE WHEN a.status = 'resolved' THEN json_extract(a.payload_json, '$.decision') END AS decision,
+      substr(CASE WHEN c.key IS NULL THEN json_extract(i.payload_json, '$.fileName')
+        ELSE json_extract(c.value, '$.path') END, 1, 1025) AS path,
+      substr(json_extract(c.value, '$.operation'), 1, 48) AS operation
+    FROM orchestration_v2_projection_runs r
+    CROSS JOIN orchestration_v2_projection_turn_items i
+    LEFT JOIN orchestration_v2_projection_runtime_requests a
+      ON i.type = 'approval_request' AND a.thread_id = i.thread_id
+        AND a.runtime_request_id = json_extract(i.payload_json, '$.requestId')
+    LEFT JOIN json_each(i.payload_json, '$.changes') c ON c.key <= ${MAX_CHANGES}
+    WHERE r.run_id IN ${sql.in(runs.map((run) => run.run_id))}
+      AND i.rowid IN (
+        SELECT rowid FROM orchestration_v2_projection_turn_items
+        WHERE run_id = r.run_id AND type IN ('file_change','approval_request')
+        ORDER BY ordinal DESC LIMIT 25
+      )
+    ORDER BY i.ordinal DESC
+  `;
+  const byRun = Map.groupBy(events, (event) => event.run_id);
+  for (const run of runs) {
+    const references = extractMarkdownLinkHrefs(run.reply ?? "")
+      .flatMap((href) => {
+        const file = parseMarkdownFileLink(href);
+        return file && file.path.length <= MAX_PATH ? [file.path] : [];
+      })
+      .slice(0, 6);
+    const records = byRun.get(run.run_id) ?? [];
+    const summary = summarizeChanges(records);
+    result.get(run.thread_id)?.push({
+      runId: run.run_id,
+      status: run.status,
+      requestedAt: DateTime.makeUnsafe(run.requested_at),
+      completedAt: run.completed_at ? DateTime.makeUnsafe(run.completed_at) : null,
+      references,
+      ...summary,
+      incomplete: summary.incomplete || records.length >= 25,
+    });
+  }
+  return result;
+});

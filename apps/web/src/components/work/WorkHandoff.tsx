@@ -47,7 +47,8 @@ import type { Handoff } from "./WorkMode";
 import { FileGlyph } from "./WorkSidebar";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { WorkPath } from "./WorkPath";
-import { openTask } from "./WorkReviewControls";
+import { needsReview, openTask } from "./WorkReviewControls";
+import { WorkInFolder } from "./WorkInFolder";
 import {
   addResultToDraft,
   handoffFiles,
@@ -134,7 +135,7 @@ function Destination({
   onChange,
 }: Props & {
   items: EnvironmentProject[];
-  selected: EnvironmentProject;
+  selected: EnvironmentProject | null;
   onChange: (item: EnvironmentProject) => void;
 }) {
   const gt = useGT();
@@ -153,7 +154,9 @@ function Destination({
         render={<Button size="sm" variant="outline" className="max-w-full" />}
       >
         <FolderIcon />
-        <span className="truncate">{work.projectLabel(selected)}</span>
+        <span className="truncate">
+          {selected ? work.projectLabel(selected) : <T>Choose a folder</T>}
+        </span>
         <ChevronDownIcon />
       </ComboboxTrigger>
       <ComboboxPopup align="start" className="w-80 max-w-[var(--available-width)]">
@@ -229,8 +232,7 @@ export function WorkHandoff({
       )
     : subagent
       ? project
-      : (options.find((item) => item.id === selectedId) ??
-        (selectedId === project?.id ? options[0] : undefined));
+      : options.find((item) => item.id === selectedId);
   const group =
     thread &&
     thread.projectId === selected?.id &&
@@ -254,6 +256,13 @@ export function WorkHandoff({
     ((subagent ? work.fileRoot : destination?.thread.worktreePath) ?? selected.workspaceRoot);
   const host = environments.find((env) => env.environmentId === home?.environmentId);
   const normal = !subagent && !input.returnTo;
+  const unregistered = normal && !options.length;
+  const affected = work.reviewState.files.find(
+    (file) => matchesThread(file.task.thread, work.activeRef) && needsReview(file),
+  );
+  const reviewNote = affected
+    ? gt`Check the source again before relying on this result. Keep all actions on hold.`
+    : gt`Please review this result before taking any further action.`;
   const expected = normal && output && root ? proposedFile(output, root) : null;
   const collision =
     expected &&
@@ -265,7 +274,7 @@ export function WorkHandoff({
           (file.state === "pending" || file.state === "conflict"),
       ));
   const conflict =
-    normal && output
+    normal && output && root
       ? !expected
         ? gt`Enter a path inside the destination folder.`
         : collision
@@ -341,10 +350,7 @@ export function WorkHandoff({
       if (input.returnTo) {
         if (!thread || !destination) return;
         if (!blocked) {
-          const message = [
-            body || gt`Please review this result before taking any further action.`,
-            ...context,
-          ].join("\n\n");
+          const message = [body || reviewNote, ...context].join("\n\n");
           if (!addResultToDraft(input.returnTo, taskRef(thread), thread.title, message)) {
             setError(gt`Could not add the link. Your draft is unchanged.`);
             return;
@@ -401,7 +407,7 @@ export function WorkHandoff({
   }
   const validation = !work.live
     ? gt`Reconnect to prepare this draft.`
-    : !selected || !root
+    : !normal && (!selected || !root)
       ? gt`The destination is unavailable.`
       : conflict || error;
   return (
@@ -466,14 +472,16 @@ export function WorkHandoff({
         <DialogPanel>
           <fieldset disabled={saving} className="min-w-0 space-y-4 text-sm">
             <div className="space-y-1">
-              {normal && selected ? (
+              {unregistered ? (
+                <WorkInFolder work={work} />
+              ) : normal ? (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className="font-medium">
                     <T>Destination</T>
                   </span>
                   <Destination
                     work={work}
-                    selected={selected}
+                    selected={selected ?? null}
                     items={options}
                     onChange={(item) => {
                       setSelectedId(item.id);
@@ -497,12 +505,25 @@ export function WorkHandoff({
                 </p>
               )}
               <p className="text-xs leading-4.5 wrap-anywhere text-muted-foreground select-text">
-                {host ? host.label + " · " : null}
-                {root ? <WorkPath path={root} /> : null}
+                {root ? (
+                  <>
+                    {host ? host.label + " · " : null}
+                    <WorkPath path={root} />
+                  </>
+                ) : unregistered ? (
+                  <T>Add this folder as a project before starting an independent task here.</T>
+                ) : normal ? (
+                  <T>Choose a registered project inside this folder.</T>
+                ) : null}
                 {normal && group ? " · " + group.name : null}
               </p>
             </div>
-            {prior ? (
+            {normal && !thread && !prior && !unregistered ? (
+              <p className="text-xs text-muted-foreground">
+                <T>There’s no conversation to link yet. You can find the result in Updates.</T>
+              </p>
+            ) : null}
+            {unregistered ? null : prior ? (
               <p>
                 <T>
                   You have an unsent assignment here. Open it to continue without replacing your
@@ -518,6 +539,14 @@ export function WorkHandoff({
               </p>
             ) : (
               <>
+                {affected ? (
+                  <p
+                    className="text-(length:--work-label) wrap-anywhere text-warning-foreground"
+                    role="status"
+                  >
+                    {gt`Check ${{ name: fileDisplayName(affected.path) }} before using this result.`}
+                  </p>
+                ) : null}
                 <label className="block space-y-1.5">
                   <span className="font-medium">
                     {input.returnTo ? <T>Review note</T> : <T>What should come back?</T>}
@@ -525,9 +554,7 @@ export function WorkHandoff({
                   <Textarea
                     rows={2}
                     placeholder={
-                      input.returnTo
-                        ? gt`Please review this result before taking any further action.`
-                        : gt`Describe the result and any constraints…`
+                      input.returnTo ? reviewNote : gt`Describe the result and any constraints…`
                     }
                     value={goal}
                     onChange={(e) => setGoal(e.target.value)}
@@ -549,7 +576,7 @@ export function WorkHandoff({
                     />
                   </label>
                 ) : null}
-                {thread || sources.paths.length || sources.quote ? (
+                {(normal && thread) || sources.paths.length || sources.quote || input.returnTo ? (
                   <fieldset className="min-w-0 space-y-1.5">
                     <legend className="mb-1.5 font-medium">
                       <T>Include</T>

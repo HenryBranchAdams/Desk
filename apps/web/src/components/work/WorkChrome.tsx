@@ -1,4 +1,9 @@
-import { AuthProvidersManageScope } from "@t3tools/contracts";
+import {
+  AuthProvidersManageScope,
+  type ServerProvider,
+  type RuntimeMode,
+} from "@t3tools/contracts";
+import { runtimeModeConfig, resolveCompatibleRuntimeMode } from "../chat/runtimeModeConfig";
 import { useNavigate } from "@tanstack/react-router";
 import { useEnvironmentScope } from "~/state/session";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
@@ -22,7 +27,7 @@ import {
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
-import { T, useGT } from "gt-react";
+import { T, useGT, useMessages } from "gt-react";
 import {
   ActivityIcon,
   ArrowLeftIcon,
@@ -624,11 +629,13 @@ export function WorkReplyNotice({
 
 export function WorkDestination({
   work,
-  fullAccess,
+  mode,
+  providers,
   children,
 }: {
   work: Work;
-  fullAccess: boolean;
+  mode: RuntimeMode;
+  providers: readonly ServerProvider[];
   children: React.ReactNode;
 }) {
   const gt = useGT();
@@ -645,8 +652,16 @@ export function WorkDestination({
       ? workspaceRelativeFilePath(work.home.path, work.fileRoot)
       : null;
   const subfolder = relative && relative !== "." ? work.home?.path : null;
+  const messages = useMessages();
+  // The native picker offers the union for a multi-model draft. Name the providers
+  // that cannot honor that choice instead of implying it applies to every send.
+  const unsupported = providers.filter(
+    (provider) => resolveCompatibleRuntimeMode(mode, provider.supportedRuntimeModes).mode !== mode,
+  );
+  const fullAccess =
+    mode === "full-access" && (!providers.length || unsupported.length !== providers.length);
   return (
-    <ComposerSurface.ContextStrip className="gap-2 text-xs work-short:pt-0.5">
+    <ComposerSurface.ContextStrip className="flex-wrap gap-x-2 gap-y-1 text-xs work-short:pt-0.5">
       {work.readOnly ? (
         <span
           className="shrink-0 font-medium text-warning-foreground"
@@ -725,6 +740,11 @@ export function WorkDestination({
       >
         {children}
       </span>
+      {unsupported.length ? (
+        <p role="status" className="w-full wrap-anywhere text-warning-foreground">
+          {gt`${{ permission: messages(runtimeModeConfig[mode].label) }} is unavailable for ${{ names: unsupported.map((p) => p.displayName ?? p.instanceId).join(", ") }}. Check permissions before sending.`}
+        </p>
+      ) : null}
     </ComposerSurface.ContextStrip>
   );
 }

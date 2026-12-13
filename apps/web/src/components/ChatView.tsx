@@ -4556,7 +4556,18 @@ export default function ChatView(props: ChatViewProps) {
                             {work ? (
                               <work.ui.Destination
                                 work={work}
-                                fullAccess={runtimeMode === "full-access"}
+                                mode={runtimeMode}
+                                providers={
+                                  multipleModelSelections
+                                    ? providerStatuses.filter((provider) =>
+                                        multipleModelSelections.some(
+                                          (choice) => choice.instanceId === provider.instanceId,
+                                        ),
+                                      )
+                                    : activeProviderStatus
+                                      ? [activeProviderStatus]
+                                      : []
+                                }
                               >
                                 {permissions}
                               </work.ui.Destination>

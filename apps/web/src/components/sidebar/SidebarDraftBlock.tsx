@@ -1,4 +1,4 @@
-import { isWorkReference } from "../work/workDraft";
+import { hasDraftContent } from "../work/workDraft";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -24,7 +24,6 @@ import { useTerminalLabelsByThreadKey } from "~/state/terminalSessions";
 import { resolveSidebarRowAccessibility } from "../Sidebar.logic";
 import { ProjectFavicon, type ProjectFaviconProject } from "../ProjectFavicon";
 import {
-  composerDraftHasUserContent,
   DraftId,
   useComposerDraftStore,
   type ComposerThreadDraftState,
@@ -285,20 +284,6 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
     </li>
   );
 });
-
-function hasDraftContent(
-  session: DraftSessionState,
-  composer: ComposerThreadDraftState | undefined,
-  projects?: ReadonlyMap<string, EnvironmentProject>,
-) {
-  if (!composer || !composerDraftHasUserContent(composer)) return false;
-  if (!session.logicalProjectKey.startsWith('["work",')) return true;
-  const project = projects?.get(`${session.environmentId}:${session.projectId}`);
-  if (!project || !isWorkReference(session.logicalProjectKey, composer.prompt, project))
-    return true;
-  // Only filter the row. The native draft, attachments and reader state stay intact.
-  return composerDraftHasUserContent({ ...composer, prompt: "" });
-}
 
 function listedDraftComposer(
   draftId: string | null,

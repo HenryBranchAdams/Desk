@@ -1,3 +1,8 @@
+import {
+  composerDraftHasUserContent,
+  type DraftSessionState,
+  type ComposerThreadDraftState,
+} from "~/composerDraftStore";
 import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import type { EnvironmentId } from "@t3tools/contracts";
@@ -41,4 +46,18 @@ export function isWorkReference(key: string, prompt: string, project: Environmen
       : project.workspaceRoot,
   };
   return key === workDraftKey(project, folder, file ? "review" : "home", file);
+}
+
+export function hasDraftContent(
+  session: DraftSessionState | undefined,
+  composer: ComposerThreadDraftState | undefined,
+  projects?: ReadonlyMap<string, EnvironmentProject>,
+) {
+  if (!composer || !composerDraftHasUserContent(composer)) return false;
+  if (!session?.logicalProjectKey.startsWith('["work",')) return true;
+  const project = projects?.get(`${session.environmentId}:${session.projectId}`);
+  if (!project || !isWorkReference(session.logicalProjectKey, composer.prompt, project))
+    return true;
+  // Only filter the row. The native draft, attachments and reader state stay intact.
+  return composerDraftHasUserContent({ ...composer, prompt: "" });
 }

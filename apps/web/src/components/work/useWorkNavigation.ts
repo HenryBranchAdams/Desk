@@ -497,6 +497,12 @@ export function useWorkNavigation() {
     focus,
     review,
     resume,
+    resumeDraft: (id: DraftId) => {
+      if (!useComposerDraftStore.getState().getDraftSession(id)) return;
+      remember();
+      // The native key carries this draft's own folder, independent of the open scope.
+      void router.navigate({ to: "/draft/$draftId", params: { draftId: id }, state: {} });
+    },
     delegate,
     openEvidence,
     filesRevision,

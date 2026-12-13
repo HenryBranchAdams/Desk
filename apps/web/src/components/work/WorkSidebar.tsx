@@ -16,6 +16,7 @@ import { fileBreadcrumbParent } from "../files/filePath";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebarMobile } from "../ui/sidebar";
+import { WorkUnsent } from "./WorkUnsent";
 import { WorkInFolder, WorkMark } from "./WorkInFolder";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import type { Work } from "./WorkContext";
@@ -290,6 +291,7 @@ export function WorkSidebar({ work }: { work: Work }) {
       ) : (
         <Threads work={work} />
       )}
+      <WorkUnsent work={work} />
       <div className="mx-2.5 flex shrink-0 items-center justify-between border-t py-2.5">
         <Button
           size="sm"

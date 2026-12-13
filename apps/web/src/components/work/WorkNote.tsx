@@ -34,6 +34,7 @@ import type { Work } from "./WorkContext";
 import { FolderInstructions, useFolderInstructions } from "./WorkInstructions";
 import { WorkPath } from "./WorkPath";
 import { useFileLabel } from "./WorkReviewControls";
+import { usePreviewCheck } from "./usePreviewCheck";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { proposedFile, sameFile } from "./handoffDraft";
 import {
@@ -108,6 +109,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
   });
   const [versions, setVersions] = useState<readonly Stamp[] | null>();
   const [changed, setChanged] = useState(false);
+  const previewMatches = usePreviewCheck(work, note.document);
   const inspect = useStableCallback(async (signal?: AbortSignal) => {
     if (!sources.length) return [];
     const result = await stat(
@@ -116,19 +118,30 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
     );
     return result._tag === "Success" ? result.value.entries : null;
   });
+  const checkSources = useStableCallback(async (signal?: AbortSignal) => {
+    const next = await inspect(signal);
+    if (signal?.aborted || !panel.current) return;
+    const stale = next && note.document && !changed && !(await previewMatches(signal));
+    if (signal?.aborted || !panel.current) return;
+    if (stale) {
+      setChecked(false);
+      setChanged(true);
+      setProblem(gt`The open file may have changed. Reopen it before checking this evidence.`);
+    }
+    // Keep the versions the user saw before adding another file.
+    setVersions((current) =>
+      next && current
+        ? next.map((stamp, index) => (valid(current[index]) ? current[index]! : stamp))
+        : next,
+    );
+  });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Check the visible evidence once and compare it with a fresh host read at save.
   useEffect(() => {
     if (!canRead || !sources.length) return;
     const controller = new AbortController();
-    void inspect(controller.signal).then((next) => {
-      if (controller.signal.aborted) return;
-      // Keep the versions the user saw before adding another file.
-      setVersions((current) =>
-        next && current ? [...current, ...next.slice(current.length)] : next,
-      );
-    });
+    void checkSources(controller.signal);
     return () => controller.abort();
-  }, [canRead, inspect, sources]);
+  }, [canRead, checkSources, sources]);
   const evidence = sources.flatMap((file, index) => {
     if (!chosen.includes(file.path)) return [];
     const version = versions?.[index];
@@ -151,7 +164,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
   const reviewer = author.trim();
   const status = checked ? gt`Checked` : gt`Needs follow-up`;
   const explanation = [
-    changed ? gt`The evidence changed during review. Check it again before acting.` : "",
+    changed ? gt`Evidence could not be confirmed. Check it again before acting.` : "",
     gt`This review does not authorize any action.`,
   ]
     .filter(Boolean)
@@ -279,8 +292,18 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
       }
       if (evidence.length) {
         const fresh = await inspect();
+        const stale =
+          !changed &&
+          (checked || quote) &&
+          sources[0]?.selected &&
+          chosen.includes(sources[0].path) &&
+          !(await previewMatches());
         if (!panel.current || !current(destination)) return;
-        if (!fresh || evidence.some(({ index, version }) => !sameVersion(fresh[index], version))) {
+        if (
+          stale ||
+          !fresh ||
+          evidence.some(({ index, version }) => !sameVersion(fresh[index], version))
+        ) {
           setChecked(false);
           if (fresh) {
             setChanged(true);
@@ -526,7 +549,8 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
                       <T>I checked the linked evidence</T>
                     </label>
                     <p className="text-(length:--work-label) text-muted-foreground">
-                      <span className="font-medium text-foreground">{status}</span> · {explanation}
+                      <span className="font-medium text-foreground">{status}</span> ·{" "}
+                      {gt`This review does not authorize any action.`}
                     </p>
                   </div>
                 ) : null}
@@ -547,7 +571,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
             ) : null}
           </fieldset>
           {versions === null || missing ? (
-            <Button variant="outline" size="sm" onClick={() => void inspect().then(setVersions)}>
+            <Button variant="outline" size="sm" onClick={() => void checkSources()}>
               <T>Check again</T>
             </Button>
           ) : null}

@@ -34,6 +34,7 @@ import type { Handoff } from "./WorkMode";
 import { useLinkCheck } from "./WorkPaperLinks";
 import { WorkLinkFile } from "./WorkLinkFile";
 import { FileGlyph } from "./WorkFiles";
+import { usePreviewCheck } from "./usePreviewCheck";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { WorkPath } from "./WorkPath";
 import { openTask } from "./WorkReviewControls";
@@ -76,6 +77,7 @@ export function WorkHandoff({
   const [available, setAvailable] = useState(sources.paths);
   const [files, setFiles] = useState(sources.selected);
   const links = useLinkCheck(work, sources.paper, sources.links);
+  const previewMatches = usePreviewCheck(work, input.selection ? input.document : undefined);
   const [includeQuote, setIncludeQuote] = useState(!!input.selection);
   const [quote, setQuote] = useState(sources.quote);
   const [link, setLink] = useState(true);
@@ -232,6 +234,16 @@ export function WorkHandoff({
         if (await work.delegate(selected, undefined, undefined, group ?? undefined)) close();
         else setError(gt`Could not open the draft.`);
         return;
+      }
+      if (includeQuote && input.selection && quote.trim()) {
+        const current = await previewMatches();
+        if (!panel.current) return;
+        if (!current) {
+          setError(
+            gt`The open file may have changed. Remove the selected text or reopen the file.`,
+          );
+          return;
+        }
       }
       if (expected) {
         if (!access.canReadFiles) {

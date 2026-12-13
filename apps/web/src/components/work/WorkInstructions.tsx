@@ -18,11 +18,15 @@ export function useFolderInstructions(
   work: Work,
   destination: EnvironmentProject | null | undefined,
   folder: string | undefined,
+  scope?: string,
 ) {
   const host = destination?.environmentId;
   const { canReadFiles } = useFilesystemReadAccess(host ?? null);
   const base =
-    destination && folder ? workspaceRootFor(work.projects, destination).workspaceRoot : undefined;
+    scope ??
+    (destination && folder
+      ? workspaceRootFor(work.projects, destination).workspaceRoot
+      : undefined);
   const ceiling =
     folder && base && workspaceRelativeFilePath(folder, base) !== null ? base : folder;
   const stat = useAtomQueryRunner(filesystemEnvironment.getMetadata, query);

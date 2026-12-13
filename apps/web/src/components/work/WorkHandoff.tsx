@@ -31,6 +31,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import type { Work } from "./WorkContext";
 import type { Handoff } from "./WorkMode";
+import { WorkLinkFile } from "./WorkLinkFile";
 import { FileGlyph } from "./WorkFiles";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { WorkPath } from "./WorkPath";
@@ -71,6 +72,7 @@ export function WorkHandoff({
     );
     return { ...sourcesFor(work, input, current?.text), runId: thread?.latestRun?.runId };
   });
+  const [available, setAvailable] = useState(sources.paths);
   const [files, setFiles] = useState(sources.selected);
   const [includeQuote, setIncludeQuote] = useState(!!input.selection);
   const [quote, setQuote] = useState(sources.quote);
@@ -131,11 +133,30 @@ export function WorkHandoff({
     work,
     selected,
     prior || input.returnTo ? undefined : (root ?? undefined),
+    subagent ? work.workspaceRoot : undefined,
   );
-  const sourcesOnly = sources.paths.filter(
+  const sourcesOnly = available.filter(
     (path) => !guidance.files.some((entry) => sameFile(entry.path, path)),
   );
   const instructions = guidance.picked.map((entry) => entry.path);
+  const picker =
+    selected && root && access.canReadFiles && work.live && available.length < 32 ? (
+      <WorkLinkFile
+        key={root}
+        host={selected.environmentId}
+        root={root}
+        onPick={(path) => {
+          const guidanceFile = guidance.files.find((entry) => sameFile(entry.path, path));
+          if (guidanceFile) {
+            guidance.choose(guidanceFile.path, true);
+            return;
+          }
+          const existing = available.find((item) => sameFile(item, path));
+          if (!existing) setAvailable([...available, path]);
+          if (!files.includes(existing ?? path)) setFiles([...files, existing ?? path]);
+        }}
+      />
+    ) : null;
   const affected = work.reviewState.files.find(
     (file) => matchesThread(file.task.thread, work.activeRef) && needsReview(file),
   );
@@ -524,7 +545,11 @@ export function WorkHandoff({
                   </label>
                 ) : null}
                 <FolderInstructions info={guidance} />
-                {(normal && thread) || sourcesOnly.length || sources.quote || input.returnTo ? (
+                {(normal && thread) ||
+                sourcesOnly.length ||
+                sources.quote ||
+                input.returnTo ||
+                picker ? (
                   <fieldset className="min-w-0 space-y-1.5">
                     <legend className="mb-1.5 font-medium">
                       <T>Include</T>
@@ -589,6 +614,7 @@ export function WorkHandoff({
                         </label>
                       );
                     })}
+                    {picker}
                     {normal && link && thread ? (
                       <p className="text-xs leading-4.5 text-muted-foreground">
                         <T>The assigned agent may read the linked conversation.</T>

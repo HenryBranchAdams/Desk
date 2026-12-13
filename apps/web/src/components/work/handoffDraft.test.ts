@@ -13,7 +13,7 @@ import {
 } from "./handoffDraft";
 
 import { linkedFiles, instructionPaths } from "./workRollup";
-import { reviewLink, reviewName, sameVersion } from "./reviewRecord";
+import { reviewLink, reviewPath, reviewName, sameVersion } from "./reviewRecord";
 
 describe("Task handoffs", () => {
   it("moves a review to another computer with relative links and keeps it out of shared instructions", () => {
@@ -44,6 +44,26 @@ describe("Task handoffs", () => {
     expect(sameVersion(original, { ...original })).toBe(true);
     for (const item of [null, { ...original, mtimeMs: 125 }, { ...original, byteLength: 32 }])
       expect(sameVersion(original, item)).toBe(false);
+  });
+
+  it("builds portable references to shared policy without crossing a workspace boundary", () => {
+    const folder = "/Office/Projects/Current";
+    const name = reviewPath("/Office/Controls/Cash policy.md", folder, "/Office");
+    expect(name).toBe("../../Controls/Cash policy.md");
+    expect(reviewLink(name!)).toBe("[Controls/Cash policy.md](../../Controls/Cash%20policy.md)");
+    expect(reviewPath("C:\\Team\\Reference.pdf", "c:\\team\\Close", "c:\\team")).toBe(
+      "../Reference.pdf",
+    );
+    expect(reviewPath("/Office/Projects/Current/Ledger.csv", folder, "/Office")).toBe("Ledger.csv");
+    for (const path of [
+      "/Staff/secret",
+      "/Office/../Outside",
+      "../Staff",
+      "//remote/Drive/Office",
+      "/Office/.",
+    ]) {
+      expect(reviewPath(path, folder, "/Office")).toBeNull();
+    }
   });
 
   it("uses guidance from the registered path in order without importing a sibling period", () => {

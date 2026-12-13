@@ -1,5 +1,11 @@
 import type { FilesystemEntryMetadata } from "@t3tools/contracts";
-import { fileBasename, isNetworkPath, resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import {
+  isAbsolutePath,
+  isNetworkPath,
+  resolveWorkspaceFilePath,
+  workspaceRelativeFilePath,
+  isWindowsAbsolutePath,
+} from "@t3tools/shared/path";
 import { fileBreadcrumbParent } from "../files/filePath";
 import type { Work } from "./WorkContext";
 import { localSource, proposedFile, sameFile, sourcesFor } from "./handoffDraft";
@@ -56,9 +62,33 @@ export function reviewSources(work: Work, note: Note, folder: string) {
   }
   return Array.from(files, (path) => ({
     path,
-    name: workpaperPath(path, folder) ?? fileBasename(path),
     selected: sources.selected.some((other) => sameFile(other, path)),
   }));
+}
+
+/** Compute a portable reference only between two known places in the same workspace.
+ * Never put a host path in a handoff meant to survive a copy to another computer. */
+export function reviewPath(path: string, folder: string, root: string) {
+  if (
+    ![path, folder, root].every(
+      (part) => isAbsolutePath(part) && !isNetworkPath(part) && !/[\0-\x1f]/.test(part),
+    )
+  )
+    return null;
+  const target = workpaperPath(path, root);
+  const source = workspaceRelativeFilePath(folder, root);
+  if (!target || !source || (source !== "." && !workpaperPath(source, root))) return null;
+  const destination = target.split("/");
+  const origin = source === "." ? [] : source.split("/");
+  const compare = (part: string) => (isWindowsAbsolutePath(root) ? part.toLowerCase() : part);
+  let common = 0;
+  while (
+    common < origin.length &&
+    common < destination.length - 1 &&
+    compare(origin[common]!) === compare(destination[common]!)
+  )
+    common++;
+  return "../".repeat(origin.length - common) + destination.slice(common).join("/");
 }
 
 export function reviewLink(name: string) {
@@ -66,7 +96,14 @@ export function reviewLink(name: string) {
     .split("/")
     .map((part) => encodeURIComponent(part).replaceAll("(", "%28").replaceAll(")", "%29"))
     .join("/");
-  return "[" + literal(name) + "](./" + url + ")";
+  return (
+    "[" +
+    literal(name.replace(/^(?:\.\.\/)+/, "")) +
+    "](" +
+    (url.startsWith("../") ? "" : "./") +
+    url +
+    ")"
+  );
 }
 
 export function literal(text: string) {

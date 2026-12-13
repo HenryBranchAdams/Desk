@@ -126,6 +126,7 @@ export const instructionsFile = "Instructions.md";
 /** Walk the one authorized path, never siblings or the user's home directory above it. */
 export function instructionPaths(ceiling: string, root: string) {
   const paths: string[] = [];
+  const scopes: string[] = [];
   if (
     [ceiling, root].some(
       (path) =>
@@ -134,12 +135,13 @@ export function instructionPaths(ceiling: string, root: string) {
         /[/\\]{2}|(?:^|[/\\])\.\.?(?:[/\\]|$)|[\0-\x1f]/.test(path),
     )
   )
-    return { paths, limited: true };
+    return { paths, scopes, limited: true };
   const route = workspaceRelativeFilePath(root, ceiling);
-  if (!route || (route !== "." && !workpaperPath(route, ceiling))) return { paths, limited: true };
+  if (!route || (route !== "." && !workpaperPath(route, ceiling)))
+    return { paths, scopes, limited: true };
   const folders = route === "." ? [] : route.split("/");
   if (folders.some((part) => !part || part.trim() !== part || part.toLowerCase() === ".git"))
-    return { paths, limited: true };
+    return { paths, scopes, limited: true };
   // Leave room for the root and the closest folders in a single metadata request.
   const names = [instructionsFile, "AGENTS.md", "CLAUDE.md"];
   const levels = Math.floor(FILESYSTEM_METADATA_BATCH_LIMIT / names.length);
@@ -149,13 +151,14 @@ export function instructionPaths(ceiling: string, root: string) {
     const folder = depth
       ? resolveWorkspaceFilePath(folders.slice(0, depth).join("/"), ceiling)
       : ceiling;
+    scopes.push(folder);
     for (const name of names) {
       const file = resolveWorkspaceFilePath(name, folder);
       if (file.length <= FILESYSTEM_METADATA_PATH_MAX_LENGTH) paths.push(file);
       else limited = true;
     }
   }
-  return { paths, limited };
+  return { paths, scopes, limited };
 }
 
 /** Include only as much of the actual path as needed to distinguish like-named projects. */

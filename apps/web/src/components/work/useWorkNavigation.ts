@@ -536,5 +536,9 @@ export function useWorkNavigation() {
     pending: request !== null,
     file: location?.file,
     fileRoot: active?.worktreePath ?? project?.workspaceRoot,
+    // Bound cross-folder lookups to this host and workspace. A checkout is its own boundary.
+    workspaceRoot:
+      active?.worktreePath ??
+      (project ? workspaceRootFor(projects, project).workspaceRoot : undefined),
   };
 }

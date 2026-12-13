@@ -1,7 +1,13 @@
 import { AuthFilesystemWriteScope, type FilesystemEntryMetadata } from "@t3tools/contracts";
-import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
+import {
+  fileBasename,
+  resolveWorkspaceFilePath,
+  workspaceRelativeFilePath,
+} from "@t3tools/shared/path";
 import { T, useGT } from "gt-react";
 import { useEffect, useRef, useState } from "react";
+import { useClientSettings } from "~/hooks/useSettings";
+import { formatFullTimestamp } from "~/timestampFormat";
 import { useStableCallback } from "~/hooks/useStableCallback";
 import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
 import { projectEnvironment } from "~/state/projects";
@@ -20,6 +26,8 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { Input } from "../ui/input";
+import { Select, SelectItem, SelectPopup, SelectTrigger } from "../ui/select";
+import { WorkLinkFile } from "./WorkLinkFile";
 import { Textarea } from "../ui/textarea";
 import { toastManager } from "../ui/toast";
 import type { Work } from "./WorkContext";
@@ -34,10 +42,11 @@ import {
   noteFolder,
   reviewLink,
   reviewName,
+  reviewPath,
   reviewSources,
   sameVersion,
 } from "./reviewRecord";
-import { instructionsFile, workpaperPath } from "./workRollup";
+import { instructionPaths, instructionsFile, workpaperPath } from "./workRollup";
 
 type Stamp = FilesystemEntryMetadata | null;
 const valid = (stamp?: Stamp) => stamp?.kind === "file" && stamp.mtimeMs !== undefined;
@@ -49,20 +58,30 @@ export function WorkNote({ work, note }: { work: Work; note: Note }) {
   ) : null;
 }
 
-function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: string }) {
+function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; folder: string }) {
   const gt = useGT();
+  const format = useClientSettings((s) => s.timestampFormat);
   const environmentId = work.home!.environmentId;
   const host = useWorkEnvironments().find((item) => item.environmentId === environmentId);
   const access = useFilesystemReadAccess(environmentId);
   const canWrite = useEnvironmentScope(environmentId, AuthFilesystemWriteScope);
   const guide = note.kind === "instructions";
-  const instructions = useFolderInstructions(work, work.project, guide ? folder : undefined);
+  const base = work.workspaceRoot ?? origin;
+  const scopes = guide ? instructionPaths(base, origin).scopes.reverse() : [];
+  const [folder, setFolder] = useState(origin);
+  const instructions = useFolderInstructions(work, work.project, guide ? folder : undefined, base);
+  function labelFor(path: string) {
+    const route = workspaceRelativeFilePath(path, base);
+    return [fileBasename(base) || base, ...(route && route !== "." ? route.split("/") : [])].join(
+      " / ",
+    );
+  }
   const existing =
     guide &&
     instructions.files.some(({ path }) =>
       sameFile(path, resolveWorkspaceFilePath(instructionsFile, folder)),
     );
-  const [sources] = useState(() => reviewSources(work, note, folder));
+  const [sources, setSources] = useState(() => reviewSources(work, note, origin));
   const [chosen, setChosen] = useState(() =>
     sources.filter((source) => source.selected).map((source) => source.path),
   );
@@ -100,7 +119,11 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
     if (!canRead || !sources.length) return;
     const controller = new AbortController();
     void inspect(controller.signal).then((next) => {
-      if (!controller.signal.aborted) setVersions((current) => current ?? next);
+      if (controller.signal.aborted) return;
+      // Keep the versions the user saw before adding another file.
+      setVersions((current) =>
+        next && current ? [...current, ...next.slice(current.length)] : next,
+      );
     });
     return () => controller.abort();
   }, [canRead, inspect, sources]);
@@ -110,7 +133,7 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
     const change = work.reviewState.files.find(
       (item) => item.change && sameFile(file.path, item.absolute),
     );
-    return [{ ...file, index, version, change }];
+    return [{ ...file, index, version, change, name: reviewPath(file.path, folder, base) }];
   });
   const available =
     !changed && evidence.length > 0 && evidence.every((item) => valid(item.version));
@@ -139,14 +162,18 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
     !saving &&
     destination &&
     text &&
-    (guide || (reviewer && (!checked || available))) &&
-    (!evidence.length || versions)
+    (guide
+      ? (!scopes.length || scopes.includes(folder)) && evidence.every((item) => valid(item.version))
+      : reviewer && (!checked || available)) &&
+    (!evidence.length ||
+      (versions?.length === sources.length && evidence.every((file) => file.name)))
   );
   const current = useStableCallback(
     (path: string) =>
       canRead &&
       canWrite &&
       destination === path &&
+      (folder === origin || scopes.includes(folder)) &&
       readEnvironmentScope(environmentId, AuthFilesystemWriteScope),
   );
   const close = () => work.openNote(null);
@@ -156,9 +183,11 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
     else close();
   }
 
-  function describe(version?: Stamp) {
+  function describe(version?: Stamp, portable = false) {
     if (!valid(version)) return gt`Unverified`;
-    const modified = new Date(version!.mtimeMs!).toISOString();
+    const iso = new Date(version!.mtimeMs!).toISOString();
+    const modified = portable ? iso : formatFullTimestamp(iso, format);
+    if (!portable) return gt`Modified ${{ modified }}`;
     return (
       gt`Modified ${{ modified }}` +
       (version?.byteLength !== undefined ? " · " + version.byteLength + " B" : "")
@@ -167,6 +196,8 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
 
   function record(title: string) {
     const lines = evidence.map(({ name, version, index, change }) => {
+      const link = "- " + reviewLink(name!);
+      if (guide) return link;
       const event =
         change &&
         change.observedAt !== null &&
@@ -189,8 +220,12 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
               .map((line) => "  " + line)
               .join("\n")
           : "";
-      return "- " + reviewLink(name) + "  \n  " + describe(version) + event + excerpt;
+      return link + "  \n  " + describe(version, true) + event + excerpt;
     });
+    if (guide)
+      return (
+        text + (lines.length ? "\n\n## " + gt`References` + "\n\n" + lines.join("\n") : "") + "\n"
+      );
     return (
       [
         "# " + literal(title.slice(0, -3)),
@@ -242,7 +277,7 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
         input: {
           cwd: folder,
           relativePath: filename,
-          contents: { createOnly: guide ? text + "\n" : record(filename) },
+          contents: { createOnly: record(filename) },
         },
       });
       if (saved._tag !== "Success") {
@@ -254,7 +289,7 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
       work.refreshFiles();
       close();
       const file = work.fileRoot && workpaperPath(destination, work.fileRoot);
-      if (file) work.openEvidence(file);
+      if (file || guide) work.openEvidence(file ?? destination);
     } catch {
       setProblem(uncertain);
     } finally {
@@ -263,14 +298,35 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
     }
   }
 
+  const missing =
+    guide && evidence.some((item) => versions?.length === sources.length && !valid(item.version));
   const warning = !work.live
     ? gt`Reconnect to save a note.`
     : !canRead || !canWrite
       ? gt`You need permission to read and save files here.`
-      : name && !destination
-        ? gt`Choose a new Markdown filename in this folder.`
-        : problem;
+      : missing
+        ? gt`A reference is unavailable. Remove it or check again.`
+        : !destination
+          ? gt`Choose a new Markdown filename in this folder.`
+          : problem;
   const showText = canWrite && !existing && !instructions.checking;
+  const picker =
+    canRead && sources.length < 32 ? (
+      <WorkLinkFile
+        host={environmentId}
+        root={base}
+        key={base}
+        onPick={(path) => {
+          const prior = sources.find((item) => sameFile(path, item.path));
+          if (!prior) setSources([...sources, { path, selected: false }]);
+          const selected = prior?.path ?? path;
+          if (!chosen.includes(selected)) {
+            setChosen([...chosen, selected]);
+            setChecked(false);
+          }
+        }}
+      />
+    ) : null;
   return (
     <Dialog
       open
@@ -290,6 +346,38 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
           <fieldset disabled={saving || discard} className="min-w-0 space-y-4 text-sm">
             {guide ? (
               <>
+                {scopes.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <span className="block font-medium">
+                      <T>Applies to this folder and its subfolders</T>
+                    </span>
+                    <Select<string>
+                      value={folder}
+                      disabled={saving || discard}
+                      onValueChange={(value) => {
+                        if (value && scopes.includes(value)) {
+                          setProblem("");
+                          setFolder(value);
+                        }
+                      }}
+                    >
+                      <SelectTrigger aria-label={gt`Destination folder`}>
+                        <span className="min-w-0 truncate">{labelFor(folder)}</span>
+                      </SelectTrigger>
+                      <SelectPopup
+                        data-work-picker=""
+                        alignItemWithTrigger={false}
+                        className="max-w-[var(--available-width)]"
+                      >
+                        {scopes.map((path) => (
+                          <SelectItem value={path} key={path}>
+                            <bdi className="wrap-anywhere">{labelFor(path)}</bdi>
+                          </SelectItem>
+                        ))}
+                      </SelectPopup>
+                    </Select>
+                  </div>
+                ) : null}
                 <FolderInstructions info={instructions} inspect />
                 {existing ? (
                   <p>
@@ -301,8 +389,8 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
                 ) : (
                   <p className="text-muted-foreground">
                     <T>
-                      Write a procedure for this folder and its subfolders. Keep figures, exceptions
-                      and approvals in the period they concern.
+                      Describe the procedure. Keep figures, exceptions and approvals in the period
+                      they concern.
                     </T>
                   </p>
                 )}
@@ -353,94 +441,94 @@ function NoteForm({ work, note, folder }: { work: Work; note: Note; folder: stri
                         />
                       </label>
                     </div>
-                    {sources.length ? (
-                      <fieldset className="min-w-0 space-y-1.5">
-                        <legend className="mb-2 font-medium">
-                          <T>Link evidence</T>
-                        </legend>
-                        {sources.map(({ name, path }, index) => {
-                          const selected = chosen.includes(path);
-                          const version = versions?.[index];
-                          return (
-                            <div key={path}>
-                              <label className="flex gap-2 py-1">
-                                <Checkbox
-                                  className="mt-0.5"
-                                  checked={selected}
-                                  onCheckedChange={(value) => {
-                                    setChecked(false);
-                                    setChosen((old) =>
-                                      value ? [...old, path] : old.filter((item) => item !== path),
-                                    );
-                                  }}
-                                />
-                                <span className="min-w-0 leading-5 wrap-anywhere">
-                                  <bdi>{name}</bdi>
-                                  {selected ? (
-                                    <span className="block text-xs leading-4.5 text-muted-foreground tabular-nums">
-                                      {versions === undefined ? (
-                                        <T>Checking…</T>
-                                      ) : (
-                                        describe(version)
-                                      )}
-                                    </span>
-                                  ) : null}
-                                </span>
-                              </label>
-                              {!changed &&
-                              sources[index]?.selected &&
-                              selected &&
-                              note.selection ? (
-                                <label className="my-1 ml-5 flex items-start gap-2 rounded-sm bg-muted px-2 py-1.5">
-                                  <Checkbox
-                                    aria-label={gt`Selected text`}
-                                    className="mt-0.5"
-                                    checked={includeQuote}
-                                    onCheckedChange={setIncludeQuote}
-                                  />
-                                  <span className="max-h-24 min-w-0 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere select-text">
-                                    {note.selection}
-                                  </span>
-                                </label>
-                              ) : null}
-                            </div>
-                          );
-                        })}
-                      </fieldset>
-                    ) : null}
-                    <div className="space-y-2">
-                      <label className="flex items-center gap-2">
-                        <Checkbox
-                          checked={checked}
-                          disabled={!available}
-                          onCheckedChange={setChecked}
-                        />
-                        <T>I checked the linked evidence</T>
-                      </label>
-                      <p className="text-(length:--work-label) text-muted-foreground">
-                        <span className="font-medium text-foreground">{status}</span> ·{" "}
-                        {explanation}
-                      </p>
-                    </div>
-                    {filename && text && reviewer ? (
-                      <details>
-                        <summary className="cursor-pointer text-sm font-medium text-(--work-ink) hover:underline">
-                          <T>Preview Markdown</T>
-                        </summary>
-                        <pre
-                          tabIndex={0}
-                          className="my-2 max-h-60 overflow-auto border-y py-3 text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text"
-                        >
-                          {record(filename)}
-                        </pre>
-                      </details>
-                    ) : null}
                   </>
+                ) : null}
+                {sources.length ? (
+                  <fieldset className="min-w-0 space-y-1.5">
+                    <legend className="mb-2 font-medium">
+                      {guide ? <T>References</T> : <T>Link evidence</T>}
+                    </legend>
+                    {sources.map(({ path }, index) => {
+                      const name = workpaperPath(path, folder) ?? labelFor(path);
+                      const selected = chosen.includes(path);
+                      const version = versions?.[index];
+                      return (
+                        <div key={path}>
+                          <label className="flex gap-2 py-1">
+                            <Checkbox
+                              className="mt-0.5"
+                              checked={selected}
+                              onCheckedChange={(value) => {
+                                setChecked(false);
+                                setChosen((old) =>
+                                  value ? [...old, path] : old.filter((item) => item !== path),
+                                );
+                              }}
+                            />
+                            <span className="min-w-0 leading-5 wrap-anywhere">
+                              <bdi>{name}</bdi>
+                              {selected && !guide ? (
+                                <span className="block text-xs leading-4.5 text-muted-foreground tabular-nums">
+                                  {versions === undefined || versions?.length !== sources.length ? (
+                                    <T>Checking…</T>
+                                  ) : (
+                                    describe(version)
+                                  )}
+                                </span>
+                              ) : null}
+                            </span>
+                          </label>
+                          {!changed && sources[index]?.selected && selected && note.selection ? (
+                            <label className="my-1 ml-5 flex items-start gap-2 rounded-sm bg-muted px-2 py-1.5">
+                              <Checkbox
+                                aria-label={gt`Selected text`}
+                                className="mt-0.5"
+                                checked={includeQuote}
+                                onCheckedChange={setIncludeQuote}
+                              />
+                              <span className="max-h-24 min-w-0 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere select-text">
+                                {note.selection}
+                              </span>
+                            </label>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </fieldset>
+                ) : null}
+                {picker}
+                {!guide ? (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2">
+                      <Checkbox
+                        checked={checked}
+                        disabled={!available}
+                        onCheckedChange={setChecked}
+                      />
+                      <T>I checked the linked evidence</T>
+                    </label>
+                    <p className="text-(length:--work-label) text-muted-foreground">
+                      <span className="font-medium text-foreground">{status}</span> · {explanation}
+                    </p>
+                  </div>
+                ) : null}
+                {filename && text && (guide || reviewer) && evidence.every((file) => file.name) ? (
+                  <details>
+                    <summary className="cursor-pointer text-sm font-medium text-(--work-ink) hover:underline">
+                      <T>Preview Markdown</T>
+                    </summary>
+                    <pre
+                      tabIndex={0}
+                      className="my-2 max-h-60 overflow-auto border-y py-3 text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text"
+                    >
+                      {record(filename)}
+                    </pre>
+                  </details>
                 ) : null}
               </>
             ) : null}
           </fieldset>
-          {versions === null ? (
+          {versions === null || missing ? (
             <Button variant="outline" size="sm" onClick={() => void inspect().then(setVersions)}>
               <T>Check again</T>
             </Button>

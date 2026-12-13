@@ -14,10 +14,10 @@ import {
 import { fileDisplayName, normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
-import type { Work } from "./WorkContext";
+import { useWork, type Work } from "./WorkContext";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { matchesThread, taskRef, type WorkTask } from "./workRollup";
-import { canReportRun, type AssessedFile } from "./workActivity";
+import { canReportRun, competingWrite, type AssessedFile } from "./workActivity";
 
 export function openTask(work: Work, task: WorkTask, path?: string) {
   work.openReport(null);
@@ -209,12 +209,52 @@ export function useFileLabel(checking: boolean) {
   };
 }
 
+// Only the approval row subscribes to live checks. A refresh must not invalidate the timeline.
+export function FileChangeNotice() {
+  const work = useWork();
+  const gt = useGT();
+  if (!work?.thread) return null;
+  const { thread, reviewState } = work;
+  const clash = reviewState.byThread[thread.id]?.find((file) => competingWrite(file, thread));
+  if (clash)
+    return (
+      <div role="status" className="flex items-start gap-2 text-warning-foreground">
+        <TriangleAlertIcon aria-hidden className="mt-0.5 size-4 shrink-0" />
+        <button
+          type="button"
+          className="min-w-0 rounded text-left font-medium wrap-anywhere hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-description={clash.absolute}
+          onClick={() => work.openReport("files")}
+        >
+          {gt`Another task may also change ${{ file: clash.path }}. Review tasks`}
+          <ArrowUpRightIcon className="ml-1 inline size-3.5" />
+        </button>
+      </div>
+    );
+  if (!reviewState.checking && !reviewState.unavailable) return null;
+  return (
+    <p role="status" className="text-sm text-muted-foreground">
+      {reviewState.checking ? (
+        <T>Checking files…</T>
+      ) : (
+        <T>File checks are unavailable on this connection.</T>
+      )}
+    </p>
+  );
+}
+
 export function EvidenceWarning({ work, compact = false }: { work: Work; compact?: boolean }) {
   const label = useFileLabel(work.reviewState.checking);
   const warnings = byLocation(
     work.reviewState.files.filter(
       (file) =>
-        needsReview(file) && (work.coordinator || matchesThread(file.task.thread, work.activeRef)),
+        needsReview(file) &&
+        (work.coordinator || matchesThread(file.task.thread, work.activeRef)) &&
+        !(
+          compact &&
+          work.thread?.source.pendingRuntimeRequest?.kind === "file-change" &&
+          competingWrite(file, work.thread)
+        ),
     ),
     true,
   );

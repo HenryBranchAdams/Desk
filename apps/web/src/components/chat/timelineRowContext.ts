@@ -51,7 +51,9 @@ export interface TimelinePresentation {
   readonly assistantHeading: (updatedAt: string, format: TimestampFormat) => ReactNode;
   readonly collapsePrompt: (text: string, runId: RunId | null) => boolean;
   readonly summary: (text: string) => string;
-  readonly fileApproval: (kind: PendingApproval["requestKind"]) => string | undefined;
+  readonly fileApproval: (
+    kind: PendingApproval["requestKind"],
+  ) => { label: string; notice?: ReactNode } | undefined;
   readonly renderFailure: (failure: OrchestrationV2ProviderFailure) => ReactNode;
   readonly renderPath: (path: string) => ReactNode;
 }

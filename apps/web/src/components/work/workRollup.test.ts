@@ -2,6 +2,7 @@ import type { OrchestrationV2RecentRun } from "@t3tools/contracts";
 import {
   assessFiles,
   canReportRun,
+  competingWrite,
   reviewOutcome,
   fileRecords,
   hasNewActivity,
@@ -614,6 +615,20 @@ describe("Work activity", () => {
       "changed",
       "conflict",
     ]);
+    const clash = assessFiles(fileRecords([first, second], files), stats).find((row) =>
+      competingWrite(row, second.thread),
+    );
+    expect(clash?.path).toBe("Draft.md");
+    expect(competingWrite(clash!, first.thread)).toBe(false);
+    expect(
+      competingWrite(clash!, { ...second.thread, environmentId: EnvironmentId.make("remote") }),
+    ).toBe(false);
+    expect(
+      competingWrite(clash!, {
+        ...second.thread,
+        latestRun: { ...run("completed"), runId: RunId.make("next") },
+      }),
+    ).toBe(false);
     const other = flow("check", { worktreePath: "/copy/owners" });
     expect(assessFiles(fileRecords([first, other], files), stats).map((f) => f.state)).toEqual([
       "changed",

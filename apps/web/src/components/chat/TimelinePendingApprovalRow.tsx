@@ -42,8 +42,8 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
-  const fileLabel = display?.fileApproval(approval.requestKind);
-  const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : (fileLabel ?? presentation.label);
+  const file = display?.fileApproval(approval.requestKind);
+  const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : (file?.label ?? presentation.label);
   const canRespond = approval.responseCapability === "live";
   return (
     <div
@@ -94,7 +94,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           <ApprovalText
             text={approval.detail || m(presentation.label)}
             label={m(presentation.detailLabel)}
-            renderText={fileLabel ? display?.renderPath : undefined}
+            renderText={file ? display?.renderPath : undefined}
             {...(approval.requestKind === "command"
               ? {}
               : {
@@ -107,6 +107,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
       {approval.reason ? (
         <p className="text-muted-foreground select-text wrap-anywhere">{approval.reason}</p>
       ) : null}
+      {canRespond && file?.notice}
       {canRespond ? (
         onRespondToApproval ? (
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 work:justify-start work:gap-2.5">

@@ -235,6 +235,16 @@ export function assessFiles(records: readonly FileRecord[], stats: Stats, checki
 
 export type AssessedFile = ReturnType<typeof assessFiles>[number];
 
+/** A warning for an approval must belong to the active run, never an earlier request. */
+export function competingWrite(file: AssessedFile, thread: Task["thread"]) {
+  return (
+    file.state === "conflict" &&
+    file.task.thread.id === thread.id &&
+    file.task.thread.environmentId === thread.environmentId &&
+    file.run.runId === thread.latestRun?.runId
+  );
+}
+
 /** A task link can bring a failure back for review, even if there is no output. */
 export function canReportRun(status: Run["status"] | undefined) {
   return (

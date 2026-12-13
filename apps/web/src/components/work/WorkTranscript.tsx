@@ -5,6 +5,7 @@ import { formatDayAwareTimestamp } from "~/timestampFormat";
 import type { TimelinePresentation } from "../chat/timelineRowContext";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
 import { ExpandableText } from "../settings/ExpandableText";
+import { FileChangeNotice } from "./WorkReviewControls";
 import { WorkPath } from "./WorkPath";
 
 function BriefingLabel({
@@ -57,9 +58,9 @@ export function transcriptPresentation({
       markdownPlainText(text.slice(0, 1500), { escapeHtml: true, singleTilde: false }) || text,
     fileApproval: (kind) =>
       kind === "file-change"
-        ? msg("Allow this file change?")
+        ? { label: msg("Allow this file change?"), notice: <FileChangeNotice /> }
         : kind === "file-read"
-          ? msg("Allow reading this file?")
+          ? { label: msg("Allow reading this file?") }
           : undefined,
     renderFailure: (failure) =>
       failure.class === "provider_error" && failure.message.includes("provider-session:") ? (

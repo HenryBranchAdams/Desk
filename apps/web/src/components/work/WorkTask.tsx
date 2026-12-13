@@ -11,7 +11,7 @@ import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import { cn } from "~/lib/utils";
 import type { WorkTask } from "./workRollup";
 import type { Work } from "./WorkContext";
-import { reviewOutcome } from "./workActivity";
+import { competingWrite, reviewOutcome } from "./workActivity";
 import { truncate } from "@t3tools/shared/String";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
 
@@ -84,7 +84,15 @@ export function taskAppearance(
   const result =
     status.section === "done"
       ? taskResult(work, thread, detail)
-      : { warning: null, output: null, excerpt: null };
+      : {
+          warning:
+            status.reason === "approval" &&
+            work.reviewState.byThread[thread.id]?.some((file) => competingWrite(file, thread))
+              ? ("conflict" as const)
+              : null,
+          output: null,
+          excerpt: null,
+        };
   const Icon =
     result.warning === "declined"
       ? CircleSlashIcon

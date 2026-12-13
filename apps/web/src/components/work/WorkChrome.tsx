@@ -1,3 +1,6 @@
+import { useComposerHandleContext } from "~/composerHandleContext";
+import { composerTargetKey } from "~/composerDraftStore";
+import { includeDocument } from "./handoffDraft";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { fileBreadcrumbParent } from "../files/filePath";
@@ -14,6 +17,7 @@ import { T, useGT } from "gt-react";
 import {
   ActivityIcon,
   BookOpenIcon,
+  QuoteIcon,
   NotebookPenIcon,
   NotebookTextIcon,
   ArrowLeftIcon,
@@ -275,6 +279,8 @@ export function WorkReaderControls({
 }) {
   const gt = useGT();
   const pending = work.pending;
+  const composer = useComposerHandleContext();
+  const cite = gt`Add file or selection to reply`;
   const file = useRightPanelStore((state) =>
     selectSelectedRightPanelSurface(state.byThreadKey, work.activeRef),
   );
@@ -284,6 +290,38 @@ export function WorkReaderControls({
       : null;
   const delegate = path ? (
     <>
+      {work.thread && composer && work.live && !work.readOnly && !pending ? (
+        <SharedTooltipTrigger
+          label={cite}
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={cite}
+              aria-description={path}
+              onMouseDown={(event) => {
+                if (!event.currentTarget.ownerDocument.getSelection()?.isCollapsed)
+                  event.preventDefault();
+              }}
+              onClick={(event) => {
+                const editor = composer.current;
+                if (
+                  !work.activeRef ||
+                  editor?.getAttachmentTargetKey() !== composerTargetKey(work.activeRef)
+                )
+                  return;
+                if (
+                  includeDocument(editor, work, event.currentTarget.ownerDocument, path) &&
+                  !inline
+                )
+                  onClose();
+              }}
+            >
+              <QuoteIcon />
+            </Button>
+          }
+        />
+      ) : null}
       <RecordReview work={work} path={path} compact />
       <Delegate work={work} document={path} compact={!!inline} />
     </>

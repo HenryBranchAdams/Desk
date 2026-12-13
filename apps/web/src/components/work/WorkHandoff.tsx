@@ -284,10 +284,16 @@ export function WorkHandoff({
           return;
         }
       }
+      const linked = files.filter((path) => sourcesOnly.includes(path));
+      const excerpt = includeQuote && quote.trim() ? quote : null;
+      const quoted =
+        excerpt && sources.paper && linked.includes(sources.paper) ? sources.paper : null;
       const context = [
-        includeQuote && quote.trim() ? quoteForTask(quote) : "",
+        excerpt
+          ? quoteForTask(excerpt, input.anchor, quoted ? handoffFiles([quoted], root) : undefined)
+          : "",
         handoffFiles(
-          files.filter((path) => sourcesOnly.includes(path)),
+          linked.filter((path) => path !== quoted),
           root,
         ),
         instructions.length

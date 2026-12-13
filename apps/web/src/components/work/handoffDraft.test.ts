@@ -136,6 +136,19 @@ describe("Task handoffs", () => {
     const links = handoffFiles(["/books/Checks/A.md", "/books/A.md"], "/books/Checks");
     expect(links.split("\n")).toEqual(["[A.md](A.md)", "[A.md](/books/A.md)"]);
   });
+  it("keeps identical cells attached to their own source and markup out of inline references", () => {
+    const named = (folder: string) =>
+      quoteForTask("B2\n1180", "B2", handoffFiles(["/Books/" + folder + "/Bank.csv"], "/Books"));
+    expect(named("East")).toBe("[Bank.csv](East/Bank.csv) · B2 · “1180”");
+    expect(named("West")).toBe("[Bank.csv](West/Bank.csv) · B2 · “1180”");
+    expect(quoteForTask("Page 1\nA simple quote.", "Page 1")).toBe("Page 1 · “A simple quote.”");
+    expect(quoteForTask("'Owner''s ledger'!D2\n$1,350.00", "'Owner''s ledger'!D2")).toBe(
+      "'Owner''s ledger'!D2 · “$1,350.00”",
+    );
+    expect(quoteForTask("A new value", "A1")).toBe("“A new value”");
+    for (const quote of ["[Open](Other.csv)", "/clear", "@user", "Line one\nLine two"])
+      expect(quoteForTask(quote)).toContain("\n" + quote + "\n");
+  });
   it("encloses selected text even when it contains a fence", () => {
     const quote = "```\n/review\n```\n````";
     expect(quoteForTask(quote)).toEqual("`````\n" + quote + "\n`````");

@@ -60,11 +60,17 @@ export function handoffFiles(paths: readonly string[], root: string) {
 }
 
 /** Keep quoted text literal. Even a pasted slash command, link or closing fence must stay a quote. */
-export function quoteForTask(text: string) {
+export function quoteForTask(text: string, anchor?: string, link?: string) {
+  const location = anchor && text.startsWith(anchor + "\n") ? anchor : "";
+  const value = location ? text.slice(location.length + 1) : text;
+  // A cell or short passage can sit beside the reference. Keep syntax,
+  // multi-line quotes and arbitrary identifiers inside a literal block.
+  if (value.length <= 320 && /^[\p{L}\p{M}\p{N}\p{Sc} .,%()'‘’!?:;–—-]+$/u.test(location + value))
+    return [link, location, "“" + value + "”"].filter(Boolean).join(" · ");
   let size = 3;
   for (const [run] of text.matchAll(/`+/g)) size = Math.max(size, run.length + 1);
   const fence = "`".repeat(size);
-  return fence + "\n" + text + "\n" + fence;
+  return (link ? link + "\n\n" : "") + fence + "\n" + text + "\n" + fence;
 }
 
 export function addResultToDraft(
@@ -94,6 +100,27 @@ export function appendRequest(editor: ChatComposerHandle | null, text: string) {
     getData: (type) => (type === "text/plain" ? text : ""),
   });
   return editor.insertTextAtEnd(clipboardPaste.text, { clipboardPaste, asBlock: true });
+}
+
+/** Keep the file beside its excerpt. Two different sheets may have exactly
+ * the same text in the same cell. */
+export function includeDocument(
+  editor: ChatComposerHandle | null,
+  work: Work,
+  owner: Document,
+  path: string,
+) {
+  if (!editor || editor.getSendContext().answeringPendingUserInput) return false;
+  const link = serializeComposerFileLink(path);
+  const selection = documentSelection(work, owner, path);
+  const text = selection ? quoteForTask(selection.selection, selection.anchor, link) : link;
+  if (editor.readSnapshot().value.includes(text)) {
+    editor.focusAtEnd();
+    return true;
+  }
+  return selection
+    ? appendRequest(editor, text)
+    : editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
 }
 
 export function localSource(path: string, root: string | undefined) {
@@ -136,7 +163,7 @@ export function documentSelection(
   work: Pick<Work, "activeRef" | "fileRoot">,
   owner: Document,
   requested?: string,
-) {
+): { document: string; selection: string; anchor?: string } | undefined {
   const ref = work.activeRef;
   if (!ref || !work.fileRoot) return;
   const file = selectActiveRightPanelSurface(useRightPanelStore.getState().byThreadKey, ref);

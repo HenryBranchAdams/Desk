@@ -35,6 +35,7 @@ const ui = {
 export interface Handoff {
   readonly selection?: string;
   readonly document?: string;
+  readonly anchor?: string;
   readonly returnTo?: import("@t3tools/contracts").ScopedThreadRef;
 }
 

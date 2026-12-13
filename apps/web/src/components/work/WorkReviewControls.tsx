@@ -9,6 +9,7 @@ import {
   ListChecksIcon,
   TriangleAlertIcon,
   ListPlusIcon,
+  NotebookPenIcon,
   CornerUpLeftIcon,
 } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
@@ -38,6 +39,49 @@ export function openTask(work: Work, task: WorkTask, path?: string) {
       if (target && path) useRightPanelStore.getState().openFile(target.ref, path);
     });
   } else work.focus(thread, path);
+}
+
+export function RecordReview({
+  work,
+  path,
+  compact = false,
+}: {
+  work: Work;
+  path: string;
+  compact?: boolean;
+}) {
+  const gt = useGT();
+  if (!work.canWriteNotes || !work.live) return null;
+  const label = gt`Record review`;
+  const button = (
+    <Button
+      size={compact ? "icon-sm" : "sm"}
+      variant="ghost"
+      aria-label={label}
+      aria-description={path}
+      onMouseDown={(event) => {
+        if (!event.currentTarget.ownerDocument.getSelection()?.isCollapsed) event.preventDefault();
+      }}
+      onClick={(event) =>
+        work.openNote({
+          kind: "review",
+          document: path,
+          ...documentSelection(work, event.currentTarget.ownerDocument, path),
+        })
+      }
+    >
+      <NotebookPenIcon />
+      {compact ? null : (
+        <>
+          <span className="@max-[24rem]:hidden">{label}</span>
+          <span className="@min-[24rem]:hidden">
+            <T>Review</T>
+          </span>
+        </>
+      )}
+    </Button>
+  );
+  return compact ? <SharedTooltipTrigger label={label} render={button} /> : button;
 }
 
 export function Delegate({

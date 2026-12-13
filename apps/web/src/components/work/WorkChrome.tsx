@@ -27,10 +27,9 @@ import {
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { WorkHandoff } from "./WorkHandoff";
-import { documentSelection } from "./handoffDraft";
 import { Popover, PopoverPopup, PopoverTrigger, PopoverClose } from "../ui/popover";
 import { useSidebar } from "../ui/sidebar";
-import { NextDecision, CatchUp, Delegate } from "./WorkReviewControls";
+import { NextDecision, CatchUp, Delegate, RecordReview } from "./WorkReviewControls";
 import type { Work } from "./WorkContext";
 import { projectFolder, workpaperPath, workspaceRootFor } from "./workRollup";
 import { BriefActions, type WorkProps } from "./WorkIntro";
@@ -283,35 +282,9 @@ export function WorkReaderControls({
     file?.kind === "file" && !file.attachment && work.fileRoot
       ? workpaperPath(file.relativePath, work.fileRoot)
       : null;
-  const review = gt`Record review`;
   const delegate = path ? (
     <>
-      {work.canWriteNotes && work.live ? (
-        <SharedTooltipTrigger
-          label={review}
-          render={
-            <Button
-              size="icon-sm"
-              variant="ghost"
-              aria-label={review}
-              aria-description={path}
-              onMouseDown={(event) => {
-                if (!event.currentTarget.ownerDocument.getSelection()?.isCollapsed)
-                  event.preventDefault();
-              }}
-              onClick={(event) =>
-                work.openNote({
-                  kind: "review",
-                  document: path,
-                  ...documentSelection(work, event.currentTarget.ownerDocument, path),
-                })
-              }
-            >
-              <NotebookPenIcon />
-            </Button>
-          }
-        />
-      ) : null}
+      <RecordReview work={work} path={path} compact />
       <Delegate work={work} document={path} compact={!!inline} />
     </>
   ) : null;

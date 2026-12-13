@@ -26,7 +26,7 @@ import { WorkPath } from "./WorkPath";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
-import { CatchUp, Delegate } from "./WorkReviewControls";
+import { CatchUp, Delegate, RecordReview } from "./WorkReviewControls";
 import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkSummary";
 import type { Work } from "./WorkContext";
@@ -225,7 +225,24 @@ export function WorkIntro({ work, composer }: WorkProps) {
     const sourceFolder = paper ? fileBreadcrumbParent(paper) : null;
     return (
       <div className="@container space-y-4">
-        <ReviewLocation root={work.projectLabel(project)} file={file} />
+        <div className="flex flex-wrap items-center justify-between gap-1.5">
+          <ReviewLocation root={work.projectLabel(project)} file={file} />
+          {tasks.length ? (
+            <Menu>
+              <MenuTrigger render={<Button size="xs" variant="ghost-muted" />}>
+                <T>Choose thread</T>
+                <ChevronDownIcon />
+              </MenuTrigger>
+              <MenuPopup align="start">
+                {tasks.map(({ thread }) => (
+                  <MenuItem key={thread.id} onClick={() => work.focus(thread, file)}>
+                    {thread.title}
+                  </MenuItem>
+                ))}
+              </MenuPopup>
+            </Menu>
+          ) : null}
+        </div>
         <WorkHeadline
           onOpen={other ? () => work.openEvidence(file) : undefined}
           fileLabel={gt`Open ${{ name: fileDisplayName(file) }}`}
@@ -234,7 +251,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
           {fileDisplayName(file)}
         </WorkHeadline>
         <div className="flex flex-wrap gap-2 empty:hidden">
-          {other || (shown && selected?.kind === "file") ? null : (
+          {paper && (other || (shown && selected?.kind === "file")) ? null : (
             <Button size="sm" variant="outline" onClick={() => work.openEvidence(file)}>
               <FileTextIcon />
               <T>Open file</T>
@@ -247,6 +264,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
                 variant="outline"
                 className="max-w-full text-left"
                 aria-description={paper}
+                aria-label={!other ? gt`Ask about this file` : undefined}
                 onMouseDown={(event) => {
                   if (!event.currentTarget.ownerDocument.getSelection()?.isCollapsed)
                     event.preventDefault();
@@ -290,27 +308,20 @@ export function WorkIntro({ work, composer }: WorkProps) {
                     ) : null}
                   </span>
                 ) : (
-                  <T>Ask about this file</T>
+                  <>
+                    <span className="@max-[26rem]:hidden">
+                      <T>Ask about this file</T>
+                    </span>
+                    <span className="@min-[26rem]:hidden">
+                      <T>Ask</T>
+                    </span>
+                  </>
                 )}
               </Button>
             </WorkFileHint>
           )}
           {paper ? <Delegate work={work} document={paper} /> : null}
-          {tasks.length ? (
-            <Menu>
-              <MenuTrigger render={<Button size="sm" variant="ghost" />}>
-                <T>Choose thread</T>
-                <ChevronDownIcon />
-              </MenuTrigger>
-              <MenuPopup align="start">
-                {tasks.map(({ thread }) => (
-                  <MenuItem key={thread.id} onClick={() => work.focus(thread, file)}>
-                    {thread.title}
-                  </MenuItem>
-                ))}
-              </MenuPopup>
-            </Menu>
-          ) : null}
+          {paper && shown ? <RecordReview work={work} path={paper} /> : null}
         </div>
       </div>
     );

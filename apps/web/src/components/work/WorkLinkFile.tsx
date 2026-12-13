@@ -44,9 +44,12 @@ export function WorkLinkFile({
           return path && path.length + root.length < 4096 ? [path] : [];
         })
       : [];
+  const literal = files.filter((item) =>
+    item.toLowerCase().includes(query?.trim().toLowerCase() ?? ""),
+  );
   return (
     <Combobox<string>
-      items={files}
+      items={literal.length ? literal : files}
       value={null}
       filter={null}
       autoHighlight
@@ -62,6 +65,7 @@ export function WorkLinkFile({
       }}
     >
       <ComboboxTrigger
+        aria-label={gt`Link a file`}
         aria-description={root}
         render={<Button type="button" size="sm" variant="ghost" />}
       >

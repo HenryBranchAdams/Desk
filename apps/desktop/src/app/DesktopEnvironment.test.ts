@@ -38,6 +38,24 @@ const makeEnvironment = (
 ) => DesktopEnvironment.DesktopEnvironment.pipe(Effect.provide(layerEnvironment(overrides, env)));
 
 describe("DesktopEnvironment", () => {
+  it.effect("keeps an isolated source build's Chromium data out of the Mac login home", () =>
+    Effect.gen(function* () {
+      const env = {
+        T3CODE_HOME: "/tmp/Trial run/profile",
+        T3CODE_DEV_APP_DATA_DIR: "/tmp/Trial run/Library/Application Support",
+      };
+      const source = yield* makeEnvironment({}, env);
+      assert.equal(source.homeDirectory, defaultInput.homeDirectory);
+      assert.equal(source.stateDir, "/tmp/Trial run/profile/userdata");
+      assert.equal(source.appDataDirectory, env.T3CODE_DEV_APP_DATA_DIR);
+
+      const ordinary = yield* makeEnvironment();
+      const packaged = yield* makeEnvironment({ isPackaged: true }, env);
+      assert.equal(ordinary.appDataDirectory, "/Users/alice/Library/Application Support");
+      assert.equal(packaged.appDataDirectory, ordinary.appDataDirectory);
+    }),
+  );
+
   it.effect("uses the packaged Windows server sidecar as the backend root", () =>
     Effect.gen(function* () {
       const environment = yield* makeEnvironment({

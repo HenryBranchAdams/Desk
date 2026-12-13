@@ -149,7 +149,7 @@ const make = Effect.fn("desktop.environment.make")(function* (
   const homeDirectory = input.homeDirectory;
   const devServerUrl = config.devServerUrl;
   const isDevelopment = Option.isSome(devServerUrl);
-  const appDataDirectory =
+  const defaultAppDataDirectory =
     input.platform === "win32"
       ? Option.getOrElse(config.appDataDirectory, () =>
           path.join(homeDirectory, "AppData", "Roaming"),
@@ -196,7 +196,12 @@ const make = Effect.fn("desktop.environment.make")(function* (
     appPath: input.appPath,
     resourcesPath,
     homeDirectory,
-    appDataDirectory,
+    // An isolated source run can keep its own Chromium profile without replacing
+    // HOME, which macOS needs to find the signed-in user's login Keychain.
+    appDataDirectory:
+      !input.isPackaged && Option.isSome(config.devAppDataDirectory)
+        ? path.resolve(config.devAppDataDirectory.value)
+        : defaultAppDataDirectory,
     baseDir,
     stateDir,
     desktopSettingsPath: path.join(stateDir, "desktop-settings.json"),

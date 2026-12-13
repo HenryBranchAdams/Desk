@@ -44,7 +44,7 @@ import {
 } from "../ui/combobox";
 import type { Work } from "./WorkContext";
 import type { Handoff } from "./WorkMode";
-import { FileGlyph } from "./WorkSidebar";
+import { FileGlyph } from "./WorkFiles";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { WorkPath } from "./WorkPath";
 import { needsReview, openTask } from "./WorkReviewControls";

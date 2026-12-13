@@ -1,0 +1,323 @@
+import { fileBreadcrumbParent } from "../files/filePath";
+import { latestActivity } from "./WorkTask";
+import {
+  selectSelectedRightPanelSurface,
+  selectThreadRightPanelState,
+  useRightPanelStore,
+} from "~/rightPanelStore";
+import {
+  fileDisplayName,
+  resolveWorkspaceFilePath,
+  workspaceRelativeFilePath,
+} from "@t3tools/shared/path";
+import { formatThreadLink } from "@t3tools/shared/threadLinks";
+import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
+import { T, useGT } from "gt-react";
+import {
+  ArrowLeftIcon,
+  ArrowUpRightIcon,
+  ChevronDownIcon,
+  FileTextIcon,
+  FolderIcon,
+  MessageCircleIcon,
+  NotebookTextIcon,
+} from "lucide-react";
+import { cn } from "~/lib/utils";
+import { WorkPath } from "./WorkPath";
+import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Delegate } from "./WorkHandoff";
+import type { ChatComposerHandle } from "../chat/ChatComposer";
+import { CatchUp } from "./WorkReviewControls";
+import { WorkInFolder } from "./WorkInFolder";
+import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkSummary";
+import type { Work } from "./WorkContext";
+import {
+  briefingTasks,
+  contains,
+  folderKey,
+  projectFolder,
+  taskRef,
+  workpaperPath,
+} from "./workRollup";
+
+export interface WorkProps {
+  work: Work;
+  composer: { current: ChatComposerHandle | null };
+}
+
+export function BriefActions({ work, composer, header }: WorkProps & { header?: boolean }) {
+  const gt = useGT();
+  const { home, overview } = work;
+  if (work.view !== "home" || !home || !overview || work.readOnly) return null;
+  const destinations = work.projects
+    .filter((p) => contains(home, projectFolder(p)))
+    .sort(
+      (a, b) =>
+        Number(b === work.project) - Number(a === work.project) || a.title.localeCompare(b.title),
+    );
+  const brief = () => {
+    const editor = composer.current;
+    if (!editor || editor.getSendContext().answeringPendingUserInput) return;
+    const tasks = briefingTasks(overview.rows).map(({ project, thread }) => {
+      const files = (latestActivity(work, thread)?.references ?? [])
+        .flatMap((file) => {
+          const root = thread.worktreePath ?? project.workspaceRoot;
+          const path = workpaperPath(file, root);
+          return path ? [serializeComposerFileLink(resolveWorkspaceFilePath(path, root))] : [];
+        })
+        .slice(0, 2);
+      const folder = workspaceRelativeFilePath(project.workspaceRoot, home.path);
+      return [
+        folder === "." ? project.title : folder,
+        formatThreadLink(taskRef(thread), thread.title.slice(0, 90)),
+        ...files,
+      ].join(" · ");
+    });
+    const sources = selectThreadRightPanelState(
+      useRightPanelStore.getState().byThreadKey,
+      work.activeRef,
+    )
+      .surfaces.filter((surface) => surface.kind === "file" && !surface.attachment)
+      .slice(-3)
+      .flatMap((surface) => (surface.kind === "file" ? [surface.relativePath] : []));
+    const relative = workspaceRelativeFilePath(home.path, work.fileRoot);
+    const scope = relative && relative !== "." ? relative : (work.scopeName ?? home.path);
+    const prompt = `Brief me on ${scope} and its subfolders. What needs me and why? Link the task and source. Separate facts from recommendations. Verify dependencies and deadlines. Flag gaps. Only read and report.`;
+    const coverage = work.partial
+      ? "Some tasks are unavailable. Check the current state of these selected references."
+      : tasks.length < overview.total
+        ? `These references cover ${tasks.length} of ${overview.total} tasks. Say which ones you checked.`
+        : "Check these references for current facts.";
+    const text =
+      [
+        prompt,
+        ...(work.partial || tasks.length || sources.length
+          ? ["", ...tasks, ...sources.map(serializeComposerFileLink), "", coverage]
+          : []),
+      ].join("\n") + "\n";
+    const clipboardPaste = readPastedComposerClipboard({
+      getData: (type) => (type === "text/plain" ? text : ""),
+    });
+    editor.insertTextAtEnd(clipboardPaste.text, { clipboardPaste, asBlock: true });
+  };
+  return (
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        aria-label={gt`Brief me`}
+        title={gt`Add an editable briefing request`}
+        onClick={brief}
+        disabled={
+          !work.live || (!!overview.ownRequest && overview.ownRequest.status?.priority === 0)
+        }
+        aria-description={gt`Add an editable briefing request`}
+      >
+        <NotebookTextIcon />
+        <span className={header ? "hidden @xl:inline" : undefined}>
+          <T>Brief me</T>
+        </span>
+      </Button>
+      {!header && !destinations.includes(work.project!) ? <WorkInFolder work={work} /> : null}
+      {destinations.length > 0 ? <Delegate work={work} /> : null}
+    </>
+  );
+}
+
+function ReviewLocation({ root, file }: { root: string; file: string }) {
+  const folders = fileBreadcrumbParent(file)?.split("/").filter(Boolean) ?? [];
+  const path = [root, ...folders].join(" / ");
+  const style =
+    "flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground";
+  const icon = <FolderIcon className="mt-0.5 size-4 shrink-0" />;
+  if (folders.length < 4)
+    return (
+      <p className={style}>
+        {icon}
+        {path}
+      </p>
+    );
+  return (
+    <details className="group/path">
+      <summary
+        aria-label={path}
+        className={cn(
+          style,
+          "w-fit max-w-full cursor-pointer rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        )}
+      >
+        {icon}
+        <span className="line-clamp-2">{[root, "…", ...folders.slice(-2)].join(" / ")}</span>
+        <ChevronDownIcon className="mt-1 size-3 shrink-0 group-open/path:rotate-180" />
+      </summary>
+      <p className="mt-2 pl-6 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground select-text">
+        {path}
+      </p>
+    </details>
+  );
+}
+
+export function WorkIntro({ work, composer }: WorkProps) {
+  const gt = useGT();
+  const { home, project, assigned, file } = work;
+  // A narrow reader must close before the user can include its selected source.
+  const review = work.view === "review" ? work.activeRef : null;
+  const selected = useRightPanelStore((state) =>
+    selectSelectedRightPanelSurface(state.byThreadKey, review),
+  );
+  const shown = useRightPanelStore(
+    (state) => selectThreadRightPanelState(state.byThreadKey, review).isOpen,
+  );
+  if (!home || !project) return null;
+  const tasks =
+    work.streams
+      .find((s) => s.project === project)
+      ?.tasks.filter(({ thread }) => !thread.worktreePath) ?? [];
+  const pinned =
+    folderKey(home) === folderKey(projectFolder(project))
+      ? tasks.filter((t) => t.thread.pinnedAt)
+      : [];
+  if (work.view === "review" && file) {
+    const paper =
+      selected?.kind !== "file"
+        ? file
+        : selected.attachment
+          ? null
+          : workpaperPath(selected.relativePath, project.workspaceRoot);
+    const other = paper !== file;
+    const sourceFolder = paper ? fileBreadcrumbParent(paper) : null;
+    return (
+      <div className="@container space-y-4">
+        <ReviewLocation root={work.projectLabel(project)} file={file} />
+        <WorkHeadline
+          onOpen={other ? () => work.openEvidence(file) : undefined}
+          fileLabel={gt`Open ${{ name: fileDisplayName(file) }}`}
+          description={file}
+        >
+          {fileDisplayName(file)}
+        </WorkHeadline>
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {paper ? <Delegate work={work} document={paper} /> : null}
+          {other || (shown && selected?.kind === "file") ? null : (
+            <Button size="sm" variant="outline" onClick={() => work.openEvidence(file)}>
+              <FileTextIcon />
+              <T>Open file</T>
+            </Button>
+          )}
+          {work.readOnly || !paper ? null : (
+            <WorkFileHint path={paper}>
+              <Button
+                size="sm-multiline"
+                variant="outline"
+                className="max-w-full text-left"
+                aria-description={paper}
+                onClick={() => {
+                  const editor = composer.current;
+                  if (!editor) return;
+                  const link = serializeComposerFileLink(paper);
+                  if (editor.readSnapshot().value.includes(link)) editor.focusAtEnd();
+                  else editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
+                }}
+              >
+                <MessageCircleIcon />
+                {other ? (
+                  <span className="min-w-0">
+                    <span
+                      data-work-filename
+                      className="line-clamp-2 wrap-anywhere"
+                    >{gt`Ask about ${{ file: fileDisplayName(paper) }}`}</span>
+                    {sourceFolder !== fileBreadcrumbParent(file) ? (
+                      <span
+                        aria-hidden
+                        data-work-filename
+                        className="block truncate text-(length:--work-label) font-normal text-muted-foreground"
+                      >
+                        {sourceFolder?.normalize("NFC") || work.projectLabel(project)}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : (
+                  <T>Ask about this file</T>
+                )}
+              </Button>
+            </WorkFileHint>
+          )}
+          {tasks.length ? (
+            <Menu>
+              <MenuTrigger render={<Button size="sm" variant="ghost" />}>
+                <T>Choose thread</T>
+                <ChevronDownIcon />
+              </MenuTrigger>
+              <MenuPopup align="start">
+                {tasks.map(({ thread }) => (
+                  <MenuItem key={thread.id} onClick={() => work.focus(thread, file)}>
+                    {thread.title}
+                  </MenuItem>
+                ))}
+              </MenuPopup>
+            </Menu>
+          ) : null}
+        </div>
+      </div>
+    );
+  }
+  if (work.view === "delegate")
+    return (
+      <div className="@container space-y-4">
+        <Button variant="ghost-muted" size="xs" onClick={() => void work.coordinate(home)}>
+          <ArrowLeftIcon />
+          <T>Back to briefing</T>
+        </Button>
+        <div className="space-y-2">
+          <WorkHeadline>{gt`New task in ${{ folder: work.projectLabel(project) }}`}</WorkHeadline>
+          <p className="flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground">
+            <FolderIcon className="mt-0.5 size-4 shrink-0" />
+            <span className="min-w-0 select-text">
+              <WorkPath path={project.workspaceRoot} />
+            </span>
+          </p>
+        </div>
+        <p className="max-w-prose text-(length:--work-text) leading-6 text-pretty">
+          <T>Review the instructions and permissions. Sending starts a separate task here.</T>
+        </p>
+      </div>
+    );
+  return (
+    <div className="space-y-4">
+      <WorkSummary work={work} />
+      <div className="flex flex-wrap items-center gap-2">
+        <CatchUp work={work} />
+        <BriefActions work={work} composer={composer} />
+        {pinned.length ? (
+          <Menu>
+            <MenuTrigger render={<Button variant="ghost" size="sm" />}>
+              <T>Resume briefing</T>
+              <ChevronDownIcon />
+            </MenuTrigger>
+            <MenuPopup align="start">
+              {pinned.map(({ thread }) => (
+                <MenuItem key={thread.id} onClick={() => work.resume(thread)}>
+                  {thread.title}
+                </MenuItem>
+              ))}
+            </MenuPopup>
+          </Menu>
+        ) : null}
+      </div>
+      {assigned ? (
+        <Button
+          className="max-w-full"
+          size="sm"
+          variant="ghost"
+          onClick={() => work.focus(assigned)}
+        >
+          <ArrowUpRightIcon />
+          <T>Open assignment</T>
+          <span className="sr-only">{assigned.title}</span>
+        </Button>
+      ) : null}
+    </div>
+  );
+}

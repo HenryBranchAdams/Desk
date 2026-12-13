@@ -1,0 +1,219 @@
+import {
+  AuthProvidersManageScope,
+  type ServerProvider,
+  type RuntimeMode,
+} from "@t3tools/contracts";
+import { runtimeModeConfig, resolveCompatibleRuntimeMode } from "../chat/runtimeModeConfig";
+import { useNavigate } from "@tanstack/react-router";
+import { useEnvironmentScope } from "~/state/session";
+import { fileBasename, fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
+import { T, useGT, useMessages } from "gt-react";
+import { ArrowUpRightIcon, ChevronDownIcon, CircleSlashIcon, FolderIcon } from "lucide-react";
+import { cn } from "~/lib/utils";
+import { WorkPath } from "./WorkPath";
+import { Button } from "../ui/button";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
+import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import type { PendingApproval } from "../../session-logic";
+import { ComposerSurface } from "../chat/ComposerSurface";
+import { EvidenceWarning } from "./WorkReviewControls";
+import { useWorkEnvironments } from "./useWorkEnvironments";
+import type { Work } from "./WorkContext";
+
+// The editor placeholder vanishes on the first keystroke. Keep the effect of sending
+// visible for exactly the requests the native typing guard has revealed.
+export function WorkReplyNotice({
+  work,
+  approvals,
+}: {
+  work: Work;
+  approvals: readonly PendingApproval[];
+}) {
+  const gt = useGT();
+  const first = approvals[0];
+  const targets = first?.supportsFeedback ? [first] : approvals;
+  const count = targets.filter((item) => item.responseCapability === "live").length;
+  return (
+    <>
+      <EvidenceWarning work={work} compact />
+      {count ? (
+        <div
+          role="status"
+          className="flex items-start gap-1.5 px-4 pt-3 text-(length:--work-label) font-medium text-warning-foreground work-short:pt-1.5 work-short:text-xs"
+        >
+          <CircleSlashIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {count === 1
+            ? gt`Sending this reply declines the request.`
+            : gt`Sending this reply declines ${{ count }} requests.`}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export function WorkDestination({
+  work,
+  mode,
+  providers,
+  children,
+}: {
+  work: Work;
+  mode: RuntimeMode;
+  providers: readonly ServerProvider[];
+  children: React.ReactNode;
+}) {
+  const gt = useGT();
+  const environments = useWorkEnvironments();
+  const navigate = useNavigate();
+  const failed = work.thread?.latestRun?.status === "failed" ? work.thread : null;
+  const canManageProviders = useEnvironmentScope(
+    failed?.environmentId ?? null,
+    AuthProvidersManageScope,
+  );
+  const env = environments.find((e) => e.environmentId === work.project?.environmentId);
+  const relative =
+    work.view === "home" && work.home
+      ? workspaceRelativeFilePath(work.home.path, work.fileRoot)
+      : null;
+  const subfolder = relative && relative !== "." ? work.home?.path : null;
+  const messages = useMessages();
+  // The native picker offers the union for a multi-model draft. Name the providers
+  // that cannot honor that choice instead of implying it applies to every send.
+  const unsupported = providers.filter(
+    (provider) => resolveCompatibleRuntimeMode(mode, provider.supportedRuntimeModes).mode !== mode,
+  );
+  const fullAccess =
+    mode === "full-access" && (!providers.length || unsupported.length !== providers.length);
+  return (
+    <ComposerSurface.ContextStrip className="flex-wrap gap-x-2 gap-y-1 text-xs work-short:pt-0.5">
+      {work.readOnly ? (
+        <span
+          className="shrink-0 font-medium text-warning-foreground"
+          aria-description={gt`This connection cannot change threads.`}
+        >
+          {gt`Read-only`}
+        </span>
+      ) : (
+        <FolderIcon className="ml-1 size-3.5 shrink-0" />
+      )}
+      <div className="min-w-0 flex-1">
+        <Popover>
+          <PopoverTrigger
+            aria-description={work.fileRoot}
+            render={<Button size="compact" variant="ghost-muted" className="-mx-2 max-w-full" />}
+          >
+            <span className="truncate">
+              {environments.length > 1 && env ? env.label + " · " : null}
+              {work.project ? work.projectLabel(work.project) : null}
+            </span>
+            {subfolder ? (
+              <span className="max-w-2/3 shrink-0 truncate">
+                {relative === fileBasename(subfolder) ? "/ " : "/ … / "}
+                {fileDisplayName(subfolder)}
+              </span>
+            ) : null}
+            <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
+          </PopoverTrigger>
+          <PopoverPopup
+            align="start"
+            side="top"
+            width="sm"
+            aria-label={gt`Current folder`}
+            className="wrap-anywhere select-text"
+          >
+            {environments.length > 1 && env ? (
+              <p className="mb-1 font-medium">{env.label}</p>
+            ) : null}
+            {subfolder ? (
+              <>
+                <p className="text-xs font-medium">{gt`Current folder`}</p>
+                <p className="mb-2">
+                  <WorkPath path={subfolder} />
+                </p>
+                <p className="text-xs font-medium">{gt`Project folder`}</p>
+              </>
+            ) : null}
+            {work.fileRoot ? <WorkPath path={work.fileRoot} /> : null}
+          </PopoverPopup>
+        </Popover>
+      </div>
+
+      {failed && canManageProviders ? (
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() =>
+            void navigate({
+              to: "/settings/providers",
+              search: {
+                environmentId: failed.environmentId,
+                instanceId: failed.providerInstanceId,
+              },
+            })
+          }
+        >
+          <T>Provider settings</T>
+        </Button>
+      ) : null}
+      {work.thread ? <LinkedTasks work={work} /> : null}
+      <span
+        className={cn(
+          "flex shrink-0 items-center",
+          fullAccess && "rounded-md bg-warning/10 text-warning-foreground",
+        )}
+      >
+        {children}
+      </span>
+      {unsupported.length ? (
+        <p role="status" className="w-full wrap-anywhere text-warning-foreground">
+          {gt`${{ permission: messages(runtimeModeConfig[mode].label) }} is unavailable for ${{ names: unsupported.map((p) => p.displayName ?? p.instanceId).join(", ") }}. Check permissions before sending.`}
+        </p>
+      ) : null}
+    </ComposerSurface.ContextStrip>
+  );
+}
+
+function LinkedTasks({ work }: { work: Work }) {
+  const gt = useGT();
+  const assigned = work.view === "home" ? work.assigned : undefined;
+  const linked = work.reviewState.linkedTasks.map(({ thread }) => thread);
+  const tasks = assigned
+    ? [assigned, ...linked.filter((thread) => thread.id !== assigned.id)]
+    : linked;
+  const first = tasks[0];
+  if (!first) return null;
+  if (tasks.length === 1) {
+    const label = assigned ? gt`Open assignment` : gt`Open linked task`;
+    return (
+      <Button
+        variant="ghost"
+        size="xs"
+        aria-label={label}
+        title={first.title}
+        onClick={() => work.focus(first)}
+      >
+        <ArrowUpRightIcon />
+        <span className="hidden @lg/work:inline">{label}</span>
+      </Button>
+    );
+  }
+  return (
+    <Menu>
+      <MenuTrigger render={<Button size="xs" variant="ghost" aria-label={gt`Linked tasks`} />}>
+        <ArrowUpRightIcon />
+        <span className="hidden @lg/work:inline">
+          <T>Linked tasks</T>
+        </span>
+        <span className="tabular-nums">{tasks.length}</span>
+        <ChevronDownIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        {tasks.map((thread) => (
+          <MenuItem key={thread.id} onClick={() => work.focus(thread)}>
+            {thread.title}
+          </MenuItem>
+        ))}
+      </MenuPopup>
+    </Menu>
+  );
+}

@@ -18,7 +18,7 @@ import {
 import { matchesThread } from "./workRollup";
 import { hasNewActivity, type AssessedFile, type Task } from "./workActivity";
 import type { Work } from "./WorkContext";
-import { FileGlyph } from "./WorkSidebar";
+import { FileGlyph } from "./WorkFiles";
 import { taskAppearance, useLabels } from "./WorkTask";
 import { byLocation, needsReview, openTask, useFileLabels } from "./WorkReviewControls";
 

@@ -5,18 +5,11 @@ import { useWorkActivity } from "./useWorkActivity";
 import { useWorkNavigation } from "./useWorkNavigation";
 import { WorkInFolder as InFolder } from "./WorkInFolder";
 import { WorkSidebar as Sidebar } from "./WorkSidebar";
-import {
-  WorkPanel as Panel,
-  WorkPostscript as Postscript,
-  WorkSummary as Summary,
-} from "./WorkBoard";
-import {
-  WorkHeader as Header,
-  WorkIntro as Intro,
-  WorkDestination as Destination,
-  WorkReaderControls as ReaderControls,
-  WorkReplyNotice as ReplyNotice,
-} from "./WorkChrome";
+import { WorkPanel as Panel } from "./WorkBoard";
+import { WorkPostscript as Postscript, WorkSummary as Summary } from "./WorkSummary";
+import { WorkIntro as Intro } from "./WorkIntro";
+import { WorkHeader as Header, WorkReaderControls as ReaderControls } from "./WorkChrome";
+import { WorkDestination as Destination, WorkReplyNotice as ReplyNotice } from "./WorkComposer";
 import "./work.css";
 
 const ui = {

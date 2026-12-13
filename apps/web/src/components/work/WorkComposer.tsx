@@ -84,12 +84,21 @@ export function WorkDestination({
   const gt = useGT();
   const environments = useWorkEnvironments();
   const navigate = useNavigate();
-  const failed = work.thread?.latestRun?.status === "failed" ? work.thread : null;
+  const problem =
+    active &&
+    (active.status === "error" ||
+      active.auth.status === "unauthenticated" ||
+      active.availability === "unavailable")
+      ? active.instanceId
+      : work.thread?.latestRun?.status === "failed"
+        ? work.thread.providerInstanceId
+        : null;
   const canManageProviders = useEnvironmentScope(
-    failed?.environmentId ?? null,
+    problem ? (work.project?.environmentId ?? null) : null,
     AuthProvidersManageScope,
   );
-  const env = environments.find((e) => e.environmentId === work.project?.environmentId);
+  const environmentId = work.project?.environmentId;
+  const env = environments.find((e) => e.environmentId === environmentId);
   const relative =
     work.view === "home" && work.home
       ? workspaceRelativeFilePath(work.home.path, work.fileRoot)
@@ -114,7 +123,10 @@ export function WorkDestination({
     (provider) => resolveCompatibleRuntimeMode(mode, provider.supportedRuntimeModes).mode !== mode,
   );
   const notice =
-    work.readOnly || denied || (providers.length && unsupported.length === providers.length)
+    !work.live ||
+    work.readOnly ||
+    denied ||
+    (providers.length && unsupported.length === providers.length)
       ? null
       : mode === "full-access"
         ? gt`Commands and file edits can run without approval.`
@@ -177,7 +189,7 @@ export function WorkDestination({
         </Popover>
       </div>
 
-      {failed && canManageProviders ? (
+      {work.live && problem && environmentId && canManageProviders ? (
         <Button
           size="xs"
           variant="ghost"
@@ -185,8 +197,8 @@ export function WorkDestination({
             void navigate({
               to: "/settings/providers",
               search: {
-                environmentId: failed.environmentId,
-                instanceId: failed.providerInstanceId,
+                environmentId,
+                instanceId: problem,
               },
             })
           }
@@ -209,7 +221,7 @@ export function WorkDestination({
           {notice}
         </p>
       ) : null}
-      {!denied && !work.readOnly && unsupported.length ? (
+      {work.live && !denied && !work.readOnly && unsupported.length ? (
         <p role="status" className="w-full wrap-anywhere text-warning-foreground">
           {unsupported.every((p) => p.supportedRuntimeModes?.includes("approval-required"))
             ? gt`${{ names: unsupported.map((p) => p.displayName ?? p.instanceId).join(", ") }} will use ${{ supervised: messages(runtimeModeConfig["approval-required"].label) }} because ${{ permission: messages(runtimeModeConfig[mode].label) }} is unavailable.`

@@ -4,6 +4,7 @@ import type { TimestampFormat } from "@t3tools/contracts/settings";
 import { formatDayAwareTimestamp } from "~/timestampFormat";
 import type { TimelinePresentation } from "../chat/timelineRowContext";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
+import { ExpandableText } from "../settings/ExpandableText";
 import { WorkPath } from "./WorkPath";
 
 function BriefingLabel({
@@ -60,6 +61,14 @@ export function transcriptPresentation({
         : kind === "file-read"
           ? msg("Allow reading this file?")
           : undefined,
+    renderFailure: (failure) =>
+      failure.class === "provider_error" && failure.message.includes("provider-session:") ? (
+        <ExpandableText
+          className="ms-7.5 py-1 text-sm leading-relaxed text-foreground/80"
+          text={failure.message}
+          collapsedText=""
+        />
+      ) : null,
     renderPath: (path) => <WorkPath key="path" path={path} />,
   };
 }

@@ -192,7 +192,9 @@ function CatchUp({ work, queue }: { work: Work; queue: boolean }) {
   const unseen = other.filter((task) =>
     hasNewActivity({ ...task, thread: visits.get(task.thread.id) ?? task.thread }),
   );
-  const failed = other.filter((task) => task.status?.section === "attention");
+  const failed = tasks.filter(
+    (task) => task.status?.section === "attention" && task.status.priority !== 0,
+  );
   const done = unseen.filter((task) => task.status?.section === "done");
   const running = unseen.filter((task) => task.status?.section === "working");
   const stale = byLocation(files.filter(needsReview), true);

@@ -11,6 +11,7 @@ import {
   type EnvironmentId,
   type MessageId,
   type OrchestrationV2TurnItem,
+  type OrchestrationV2ProviderFailure,
   type RunAttemptId,
   type ScopedThreadRef,
   type ServerProviderSkill,
@@ -51,6 +52,7 @@ export interface TimelinePresentation {
   readonly collapsePrompt: (text: string, runId: RunId | null) => boolean;
   readonly summary: (text: string) => string;
   readonly fileApproval: (kind: PendingApproval["requestKind"]) => string | undefined;
+  readonly renderFailure: (failure: OrchestrationV2ProviderFailure) => ReactNode;
   readonly renderPath: (path: string) => ReactNode;
 }
 

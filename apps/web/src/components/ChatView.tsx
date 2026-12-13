@@ -1293,8 +1293,22 @@ export default function ChatView(props: ChatViewProps) {
     recovery: activeThreadShell?.limitRecovery,
     snoozedUntil: activeThreadShell?.snoozedUntil,
   });
+  // The failure remains in the transcript, including its full diagnostic. Keep the sticky
+  // banner for unrelated errors and any failure absent from the visible page.
+  const inlineFailure =
+    work &&
+    threadErrorIsServerRuntimeError &&
+    visibleThreadError &&
+    serverProjection?.visibleTurnItems.some(
+      ({ item }) =>
+        item.type === "error" &&
+        item.status === "failed" &&
+        item.runId === activeThreadShell?.latestRun?.runId &&
+        item.failure.class === "provider_error" &&
+        item.failure.message === visibleThreadError,
+    );
   const timelineThreadError =
-    limitRecoveryRun !== null && visibleThreadError === serverRuntime?.lastError
+    inlineFailure || (limitRecoveryRun !== null && visibleThreadError === serverRuntime?.lastError)
       ? null
       : visibleThreadError;
 

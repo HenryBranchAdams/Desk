@@ -528,11 +528,13 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
           />
         }
       >
-        {!warning ? (
-          <p className="ms-7.5 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-foreground/80">
-            {item.failure.message}
-          </p>
-        ) : null}
+        {!warning
+          ? (ctx.presentation?.renderFailure(item.failure) ?? (
+              <p className="ms-7.5 whitespace-pre-wrap break-words py-1 text-sm leading-relaxed text-foreground/80">
+                {item.failure.message}
+              </p>
+            ))
+          : null}
         {verificationUrl !== undefined ? (
           <div className="ms-7.5 pb-1">
             <Button

@@ -322,22 +322,16 @@ export function WorkSummary({ work }: { work: Work }) {
         thread && "chat-content-lane px-1 pb-3.5 @xl/work:pt-5 @xl/work:pb-7 @5xl/work:pt-10",
       )}
     >
-      {!work.live || (status && Icon) ? (
+      {work.live && status && Icon && appearance ? (
         <div className="mb-2 flex items-center gap-2 text-(length:--work-label) font-medium text-muted-foreground">
-          {!work.live ? (
-            <span className="text-warning-foreground">
-              <T>Last known updates</T>
-            </span>
-          ) : status && Icon && appearance ? (
-            <span className={cn("flex shrink-0 items-center gap-1.5", appearance.tone)}>
-              <Icon className="size-4" />
-              {coordinator && total > 1
-                ? gt`${{ count: total }} tasks need you`
-                : status.section === "done"
-                  ? labels[appearance.warning ?? "finished"]
-                  : labels[coordinator ? status.section : status.reason]}
-            </span>
-          ) : null}
+          <span className={cn("flex shrink-0 items-center gap-1.5", appearance.tone)}>
+            <Icon className="size-4" />
+            {coordinator && total > 1
+              ? gt`${{ count: total }} tasks need you`
+              : status.section === "done"
+                ? labels[appearance.warning ?? "finished"]
+                : labels[coordinator && !ownRequest ? status.section : status.reason]}
+          </span>
           {decision && first ? (
             <>
               <span aria-hidden>·</span>

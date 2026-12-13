@@ -691,15 +691,6 @@ function createComposerCitationVoiceDraft(input: {
 export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps) {
   const gt = useGT();
   const work = useThreadWork(props.routeThreadRef);
-  const workPlaceholder = work
-    ? work.view === "delegate"
-      ? gt`Describe the result you want…`
-      : work.coordinator
-        ? gt`Ask about this folder…`
-        : work.view === "review"
-          ? gt`Ask about this file…`
-          : gt`Reply to this task…`
-    : null;
   const m = useMessages();
   const {
     composerDraftTarget,
@@ -4612,23 +4603,17 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               composerProviderState.composerSurfaceClassName,
             )}
           >
-            {work?.thread ? (
-              <work.ui.ReplyNotice
+            {work && (work.thread || question) ? (
+              <work.ui.Drawer
                 work={work}
                 approvals={
                   hasMessageToSend && !activePendingProgress
                     ? pendingApprovals.filter((item) => !heldRequestIds.has(item.requestId))
                     : []
                 }
-              />
-            ) : null}
-            {work && question ? (
-              <div
-                className="px-1 pt-2 pb-1 text-xs work-short:pt-1 work-short:pb-0"
-                data-chat-composer-top-drawer="true"
               >
                 {question}
-              </div>
+              </work.ui.Drawer>
             ) : null}
             {showCollapsedMobilePromptRow ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2">
@@ -4657,7 +4642,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                       {offeredPromptSuggestion}
                     </span>
                   ) : (
-                    (workPlaceholder ?? gt`Ask anything...`)
+                    (work?.placeholder ?? gt`Ask anything...`)
                   )}
                 </button>
                 {collapsedComposerImagePreviews}
@@ -4872,7 +4857,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                               : showProviderUnavailable
                                 ? gt`Enable a provider in Settings to send a message`
                                 : (offeredPromptSuggestion ??
-                                  workPlaceholder ??
+                                  work?.placeholder ??
                                   m(DEFAULT_COMPOSER_PLACEHOLDER))
                       }
                       placeholderSuffix={

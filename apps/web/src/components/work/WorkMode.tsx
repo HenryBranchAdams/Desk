@@ -1,3 +1,4 @@
+import { useGT } from "gt-react";
 import { WorkReport, type Report } from "./WorkReport";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useWorkCommands } from "./useWorkCommands";
@@ -9,7 +10,7 @@ import { WorkPanel as Panel } from "./WorkBoard";
 import { WorkPostscript as Postscript, WorkSummary as Summary } from "./WorkSummary";
 import { WorkIntro as Intro } from "./WorkIntro";
 import { WorkHeader as Header, WorkReaderControls as ReaderControls } from "./WorkChrome";
-import { WorkDestination as Destination, WorkReplyNotice as ReplyNotice } from "./WorkComposer";
+import { WorkDestination as Destination, WorkDrawer as Drawer } from "./WorkComposer";
 import { transcriptPresentation } from "./WorkTranscript";
 import "./work.css";
 
@@ -21,7 +22,7 @@ const ui = {
   Destination,
   ReaderControls,
   Panel,
-  ReplyNotice,
+  Drawer,
   Summary,
   Postscript,
 };
@@ -33,6 +34,7 @@ export interface Handoff {
 
 export type Work = ReturnType<typeof useWorkNavigation> & {
   readonly ui: typeof ui;
+  readonly placeholder: string;
   readonly timeline: ReturnType<typeof transcriptPresentation>;
   readonly openReport: (report: Report | null) => void;
   readonly handoff: Handoff | null;
@@ -62,9 +64,19 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
     latest: navigation.thread?.latestRun?.runId,
     foldCurrent: !!navigation.pending || navigation.thread?.latestRun?.status === "completed",
   });
+  const gt = useGT();
+  const placeholder =
+    navigation.view === "delegate"
+      ? gt`Describe the result you want…`
+      : navigation.coordinator
+        ? gt`Ask about this folder…`
+        : navigation.view === "review"
+          ? gt`Ask about this file…`
+          : gt`Reply to this task…`;
   const work = {
     ...navigation,
     timeline,
+    placeholder,
     ui,
     reviewState,
     openReport,

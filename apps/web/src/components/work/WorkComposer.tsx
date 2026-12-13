@@ -3,8 +3,13 @@ import {
   type ServerProvider,
   type RuntimeMode,
 } from "@t3tools/contracts";
-import { runtimeModeConfig, resolveCompatibleRuntimeMode } from "../chat/runtimeModeConfig";
+import {
+  runtimeModeConfig,
+  resolveCompatibleRuntimeMode,
+  runtimeModeDenial,
+} from "../chat/runtimeModeConfig";
 import { useNavigate } from "@tanstack/react-router";
+import { useManagedPolicy } from "~/state/managedPolicy";
 import { useEnvironmentScope } from "~/state/session";
 import { fileBasename, fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { T, useGT, useMessages } from "gt-react";
@@ -22,11 +27,13 @@ import type { Work } from "./WorkContext";
 
 // The editor placeholder vanishes on the first keystroke. Keep the effect of sending
 // visible for exactly the requests the native typing guard has revealed.
-export function WorkReplyNotice({
+export function WorkDrawer({
   work,
+  children,
   approvals,
 }: {
   work: Work;
+  children: React.ReactNode;
   approvals: readonly PendingApproval[];
 }) {
   const gt = useGT();
@@ -47,6 +54,14 @@ export function WorkReplyNotice({
             : gt`Sending this reply declines ${{ count }} requests.`}
         </div>
       ) : null}
+      {children ? (
+        <div
+          className="px-1 pt-2 pb-1 text-xs work-short:pt-1 work-short:pb-0"
+          data-chat-composer-top-drawer="true"
+        >
+          {children}
+        </div>
+      ) : null}
     </>
   );
 }
@@ -54,11 +69,15 @@ export function WorkReplyNotice({
 export function WorkDestination({
   work,
   mode,
-  providers,
+  active,
+  selections,
+  providers: catalog,
   children,
 }: {
   work: Work;
   mode: RuntimeMode;
+  active: ServerProvider | null;
+  selections: readonly Pick<ServerProvider, "instanceId">[] | null;
   providers: readonly ServerProvider[];
   children: React.ReactNode;
 }) {
@@ -79,11 +98,23 @@ export function WorkDestination({
   const messages = useMessages();
   // The native picker offers the union for a multi-model draft. Name the providers
   // that cannot honor that choice instead of implying it applies to every send.
+  const providers = selections?.length
+    ? catalog.filter((provider) =>
+        selections.some((choice) => choice.instanceId === provider.instanceId),
+      )
+    : active
+      ? [active]
+      : [];
+  const denied = runtimeModeDenial(
+    useManagedPolicy(work.project?.environmentId ?? null),
+    mode,
+    messages,
+  );
   const unsupported = providers.filter(
     (provider) => resolveCompatibleRuntimeMode(mode, provider.supportedRuntimeModes).mode !== mode,
   );
   const notice =
-    work.readOnly || (providers.length && unsupported.length === providers.length)
+    work.readOnly || denied || (providers.length && unsupported.length === providers.length)
       ? null
       : mode === "full-access"
         ? gt`Commands and file edits can run without approval.`
@@ -178,9 +209,11 @@ export function WorkDestination({
           {notice}
         </p>
       ) : null}
-      {unsupported.length ? (
+      {!denied && !work.readOnly && unsupported.length ? (
         <p role="status" className="w-full wrap-anywhere text-warning-foreground">
-          {gt`${{ permission: messages(runtimeModeConfig[mode].label) }} is unavailable for ${{ names: unsupported.map((p) => p.displayName ?? p.instanceId).join(", ") }}. Check permissions before sending.`}
+          {unsupported.every((p) => p.supportedRuntimeModes?.includes("approval-required"))
+            ? gt`${{ names: unsupported.map((p) => p.displayName ?? p.instanceId).join(", ") }} will use ${{ supervised: messages(runtimeModeConfig["approval-required"].label) }} because ${{ permission: messages(runtimeModeConfig[mode].label) }} is unavailable.`
+            : gt`${{ permission: messages(runtimeModeConfig[mode].label) }} is unavailable for ${{ names: unsupported.map((p) => p.displayName ?? p.instanceId).join(", ") }}. Check permissions before sending.`}
         </p>
       ) : null}
     </ComposerSurface.ContextStrip>

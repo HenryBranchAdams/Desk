@@ -193,19 +193,19 @@ export function WorkHandoff({
         }
         const result = await read({
           environmentId: home.environmentId,
-          input: { paths: [expected], statOnly: true },
+          input: { paths: [expected], statOnly: true, creationRoot: root },
         });
         if (!panel.current) return;
         if (!stillCurrent(expected)) {
           setError(gt`The destination changed. Check it again.`);
           return;
         }
-        if (result._tag !== "Success" || result.value.entries.length !== 1) {
-          setError(gt`Can't check this destination. Remove the filename or reconnect.`);
+        if (result._tag === "Success" && result.value.entries[0]) {
+          setError(gt`That file already exists. Choose a new name to protect the original.`);
           return;
         }
-        if (result.value.entries[0]) {
-          setError(gt`That file already exists. Choose a new name to protect the original.`);
+        if (result._tag !== "Success" || !result.value.confirmedMissing) {
+          setError(gt`Can't check this destination. Remove the filename or reconnect.`);
           return;
         }
       }

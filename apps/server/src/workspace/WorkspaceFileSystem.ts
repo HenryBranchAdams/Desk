@@ -260,6 +260,17 @@ export const make = Effect.gen(function* () {
       (requested) => metadataForPath(requested, input.statOnly === true),
       { concurrency: 8 },
     );
+    const [candidate] = input.paths;
+    if (
+      input.statOnly &&
+      input.creationRoot &&
+      candidate &&
+      input.paths.length === 1 &&
+      entries[0] === null &&
+      (yield* confirmMissing(input.creationRoot, candidate))
+    ) {
+      return { entries: [null], confirmedMissing: true as const };
+    }
     const byPath = new Map(paths.map((value, index) => [value, entries[index] ?? null]));
     return { entries: input.paths.map((value) => byPath.get(value) ?? null) };
   });
@@ -572,7 +583,7 @@ export const make = Effect.gen(function* () {
 
   // Resolve existing ancestors and reject dangling links so creation cannot follow symlinks outside root.
   const resolveWriteTarget = Effect.fn("WorkspaceFileSystem.resolveWriteTarget")(function* (
-    input: ProjectWriteFileInput,
+    input: Pick<ProjectWriteFileInput, "cwd" | "relativePath">,
   ) {
     const target = yield* workspacePaths.resolveRelativePathWithinRoot({
       workspaceRoot: input.cwd,
@@ -651,6 +662,33 @@ export const make = Effect.gen(function* () {
     }
     return { relativePath: target.relativePath, realTargetPath };
   });
+
+  // A null metadata entry alone also covers unreadable, unsupported and hidden paths.
+  // Reuse native resolution for a proposed name without opening or creating the file.
+  const confirmMissing = Effect.fn("WorkspaceFileSystem.confirmMissing")(
+    function* (cwd: string, candidate: string) {
+      if (
+        isNetworkPath(cwd) ||
+        isNetworkPath(candidate) ||
+        !path.isAbsolute(cwd) ||
+        !path.isAbsolute(candidate)
+      )
+        return false;
+      yield* knownWorkspaces.assertContains(cwd);
+      const target = yield* resolveWriteTarget({
+        cwd,
+        relativePath: path.relative(cwd, candidate),
+      });
+      if (yield* isServerInternalPath(target.realTargetPath)) return false;
+      return yield* Effect.promise(() =>
+        NodeFSP.lstat(target.realTargetPath).then(
+          () => false,
+          (cause: NodeJS.ErrnoException) => cause.code === "ENOENT",
+        ),
+      );
+    },
+    Effect.orElseSucceed(() => false),
+  );
 
   const writeFile: WorkspaceFileSystem["Service"]["writeFile"] = Effect.fn(
     "WorkspaceFileSystem.writeFile",

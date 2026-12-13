@@ -9,6 +9,10 @@ export const FILESYSTEM_METADATA_BATCH_LIMIT = 64;
 export const FilesystemGetMetadataInput = Schema.Struct({
   /** Include file modification times without opening extensionless files to infer their type. */
   statOnly: Schema.optionalKey(Schema.Literal(true)),
+  /** Check a single proposed filename against the existing workspace path rules. */
+  creationRoot: Schema.optionalKey(
+    NonBlankString.check(Schema.isMaxLength(FILESYSTEM_METADATA_PATH_MAX_LENGTH)),
+  ),
   // Absolute host paths, including ~/; clients must anchor relative paths.
   paths: Schema.Array(
     NonBlankString.check(Schema.isMaxLength(FILESYSTEM_METADATA_PATH_MAX_LENGTH)),
@@ -28,6 +32,8 @@ export type FilesystemEntryMetadata = typeof FilesystemEntryMetadata.Type;
 // Entries follow request order; null means missing, unreadable, or unsupported.
 export const FilesystemGetMetadataResult = Schema.Struct({
   entries: Schema.Array(Schema.NullOr(FilesystemEntryMetadata)),
+  /** Positive evidence of absence only. This is neither a reservation nor permission to write. */
+  confirmedMissing: Schema.optionalKey(Schema.Literal(true)),
 });
 export type FilesystemGetMetadataResult = typeof FilesystemGetMetadataResult.Type;
 

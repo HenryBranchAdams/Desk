@@ -126,6 +126,72 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
         }),
     );
 
+    it.effect(
+      "confirms absence only for one unoccupied workspace destination without creating it",
+      () =>
+        Effect.gen(function* () {
+          const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const cwd = yield* makeTempDir;
+          const outside = yield* makeTempDir;
+          const candidate = path.join(cwd, "Drafts", "January.md");
+          const request = { paths: [candidate], statOnly: true, creationRoot: cwd } as const;
+          expect(yield* service.getMetadata(request)).toEqual({
+            entries: [null],
+            confirmedMissing: true,
+          });
+          expect(yield* fs.exists(path.dirname(candidate))).toBe(false);
+          expect(
+            (yield* service.getMetadata({ paths: [candidate], statOnly: true })).confirmedMissing,
+          ).toBeUndefined();
+          expect(
+            (yield* service.getMetadata({ ...request, paths: [candidate, candidate] }))
+              .confirmedMissing,
+          ).toBeUndefined();
+          for (const target of [
+            path.join(cwd, ".git", "config"),
+            path.join(outside, "outside.md"),
+            "relative.md",
+          ]) {
+            expect(
+              (yield* service.getMetadata({ ...request, paths: [target] })).confirmedMissing,
+            ).toBeUndefined();
+          }
+          yield* writeTextFile(cwd, "Drafts/January.md", "already here");
+          expect((yield* service.getMetadata(request)).confirmedMissing).toBeUndefined();
+          expect(yield* fs.readFileString(candidate)).toBe("already here");
+          expect(
+            (yield* service.getMetadata({ ...request, paths: [path.join(candidate, "inside.md")] }))
+              .confirmedMissing,
+          ).toBeUndefined();
+        }),
+    );
+
+    it.effect.skipIf(!symlinksSupported)(
+      "never endorses a dangling link or an out-of-root creation",
+      () =>
+        Effect.gen(function* () {
+          const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const cwd = yield* makeTempDir;
+          const outside = yield* makeTempDir;
+          const broken = path.join(cwd, "missing");
+          const redirect = path.join(cwd, "redirect");
+          yield* fs.symlink(path.join(cwd, "unknown.md"), broken);
+          yield* fs.symlink(outside, redirect);
+          for (const candidate of [broken, path.join(redirect, "external.md")]) {
+            const result = yield* service.getMetadata({
+              creationRoot: cwd,
+              paths: [candidate],
+              statOnly: true,
+            });
+            expect(result).toEqual({ entries: [null] });
+          }
+        }),
+    );
+
     // A file chip for `file://attacker.test/s/a.ts` in an agent's message sent
     // the Windows user's NTLM credentials to attacker.test as it rendered.
     it.effect("never stats a network path", () =>

@@ -13,7 +13,7 @@ export interface CommandPaletteLinkedThreads {
 }
 
 export interface CommandPaletteOpenDetail {
-  readonly open?: "add-project" | "new-thread-in";
+  readonly open?: "add-project" | "open-folder" | "new-thread-in";
   /** With add-project: the draft the new project is picked for. */
   readonly draftId?: DraftId | null;
   readonly query?: string;
@@ -26,9 +26,10 @@ export function openCommandPalette(detail: CommandPaletteOpenDetail = {}): void 
   if (!isCommandPaletteMounted()) return;
   if (detail.open === "new-thread-in") {
     dispatchCommandPalette({ _tag: "OpenNewThreadIn" });
-  } else if (detail.open === "add-project") {
+  } else if (detail.open === "add-project" || detail.open === "open-folder") {
     dispatchCommandPalette({
       _tag: "OpenAddProject",
+      ...(detail.open === "open-folder" ? { existingOnly: true } : {}),
       ...(detail.draftId ? { draftId: detail.draftId } : {}),
     });
   } else if (detail.query !== undefined) {

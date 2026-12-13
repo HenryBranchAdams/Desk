@@ -194,6 +194,35 @@ async function submitProjectAdd(source: string, input: string, draftId?: DraftId
 
 const environmentId = EnvironmentId.make("local");
 
+it.each([false, true])(
+  "opens only existing folders on the chosen machine (remote %j)",
+  async (remote) => {
+    setup();
+    scopes.hasRemote = remote;
+    await using _screen = await render(<CommandPalette>{null}</CommandPalette>);
+    await act(() => openCommandPalette({ open: "open-folder" }));
+    if (remote) await page.getByText("Build machine", { exact: true }).click();
+    const input = page.getByRole("combobox");
+    const folder = remote ? "/remote/" : "/workspace/";
+    await expect.element(input).toHaveValue(folder);
+    await input.fill(folder + "app");
+    await userEvent.keyboard("{Enter}");
+    expect(scopes.addProject).toHaveBeenCalledWith(
+      expect.objectContaining({
+        environmentId: remote ? "remote" : "local",
+        input: expect.objectContaining({
+          workspaceRoot: folder + "app",
+          createWorkspaceRootIfMissing: false,
+        }),
+      }),
+    );
+    expect(scopes.createNewProject).not.toHaveBeenCalled();
+    expect(scopes.openDraft.mock.calls[0]?.slice(1)).toEqual([
+      { envMode: "local", startFromOrigin: false },
+    ]);
+  },
+);
+
 it.each([
   {
     submits: ["next", "right"],

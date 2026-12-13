@@ -480,12 +480,27 @@ function OpenCommandPaletteDialog(props: {
   const [workspaceFolder] = useState(() =>
     props.openIntent?.kind === "change-workspace-folder" ? props.openIntent.target : null,
   );
+  const [folderPicker] = useState(
+    () => props.openIntent?.kind === "add-project" && props.openIntent.existingOnly === true,
+  );
   // Keyed by palette session: the intent and restored search only seed this
   // mount, and closing must not change what the closing palette shows.
   const [initialSearch] = useState(() => {
     if (props.initialContext) return props.initialContext;
     if (props.openIntent?.kind === "search") {
       return { query: props.openIntent.query, linkedThreadSearch: props.openIntent };
+    }
+    if (
+      folderPicker &&
+      environments.length === 1 &&
+      canCreateProjectInEnvironment(environments[0]?.connection.phase)
+    ) {
+      return {
+        query: getAddProjectInitialQuery(
+          environments[0]?.serverConfig?.settings.addProjectBaseDirectory,
+        ),
+        linkedThreadSearch: null,
+      };
     }
     if (workspaceFolder !== null) {
       const owner = environments.find(
@@ -508,7 +523,7 @@ function OpenCommandPaletteDialog(props: {
   const [searchState, dispatchSearch] = useReducer(reduceCommandPaletteSearchState, null, () => {
     const view = props.initialContext ? null : openIntentView(props.openIntent, messages);
     return view
-      ? { query: "", views: [{ view, parentQuery: "" }] }
+      ? { query: initialSearch.query, views: [{ view, parentQuery: "" }] }
       : createCommandPaletteSearchState(initialSearch.query);
   });
   const { query, views: viewStack } = searchState;
@@ -634,6 +649,8 @@ function OpenCommandPaletteDialog(props: {
     query: deferredQuery,
   });
   const currentView = viewStack.at(-1)?.view ?? null;
+  const existingOnly =
+    folderPicker && viewStack[0]?.view.groups[0]?.value === ADD_PROJECT_ENTRY_GROUP;
   const threadSearchQuery = currentView === null && !isActionsOnly ? deferredQuery : "";
   const [previousThreadSearchQuery, setPreviousThreadSearchQuery] = useState(threadSearchQuery);
   if (previousThreadSearchQuery !== threadSearchQuery) {
@@ -711,6 +728,8 @@ function OpenCommandPaletteDialog(props: {
       addProjectDraftId === null
         ? undefined
         : useComposerDraftStore.getState().getDraftSession(addProjectDraftId)?.group;
+    if (existingOnly)
+      return handleNewThread(projectRef, { envMode: "local", startFromOrigin: false });
     return group ? handleNewThread(projectRef, { group }) : handleNewThread(projectRef);
   };
   const openSyncedProject = async (
@@ -1203,6 +1222,7 @@ function OpenCommandPaletteDialog(props: {
   function handleQueryChange(nextQuery: string, source: EventTarget | null): void {
     browseNavigation.invalidate();
     clearTypedHighlight();
+    if (existingOnly) setWorkspaceFolderError(null);
     if (isRemoteProjectRepositoryStep && nextQuery !== query) {
       cloneLookupGeneration.current += 1;
       setIsRemoteProjectLookingUp(false);
@@ -1412,6 +1432,10 @@ function OpenCommandPaletteDialog(props: {
       );
       return;
     }
+    if (existingOnly) {
+      void startAddProjectBrowse(environmentId);
+      return;
+    }
     setAddProjectEnvironmentId(environmentId);
     setAddProjectCloneFlow(null);
     pushPaletteView({
@@ -1530,6 +1554,7 @@ function OpenCommandPaletteDialog(props: {
       case "choose-environment":
         return addProjectEnvironmentGroups;
       case "choose-source":
+        if (existingOnly) return addProjectEnvironmentGroups;
         return buildAddProjectSourceGroups(
           addProjectEntry.environmentId,
           buildPaletteRemoteSourceReadiness(
@@ -2404,12 +2429,18 @@ function OpenCommandPaletteDialog(props: {
         projectId,
         title: inferProjectTitleFromPath(cwd),
         workspaceRoot: cwd,
-        createWorkspaceRootIfMissing: true,
+        createWorkspaceRootIfMissing: !existingOnly,
         defaultModelSelection: null,
       },
     });
     if (createResult._tag === "Failure") {
       if (!isAtomCommandInterrupted(createResult)) {
+        if (existingOnly && projectOpen.isCurrent()) {
+          setWorkspaceFolderError(
+            gt`Couldn’t open ${{ folder: cwd }}. Check that the folder exists and you have access.`,
+          );
+          return;
+        }
         const error = squashAtomCommandFailure(createResult);
         toastManager.add(
           stackedThreadToast({
@@ -2985,7 +3016,7 @@ function OpenCommandPaletteDialog(props: {
     !isBrowsing && !isRemoteProjectCloneFlow && newProjectFlow === null;
 
   const inputPlaceholder =
-    workspaceFolder !== null
+    workspaceFolder !== null || existingOnly
       ? gt`Choose a workspace folder`
       : newProjectFlow !== null
         ? gt`Project name`
@@ -3020,8 +3051,9 @@ function OpenCommandPaletteDialog(props: {
     (hasTrailingPathSeparator(query) ? !browseResult : exactBrowseEntry === null);
   const useMetaForMod = isMacPlatform(navigator.platform);
   const submitModifierLabel = useMetaForMod ? "\u2318" : "Ctrl";
-  const submitActionLabel =
-    workspaceFolder !== null
+  const submitActionLabel = existingOnly
+    ? gt`Open folder`
+    : workspaceFolder !== null
       ? gt`Use folder`
       : isCloneDestinationStep
         ? willCreateProjectPath
@@ -3639,7 +3671,7 @@ function OpenCommandPaletteDialog(props: {
         />
       ) : null}
       {workspaceFolderError ? (
-        <div role="alert" className="px-4 py-3 text-sm text-destructive">
+        <div role="alert" className="px-4 py-3 text-sm wrap-anywhere text-destructive">
           {workspaceFolderError}
         </div>
       ) : null}

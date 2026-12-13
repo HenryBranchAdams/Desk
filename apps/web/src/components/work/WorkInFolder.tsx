@@ -125,7 +125,7 @@ export function WorkInFolder({
       !canCreateProjectInEnvironment(env.connection.phase) ||
       !readEnvironmentScope(primary, AuthOrchestrationOperateScope)
     ) {
-      openCommandPalette({ open: "add-project" });
+      openCommandPalette({ open: "open-folder" });
       return null;
     }
     const path = await api.dialogs.pickFolder();
@@ -142,7 +142,7 @@ export function WorkInFolder({
     );
     if (existing) {
       if (existing.archivedAt != null || existing.isScratch)
-        return openCommandPalette({ open: "add-project" });
+        return openCommandPalette({ open: "open-folder" });
       work.toggle(folderKey(folder), true);
       await work.coordinate(projectFolder(existing));
       return;

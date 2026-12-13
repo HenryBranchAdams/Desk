@@ -31,6 +31,10 @@ describe("reduceCommandPaletteUiState", () => {
       openIntent: { kind: "add-project" },
       session: 3,
     });
+    state = reduceCommandPaletteUiState(state, { _tag: "OpenAddProject", existingOnly: true });
+    expect(state.openIntent).toEqual({ kind: "add-project", existingOnly: true });
+    state = reduceCommandPaletteUiState(state, { _tag: "OpenAddProject" });
+    expect(state.openIntent).toEqual({ kind: "add-project" });
   });
 });
 

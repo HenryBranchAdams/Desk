@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { useStableCallback } from "~/hooks/useStableCallback";
+import { selectSelectedRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import { isCommandPaletteOpen } from "~/commandPaletteBus";
 import { type CommandHandlers, registerCommands, registerMenuAction } from "~/shortcuts/dispatcher";
 import type { Work } from "./WorkContext";
@@ -43,9 +44,20 @@ export function useWorkCommands(work: Work, blocked: boolean) {
           !isCommandPaletteOpen() &&
           !event.getModifierState("AltGraph") &&
           !(
-            event.target instanceof Element && event.target.closest('[role="dialog"],[role="menu"]')
+            event.target instanceof Element &&
+            event.target.closest('[role="dialog"],[role="menu"],[data-side-chat-pane]')
           ),
-        context: () => ({ workActive: true }),
+        context: () => {
+          // The dispatcher treats the whole right panel as a browser preview. A
+          // read-only workpaper belongs to the current task. Keep webviews isolated.
+          const surface = selectSelectedRightPanelSurface(
+            useRightPanelStore.getState().byThreadKey,
+            current().activeRef,
+          );
+          return surface?.kind === "file"
+            ? { workActive: true, previewFocus: false }
+            : { workActive: true };
+        },
       }),
     );
     return () => {

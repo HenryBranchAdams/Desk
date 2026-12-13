@@ -1656,6 +1656,7 @@ it.effect(
       const threadId = yield* addRolledBackRecoveryCandidate("link-files");
       const first = (yield* store.getThreadRecords(threadId, ["runs"])).runs[0]!;
       const now = first.requestedAt;
+      const later = DateTime.add(now, { minutes: 2 });
       const runId = RunId.make("run:link-files");
       const nodeId = NodeId.make("node:link-files");
       const base = { threadId, runId, nodeId, driver, occurredAt: now };
@@ -1686,7 +1687,8 @@ it.effect(
           role: "assistant",
           streaming: false,
           createdAt: now,
-          updatedAt: now,
+          // Closing a run also restamps the earlier message.
+          updatedAt: later,
           attachments: [],
           text:
             "See [source](ledger%20data.csv) and [web](https://example.com)." + " Tail".repeat(400),
@@ -1843,7 +1845,6 @@ it.effect(
         },
       ]);
 
-      const later = DateTime.add(now, { minutes: 2 });
       yield* store.apply({
         ...base,
         occurredAt: later,

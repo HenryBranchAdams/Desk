@@ -5,7 +5,11 @@ import { fileDisplayName } from "@t3tools/shared/path";
 import { useQuietThreadShells } from "~/state/entities";
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
-import { formatDayAwareTimestamp, formatRelativeTimeLabel } from "~/timestampFormat";
+import {
+  formatDayAwareTimestamp,
+  formatFullTimestamp,
+  formatRelativeTimeLabel,
+} from "~/timestampFormat";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Button } from "../ui/button";
@@ -159,10 +163,18 @@ function Files({
         const parent = fileBreadcrumbParent(path);
         const openFile = state === "recorded" || state === "source" || state === "changed";
         const date = modifiedAt === undefined ? null : new Date(modifiedAt).toISOString();
+        // A saved edit and the recommendation can fall in the same displayed minute.
+        const timestamp =
+          state === "changed" &&
+          observedAt !== null &&
+          modifiedAt !== undefined &&
+          modifiedAt - observedAt < 60_000
+            ? formatFullTimestamp
+            : formatDayAwareTimestamp;
         const time =
           observedAt === null || state !== "changed"
             ? null
-            : formatDayAwareTimestamp(new Date(observedAt).toISOString(), format);
+            : timestamp(new Date(observedAt).toISOString(), format);
         return (
           <li
             key={JSON.stringify([task.thread.id, absolute, !!file.change])}
@@ -206,7 +218,7 @@ function Files({
                 </span>
                 {date && (openFile || state === "unconfirmed") ? (
                   <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                    {gt`Modified ${{ time: formatDayAwareTimestamp(date, format) }}`}
+                    {gt`Modified ${{ time: timestamp(date, format) }}`}
                     {time
                       ? " · " + (file.change ? gt`Run finished ${{ time }}` : gt`Reply ${{ time }}`)
                       : null}

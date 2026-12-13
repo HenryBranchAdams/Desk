@@ -113,15 +113,16 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     }
   }
   // An agent can cite evidence, wait for an answer and then just say "Thanks".
-  // Keep the time of the recommendation, even if a later response ends the run.
+  // T3 restamps updated_at on every message when the run closes. Only created_at
+  // preserves the time a recommendation first appeared before an answer.
   // With a single run the thread/date index can win for ordering and scan old messages.
   const runIds = runs.map((run) => run.run_id);
   const replies = yield* sql<{
     readonly run_id: RunId;
     readonly text: string;
-    readonly updated_at: string;
+    readonly created_at: string;
   }>`
-    SELECT r.run_id, substr(json_extract(m.payload_json, '$.text'), 1, 8192) AS text, m.updated_at
+    SELECT r.run_id, substr(json_extract(m.payload_json, '$.text'), 1, 8192) AS text, m.created_at
     FROM orchestration_v2_projection_runs r
     CROSS JOIN orchestration_v2_projection_messages m INDEXED BY orchestration_v2_projection_messages_run_idx
     WHERE r.run_id IN ${sql.in(runIds)}
@@ -176,7 +177,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       }
     }
     for (const reply of messages)
-      collect(reply.text, reply === latest ? undefined : reply.updated_at);
+      collect(reply.text, reply === latest ? undefined : reply.created_at);
     collect(run.prompt);
     const records = byRun.get(run.run_id) ?? [];
     const summary = summarizeChanges(records);
@@ -198,7 +199,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       status: run.status,
       requestedAt: DateTime.makeUnsafe(run.requested_at),
       completedAt: run.completed_at ? DateTime.makeUnsafe(run.completed_at) : null,
-      replyAt: latest ? DateTime.makeUnsafe(latest.updated_at) : null,
+      replyAt: latest ? DateTime.makeUnsafe(latest.created_at) : null,
       references,
       ...(earlierCitations.length ? { earlierCitations } : {}),
       ...summary,

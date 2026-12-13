@@ -7,6 +7,7 @@ import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import {
   formatDayAwareTimestamp,
+  resolveHour12,
   formatFullTimestamp,
   formatRelativeTimeLabel,
 } from "~/timestampFormat";
@@ -27,7 +28,7 @@ import { newActivity, type AssessedFile, type Task } from "./workActivity";
 import type { Work } from "./WorkContext";
 import { FileGlyph } from "./WorkFiles";
 import { taskAppearance, useLabels } from "./WorkTask";
-import { byLocation, needsReview, openTask, useFileLabel } from "./WorkReviewControls";
+import { byLocation, fileGroups, needsReview, openTask, useFileLabel } from "./WorkReviewControls";
 
 export type Report = "updates" | "files" | "decisions";
 const rowClass =
@@ -144,6 +145,32 @@ function Tasks({
   );
 }
 
+function FileHeading({ file, label }: { file: AssessedFile; label: string }) {
+  const parent = fileBreadcrumbParent(file.path);
+  return (
+    <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+      <span className="min-w-0 font-medium wrap-anywhere">
+        {parent ? (
+          <span className="text-muted-foreground">
+            {parent.normalize("NFC")} / <wbr />
+          </span>
+        ) : null}
+        {fileDisplayName(file.path)}
+      </span>
+      <span
+        className={cn(
+          "text-xs text-muted-foreground",
+          (needsReview(file) || file.state === "declined" || file.state === "failed") &&
+            "font-medium text-warning-foreground",
+          file.state === "recorded" && "text-(--work-ink)",
+        )}
+      >
+        {label}
+      </span>
+    </span>
+  );
+}
+
 function Files({
   work,
   files,
@@ -156,77 +183,107 @@ function Files({
   const label = useFileLabel(work.reviewState.checking);
   const format = useClientSettings((s) => s.timestampFormat);
   const gt = useGT();
+  const groups = fileGroups(files);
   return (
-    <Section title={title} count={files.length}>
-      {files.map((file) => {
-        const { task, path, absolute, modifiedAt, state, observedAt } = file;
-        const parent = fileBreadcrumbParent(path);
+    <Section title={title} count={groups.length}>
+      {groups.map((group) => {
+        const file = group[0];
+        const { task, path, absolute, modifiedAt, state } = file;
         const openFile = state === "recorded" || state === "source" || state === "changed";
+        const multiple = group.length > 1;
         const date = modifiedAt === undefined ? null : new Date(modifiedAt).toISOString();
         // A saved edit and the recommendation can fall in the same displayed minute.
-        const timestamp =
+        const precise =
           state === "changed" &&
-          observedAt !== null &&
           modifiedAt !== undefined &&
-          modifiedAt - observedAt < 60_000
-            ? formatFullTimestamp
-            : formatDayAwareTimestamp;
-        const time =
-          observedAt === null || state !== "changed"
-            ? null
-            : timestamp(new Date(observedAt).toISOString(), format);
+          group.some(({ observedAt }) => observedAt !== null && modifiedAt - observedAt < 60_000);
+        const timestamp = (iso: string) => {
+          if (!precise) return formatDayAwareTimestamp(iso, format);
+          const value = new Date(iso);
+          return value.toDateString() === new Date().toDateString()
+            ? value.toLocaleTimeString(undefined, { hour12: resolveHour12(format) })
+            : formatFullTimestamp(iso, format);
+        };
+        const project = work.projectLabel(task.project);
+        const modified =
+          date && (openFile || state === "unconfirmed")
+            ? gt`Modified ${{ time: timestamp(date) }}`
+            : null;
         return (
           <li
             key={JSON.stringify([task.thread.id, absolute, !!file.change])}
-            className="flex items-start gap-1"
+            className={multiple ? "py-1.5" : undefined}
           >
-            <button
-              type="button"
-              className={rowClass}
-              aria-description={absolute}
-              onClick={() => openTask(work, task, openFile ? path : undefined)}
-            >
-              <FileGlyph path={path} />
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                  <span className="min-w-0 font-medium wrap-anywhere">
-                    {parent ? (
-                      <span className="text-muted-foreground">
-                        {parent.normalize("NFC")} / <wbr />
+            {group.map((entry, index) => {
+              const { thread } = entry.task;
+              const time =
+                entry.observedAt === null || state !== "changed"
+                  ? null
+                  : timestamp(new Date(entry.observedAt).toISOString());
+              const origin =
+                time && (entry.change ? gt`Run finished ${{ time }}` : gt`Reply ${{ time }}`);
+              return (
+                <button
+                  type="button"
+                  key={thread.id}
+                  className={cn(
+                    rowClass,
+                    multiple && "py-1.5 [&>svg:first-child]:mt-0.5 [&>svg:first-child]:self-start",
+                    index > 0 && "pl-9",
+                  )}
+                  aria-description={absolute}
+                  onClick={() => openTask(work, entry.task, openFile ? entry.path : undefined)}
+                >
+                  {index === 0 ? <FileGlyph path={path} /> : null}
+                  <span className="min-w-0 flex-1">
+                    {index === 0 ? (
+                      <>
+                        <FileHeading file={file} label={label(file)} />
+                        {multiple ? (
+                          <span className="mt-0.5 mb-1 block text-xs text-muted-foreground tabular-nums wrap-anywhere">
+                            {project}
+                            {modified ? (
+                              <span className="inline-block">{" · " + modified}</span>
+                            ) : null}
+                          </span>
+                        ) : null}
+                      </>
+                    ) : null}
+                    <span
+                      className={cn(
+                        "flex flex-wrap items-baseline justify-between gap-x-3 text-(length:--work-label) wrap-anywhere",
+                        !multiple && "mt-0.5 text-muted-foreground",
+                      )}
+                    >
+                      <span className="line-clamp-2">
+                        {multiple ? null : project + " · "}
+                        {matchesThread(thread, work.briefing?.ref) ? (
+                          <T>Coordinator</T>
+                        ) : (
+                          thread.title
+                        )}
+                      </span>
+                      {multiple && origin ? (
+                        <span className="text-xs text-muted-foreground tabular-nums max-sm:basis-full">
+                          {origin}
+                        </span>
+                      ) : null}
+                    </span>
+                    {!multiple && modified ? (
+                      <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
+                        {[modified, origin].filter(Boolean).join(" · ")}
                       </span>
                     ) : null}
-                    {fileDisplayName(path)}
                   </span>
-                  <span
+                  <ArrowUpRightIcon
                     className={cn(
-                      "text-xs text-muted-foreground",
-                      (needsReview(file) || file.state === "declined" || file.state === "failed") &&
-                        "font-medium text-warning-foreground",
-                      file.state === "recorded" && "text-(--work-ink)",
+                      "size-4 shrink-0 text-muted-foreground group-hover:text-(--work-ink)",
+                      multiple && index === 0 && "self-end mb-0.5",
                     )}
-                  >
-                    {label(file)}
-                  </span>
-                </span>
-                <span className="mt-0.5 line-clamp-2 wrap-anywhere text-(length:--work-label) text-muted-foreground">
-                  {work.projectLabel(task.project)} ·{" "}
-                  {matchesThread(task.thread, work.briefing?.ref) ? (
-                    <T>Coordinator</T>
-                  ) : (
-                    task.thread.title
-                  )}
-                </span>
-                {date && (openFile || state === "unconfirmed") ? (
-                  <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
-                    {gt`Modified ${{ time: timestamp(date, format) }}`}
-                    {time
-                      ? " · " + (file.change ? gt`Run finished ${{ time }}` : gt`Reply ${{ time }}`)
-                      : null}
-                  </span>
-                ) : null}
-              </span>
-              <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground group-hover:text-(--work-ink)" />
-            </button>
+                  />
+                </button>
+              );
+            })}
           </li>
         );
       })}

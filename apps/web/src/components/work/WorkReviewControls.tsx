@@ -1,3 +1,4 @@
+import { groupBy } from "effect/Array";
 import { useQuietThreadProjection } from "~/state/entities";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { T, useGT } from "gt-react";
@@ -168,6 +169,21 @@ export function byLocation(files: readonly AssessedFile[], perTask = false) {
   return [...entries.values()];
 }
 
+/** Keep every affected task reachable without repeating a shared warning for each one. */
+export function fileGroups(files: readonly AssessedFile[]) {
+  return Object.values(
+    groupBy(files, (file) =>
+      JSON.stringify([
+        file.task.project.id,
+        normalizeProjectPathForComparison(file.absolute),
+        file.state,
+        !!file.change,
+        needsReview(file) ? null : file.task.thread.id,
+      ]),
+    ),
+  );
+}
+
 export function useFileLabel(checking: boolean) {
   const gt = useGT();
   const labels = {
@@ -202,6 +218,7 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
     ),
     true,
   );
+  const groups = fileGroups(warnings);
   const first = warnings[0];
   if (!first) return null;
   const parent = fileBreadcrumbParent(first.path);
@@ -232,7 +249,7 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
           {parent ? fileDisplayName(parent) + " / " : null}
           {fileDisplayName(first.path)}
         </span>
-        {warnings.length > 1 ? <span className="tabular-nums"> +{warnings.length - 1}</span> : null}
+        {groups.length > 1 ? <span className="tabular-nums"> +{groups.length - 1}</span> : null}
         <ArrowUpRightIcon className="ml-1 inline size-3.5" />
       </button>
     </div>

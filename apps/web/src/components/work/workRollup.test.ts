@@ -416,6 +416,36 @@ describe("Work activity", () => {
     ).toEqual(["unconfirmed", "changed"]);
   });
 
+  it("keeps a citation available during follow-up, using the most recent reply for that file", () => {
+    const record = (references: string[]) =>
+      fileRecords(
+        [first],
+        new Map([
+          [
+            first.thread.id,
+            [
+              {
+                ...report,
+                runId: RunId.make("next"),
+                references,
+                changes: [],
+                replyAt: DateTime.makeUnsafe(now),
+              },
+              report,
+            ],
+          ],
+        ]),
+      );
+    expect(assessFiles(record([]), stats).map((file) => file.state)).toEqual([
+      "changed",
+      "recorded",
+    ]);
+    expect(assessFiles(record(["Statement.csv"]), stats).map((file) => file.state)).toEqual([
+      "source",
+      "recorded",
+    ]);
+  });
+
   it("never counts rejected, interrupted, incomplete or reversed edits even if a matching file exists", () => {
     expect(assess({ declined: true })).toEqual(["changed", "declined"]);
     expect(assess({ incomplete: true })).toEqual(["changed", "unconfirmed"]);

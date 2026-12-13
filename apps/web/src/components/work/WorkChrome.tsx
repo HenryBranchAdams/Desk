@@ -48,7 +48,7 @@ import { useSidebar } from "../ui/sidebar";
 import type { PendingApproval } from "../../session-logic";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { ComposerSurface } from "../chat/ComposerSurface";
-import { NextDecision, CatchUp } from "./WorkReviewControls";
+import { NextDecision, CatchUp, EvidenceWarning } from "./WorkReviewControls";
 import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkBoard";
 import { useWorkEnvironments } from "./useWorkEnvironments";
@@ -597,22 +597,32 @@ export function WorkReaderControls({
 
 // The editor placeholder vanishes on the first keystroke. Keep the effect of sending
 // visible for exactly the requests the native typing guard has revealed.
-export function WorkReplyNotice({ approvals }: { approvals: readonly PendingApproval[] }) {
+export function WorkReplyNotice({
+  work,
+  approvals,
+}: {
+  work: Work;
+  approvals: readonly PendingApproval[];
+}) {
   const gt = useGT();
   const first = approvals[0];
   const targets = first?.supportsFeedback ? [first] : approvals;
   const count = targets.filter((item) => item.responseCapability === "live").length;
-  if (!count) return null;
   return (
-    <div
-      role="status"
-      className="flex items-start gap-1.5 px-4 pt-3 text-(length:--work-label) font-medium text-warning-foreground work-short:pt-1.5 work-short:text-xs"
-    >
-      <CircleSlashIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
-      {count === 1
-        ? gt`Sending this reply declines the request.`
-        : gt`Sending this reply declines ${{ count }} requests.`}
-    </div>
+    <>
+      <EvidenceWarning work={work} compact />
+      {count ? (
+        <div
+          role="status"
+          className="flex items-start gap-1.5 px-4 pt-3 text-(length:--work-label) font-medium text-warning-foreground work-short:pt-1.5 work-short:text-xs"
+        >
+          <CircleSlashIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+          {count === 1
+            ? gt`Sending this reply declines the request.`
+            : gt`Sending this reply declines ${{ count }} requests.`}
+        </div>
+      ) : null}
+    </>
   );
 }
 

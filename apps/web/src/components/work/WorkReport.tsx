@@ -1,6 +1,7 @@
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, RotateCwIcon } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
+import { useQuietThreadShells } from "~/state/entities";
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { formatDayAwareTimestamp, formatRelativeTimeLabel } from "~/timestampFormat";
@@ -53,6 +54,8 @@ function Tasks({ work, tasks, title }: { work: Work; tasks: readonly Task[]; tit
       {tasks.map((task) => {
         const { project, thread, status } = task;
         if (!status) return null;
+        const time =
+          status.section === "working" ? (thread.latestRun?.startedAt ?? status.when) : status.when;
         const { Icon, declined, tone } = taskAppearance(work, thread, status);
         const output = work.reviewState.files.find(
           (file) =>
@@ -79,8 +82,8 @@ function Tasks({ work, tasks, title }: { work: Work; tasks: readonly Task[]; tit
                       {declined ? <T>Action declined</T> : labels[status.reason]}
                     </span>
                   </span>
-                  <time dateTime={status.when} className="shrink-0 tabular-nums">
-                    {formatRelativeTimeLabel(status.when, undefined, messages)}
+                  <time dateTime={time} className="shrink-0 tabular-nums">
+                    {formatRelativeTimeLabel(time, undefined, messages)}
                   </time>
                 </span>
                 <span className="mt-0.5 block font-medium wrap-anywhere">{thread.title}</span>
@@ -186,7 +189,17 @@ function CatchUp({ work, queue }: { work: Work; queue: boolean }) {
   const other = tasks.filter(
     (task) => !matchesThread(task.thread, work.briefing?.ref) && task.status?.priority !== 0,
   );
-  const unseen = other.filter(hasNewActivity);
+  // Quiet shells intentionally lag visit marks to keep the rest of the app still while reading.
+  // Only this open report needs the live per-task watermarks.
+  const live = useQuietThreadShells(!queue);
+  const visits = new Map(
+    live
+      .filter((thread) => thread.environmentId === work.home?.environmentId)
+      .map((thread) => [thread.id, thread]),
+  );
+  const unseen = other.filter((task) =>
+    hasNewActivity({ ...task, thread: visits.get(task.thread.id) ?? task.thread }),
+  );
   const failed = other.filter((task) => task.status?.section === "attention");
   const done = unseen.filter((task) => task.status?.section === "done");
   const running = unseen.filter((task) => task.status?.section === "working");
@@ -211,7 +224,7 @@ function CatchUp({ work, queue }: { work: Work; queue: boolean }) {
           <T>No new updates in the visible tasks.</T>
         </p>
       ) : null}
-      {other.some((task) => task.thread.lastVisitedAt === undefined) ? (
+      {other.some((task) => visits.get(task.thread.id)?.lastVisitedAt === undefined) ? (
         <p className="text-sm text-muted-foreground">
           <T>Visit history is unavailable for some tasks.</T>
         </p>

@@ -123,7 +123,6 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
     const seen = new Set<string>();
     for (const run of activity.get(thread.id) ?? []) {
       if (run.status === "rolled_back") continue;
-      const latest = thread.latestRun?.runId === run.runId;
       function add(name: string, change: FileRecord["change"]) {
         const observed = change ? run.completedAt : run.replyAt;
         if (isNetworkPath(name) || /[\0-\x1f]/.test(name)) return;
@@ -143,7 +142,7 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
           observedAt: observed ? DateTime.toEpochMillis(observed) : null,
         });
       }
-      if (latest) for (const ref of run.references) add(ref, null);
+      for (const ref of run.references) add(ref, null);
       for (const change of run.changes) add(change.path, change);
     }
   }

@@ -110,7 +110,7 @@ export function useFileLabels() {
   };
 }
 
-export function EvidenceWarning({ work }: { work: Work }) {
+export function EvidenceWarning({ work, compact = false }: { work: Work; compact?: boolean }) {
   const labels = useFileLabels();
   const warnings = byLocation(
     work.reviewState.files.filter(
@@ -122,10 +122,14 @@ export function EvidenceWarning({ work }: { work: Work }) {
   if (!first) return null;
   return (
     <div
-      className="mt-3 flex min-w-0 items-start gap-2 text-sm text-warning-foreground"
+      className={
+        compact
+          ? "flex min-w-0 items-start gap-1.5 px-4 pt-3 text-(length:--work-label) text-warning-foreground work-short:pt-1.5 work-short:text-xs"
+          : "mt-3 flex min-w-0 items-start gap-2 text-sm text-warning-foreground"
+      }
       role="status"
     >
-      <TriangleAlertIcon className="mt-1 size-4 shrink-0" />
+      <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
       <button
         type="button"
         className="min-w-0 rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
@@ -137,7 +141,11 @@ export function EvidenceWarning({ work }: { work: Work }) {
         }
       >
         <span>{labels[first.state]} · </span>
-        <span className="wrap-anywhere">{fileDisplayName(first.path)}</span>
+        <span
+          className={compact ? "inline-block max-w-[65%] truncate align-bottom" : "wrap-anywhere"}
+        >
+          {fileDisplayName(first.path)}
+        </span>
         {warnings.length > 1 ? <span className="tabular-nums"> +{warnings.length - 1}</span> : null}
         <ArrowUpRightIcon className="ml-1 inline size-3.5" />
       </button>

@@ -779,7 +779,7 @@ export function WorkSummary({ work }: { work: Work }) {
       >
         {title}
       </WorkHeadline>
-      <EvidenceWarning work={work} />
+      {!thread ? <EvidenceWarning work={work} /> : null}
       {coordinator &&
       work.live &&
       !work.partial &&

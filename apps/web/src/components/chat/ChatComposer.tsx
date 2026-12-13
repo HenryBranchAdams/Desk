@@ -4612,9 +4612,14 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               composerProviderState.composerSurfaceClassName,
             )}
           >
-            {work && hasMessageToSend && !activePendingProgress && pendingApprovals.length ? (
+            {work?.thread ? (
               <work.ui.ReplyNotice
-                approvals={pendingApprovals.filter((item) => !heldRequestIds.has(item.requestId))}
+                work={work}
+                approvals={
+                  hasMessageToSend && !activePendingProgress
+                    ? pendingApprovals.filter((item) => !heldRequestIds.has(item.requestId))
+                    : []
+                }
               />
             ) : null}
             {work && question ? (

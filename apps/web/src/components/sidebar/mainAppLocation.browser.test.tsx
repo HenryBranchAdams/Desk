@@ -1,3 +1,4 @@
+import { EnvironmentId } from "@t3tools/contracts";
 import type { AnyRouter } from "@tanstack/react-router";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { userEvent } from "vite-plus/test/browser";
@@ -79,6 +80,26 @@ describe("main app return location", () => {
     await settled(router, router.navigate({ href: "/settings/general" }));
     await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
     await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
+  });
+
+  it("restores the Work folder when closing Settings recreates the previous history entry", async () => {
+    await using screen = await render(<ReturnControls />, { router: "/" });
+    const router = screen.router!;
+    using _tracking = { [Symbol.dispose]: startMainAppLocationTracking(router) };
+    const work = {
+      view: "home",
+      home: { environmentId: EnvironmentId.make("environment-one"), path: "/Clients/Review" },
+    } as const;
+
+    await settled(router, router.navigate({ href: THREAD_PATH, state: { work } }));
+    await settled(router, router.navigate({ href: "/settings/general" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close modal" }));
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe(THREAD_PATH));
+    expect(router.state.location.state.work).toEqual(work);
+
+    router.history.back();
+    await vi.waitFor(() => expect(router.state.location.pathname).toBe("/"));
+    expect(router.state.location.state.work).toBeUndefined();
   });
 
   it("leaves no stop on Settings for history back after it closes", async () => {

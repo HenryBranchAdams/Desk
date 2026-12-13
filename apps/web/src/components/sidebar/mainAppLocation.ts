@@ -1,4 +1,4 @@
-import { useNavigate, useRouter, type AnyRouter } from "@tanstack/react-router";
+import { useNavigate, useRouter, type AnyRouter, type HistoryState } from "@tanstack/react-router";
 
 import { GUEST_PAGE_PATH } from "../../guestPage";
 import { withoutAssistantCitationHash } from "../../lib/assistantCitationNavigation";
@@ -36,7 +36,7 @@ export function isShellLessPage(pathname: string) {
 }
 
 let mainAppHref: string | null = null;
-let appModalReturnHref: string | null = null;
+let appModalReturn: { href: string; state?: Pick<HistoryState, "work"> } | null = null;
 let appModalReturnHistoryIndex: number | null = null;
 let appModalReturnThreadTarget: ThreadRouteTarget | null = null;
 let initialHistoryIndex = 0;
@@ -76,7 +76,10 @@ export function startMainAppLocationTracking(router: AnyRouter): () => void {
     if (isShellLessPage(pathname)) return;
     appModalEntryKeys = [];
     const href = withoutAssistantCitationHash(router.state.location.href);
-    appModalReturnHref = href;
+    // A Work folder and a focused task can share a URL. Recreate only this view's state,
+    // never a stale history key, index, or one-shot navigation command.
+    const { work } = router.state.location.state;
+    appModalReturn = work ? { href, state: { work } } : { href };
     // Only an entry that is exactly the return location can be stepped back to.
     appModalReturnHistoryIndex =
       href === router.state.location.href ? router.state.location.state.__TSR_index : null;
@@ -105,6 +108,10 @@ export function getAppModalReturnThreadTarget() {
   return appModalReturnThreadTarget;
 }
 
+export function getAppModalReturnWork() {
+  return appModalReturn?.state?.work;
+}
+
 export function useNavigateToMainApp() {
   const navigate = useNavigate();
   return () => navigate({ href: mainAppHref ?? "/" });
@@ -115,13 +122,13 @@ export function useCloseAppModal() {
   const navigate = useNavigate();
   const router = useRouter();
   return () => {
-    const href = appModalReturnHref ?? mainAppHref ?? "/";
+    const target = appModalReturn ?? { href: mainAppHref ?? "/" };
     const returnIndex = appModalReturnHistoryIndex ?? Number.NaN;
     const steps = router.state.location.state.__TSR_index - returnIndex;
     // Written as a negated comparison so a missing (NaN) history index also falls back to
     // client navigation.
     if (!(returnIndex >= initialHistoryIndex && steps > 0))
-      return navigate({ href, replace: true });
+      return navigate({ ...target, replace: true });
     // Stepping back past this document's first entry reloads the page, so return to that entry
     // itself: the modal stays a forward stop rather than becoming a duplicate back stop.
     if (returnIndex === initialHistoryIndex) {
@@ -132,7 +139,7 @@ export function useCloseAppModal() {
     // modal's entries from forward history, and reusing the old entry avoids a duplicate stop.
     const unsubscribe = router.history.subscribe(() => {
       unsubscribe();
-      void navigate({ href });
+      void navigate(target);
     });
     router.history.go(-(steps + 1));
   };

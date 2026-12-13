@@ -33,6 +33,7 @@ import { readUnloadedThreadCount } from "~/state/olderSettledShelf";
 import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentShellStatus } from "~/state/shell";
 import { buildThreadRouteParams } from "~/threadRoutes";
+import { getAppModalReturnWork } from "../sidebar/mainAppLocation";
 import { useSnoozeWakeClock } from "../Sidebar.logic";
 import { useSidebarMobile } from "../ui/sidebar";
 import {
@@ -80,14 +81,15 @@ function useWorkNavigation(enabled: boolean) {
 
   const { setOpenMobile } = useSidebarMobile();
   const newThread = useNewThreadHandler();
-  const { shownTarget } = useShownThreadRouteTarget();
+  const { shownTarget, modalOpen } = useShownThreadRouteTarget();
   // While loading, matches still refer to the previous page. Once committed, use the new
   // history entry immediately, including the first render after draft promotion.
-  const location = useRouterState({
+  const routed = useRouterState({
     select: (state) =>
       (state.isLoading && state.resolvedLocation ? state.resolvedLocation : state.location).state
         .work,
   });
+  const location = modalOpen ? getAppModalReturnWork() : routed;
   const draftId = enabled && shownTarget?.kind === "draft" ? shownTarget.draftId : null;
   const draft = useComposerDraftStore((store) => draftId && store.getDraftSession(draftId));
   const redirect = useComposerDraftStore(

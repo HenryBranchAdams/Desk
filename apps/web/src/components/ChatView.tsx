@@ -1239,7 +1239,7 @@ export default function ChatView(props: ChatViewProps) {
     .settings.defaultRuntimeMode;
   const runtimeMode =
     composerRuntimeMode ??
-    (isServerThread ? activeThread?.runtimeMode : undefined) ??
+    (isServerThread ? activeThread?.runtimeMode : work ? "approval-required" : undefined) ??
     defaultRuntimeMode;
   const isLocalDraftThread = !isServerThread && localDraftThread !== undefined;
   const canCheckoutPullRequestIntoThread = canWriteSourceControl && isLocalDraftThread;

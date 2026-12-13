@@ -63,6 +63,7 @@ const testState = vi.hoisted(() => {
     setLogicalProjectDraftThreadId: vi.fn(),
     setModelSelection: vi.fn(),
     setPrompt: vi.fn(),
+    setRuntimeMode: vi.fn(),
   };
 
   return {
@@ -80,6 +81,7 @@ const testState = vi.hoisted(() => {
       draftSession = { ...draftSession, environmentId: "environment-primary" };
     },
     draftStore,
+    interfaceMode: "code",
     get projectFileRead() {
       return projectFileRead;
     },
@@ -135,6 +137,8 @@ const testState = vi.hoisted(() => {
       router.navigate.mockClear();
       draftStore.setDraftThreadContext.mockClear();
       draftStore.setLogicalProjectDraftThreadId.mockClear();
+      testState.interfaceMode = "code";
+      draftStore.setRuntimeMode.mockClear();
       draftStore.setPrompt.mockClear();
       draftStore.applyStickyState.mockClear();
       draftStore.setModelSelection.mockClear();
@@ -280,7 +284,9 @@ vi.mock("../uiStateStore", () => ({
   legacyProjectCwdPreferenceKey: () => "remote-project",
   useUiStateStore: () => [],
 }));
-vi.mock("./useSettings", () => ({ getClientSettings: () => ({}) }));
+vi.mock("./useSettings", () => ({
+  getClientSettings: () => ({ interfaceMode: testState.interfaceMode }),
+}));
 
 import { readPendingWorkspaceDefault } from "../lib/draftWorkspaceDefaults";
 import { resolveDefaultProjectRef, useNewThreadHandler } from "./useHandleNewThread";
@@ -337,6 +343,7 @@ describe("useNewThreadHandler", () => {
     async ({ draftKey, target }) => {
       testState.reset(null);
       testState.openEmptyDraft("draft-open");
+      if (draftKey) testState.interfaceMode = "work";
 
       const opened = await useNewThreadHandler()(
         { environmentId: "environment-ssh", projectId: "project-remote" } as never,
@@ -350,6 +357,10 @@ describe("useNewThreadHandler", () => {
       expect(testState.draftStore.setPrompt.mock.calls).toEqual([[target, "Read the playbook. "]]);
       const context = testState.draftStore.setLogicalProjectDraftThreadId.mock.lastCall?.[3];
       expect(context?.environmentSelection).toBe(draftKey ? "manual" : undefined);
+      expect(context?.runtimeMode).toBe(draftKey ? "approval-required" : "full-access");
+      expect(testState.draftStore.setRuntimeMode.mock.calls).toEqual(
+        draftKey ? [[target, "approval-required"]] : [],
+      );
     },
   );
 });

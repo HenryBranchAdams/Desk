@@ -125,7 +125,8 @@ export function createNewThreadHandler(router: AnyRouter) {
     },
   ): Promise<{ draftId: DraftId; threadId: ThreadId } | null> => {
     const projects = readProjects();
-    const projectGroupingSettings = selectProjectGroupingSettings(getClientSettings());
+    const client = getClientSettings();
+    const projectGroupingSettings = selectProjectGroupingSettings(client);
     // Read at call time; status pushes replace the config map and would recreate every sidebar handler.
     const environmentServerConfigs = appAtomRegistry.get(environmentServerConfigsAtom);
     const targetServerSettings =
@@ -415,6 +416,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     const draftId = newDraftId();
+    const supervised = client.interfaceMode === "work";
     const threadId = newThreadId();
     const createdAt = new Date().toISOString();
     return (async () => {
@@ -431,11 +433,13 @@ export function createNewThreadHandler(router: AnyRouter) {
         ...(options?.envMode !== undefined || options?.startFromOrigin !== undefined
           ? { workspaceExplicit: true }
           : {}),
-        runtimeMode: defaultRuntimeMode,
+        runtimeMode: supervised ? "approval-required" : defaultRuntimeMode,
         ...(carryInteractionMode ? { interactionMode: carryInteractionMode } : {}),
         ...(group ? { group } : {}),
       });
       applyStickyState(draftId);
+      // The composer reads its own override. Pin it before navigation, even if the user returns in Code.
+      if (supervised) useComposerDraftStore.getState().setRuntimeMode(draftId, "approval-required");
       const modelSelectionOverride = resolveModelSelectionOverride(draftId);
       if (modelSelectionOverride) {
         setModelSelection(draftId, modelSelectionOverride, { replaceOptions: true });

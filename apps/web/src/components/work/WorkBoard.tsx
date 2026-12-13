@@ -448,7 +448,13 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
   );
 }
 
+function visibleCount(count: number, partial: boolean) {
+  if (!partial) return count;
+  return count ? count + "+" : "?";
+}
+
 export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
+  const gt = useGT();
   if (sheet && !work.sheet) return null;
   if (!work.coordinator) return <Evidence work={work} sheet={sheet} />;
   if (
@@ -460,23 +466,40 @@ export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
     !work.overview?.ownRequest
   )
     return null;
+  const { decisions, files, limited, checking, unavailable } = work.reviewState;
+  const outputs = files.filter((file) => file.state === "recorded").length;
+  const partial = gt`Only part of this folder could be checked.`;
+  const incomplete = work.partial || limited;
+  const availability = checking
+    ? gt`Checking files…`
+    : unavailable
+      ? gt`File checks are unavailable on this connection.`
+      : incomplete
+        ? partial
+        : undefined;
   return (
     <WorkPanelFrame work={work} sheet={sheet}>
       <div className="flex flex-wrap items-center justify-between border-b bg-(--work-rail) px-4 py-1.5">
-        <Button variant="ghost" size="sm" onClick={() => work.openReport("decisions")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-description={work.partial ? partial : undefined}
+          onClick={() => work.openReport("decisions")}
+        >
           <T>Decision queue</T>
           <span className="text-xs text-warning-foreground tabular-nums">
-            {work.reviewState.decisions.length}
+            {visibleCount(decisions.length, !!work.partial)}
           </span>
         </Button>
-        <Button variant="ghost" size="sm" onClick={() => work.openReport("files")}>
+        <Button
+          variant="ghost"
+          size="sm"
+          aria-description={availability}
+          onClick={() => work.openReport("files")}
+        >
           <T>Deliverables</T>
           <span className="text-xs text-muted-foreground tabular-nums">
-            {work.reviewState.checking
-              ? "…"
-              : work.reviewState.unavailable
-                ? "?"
-                : work.reviewState.files.filter((file) => file.state === "recorded").length}
+            {checking ? "…" : unavailable ? "?" : visibleCount(outputs, incomplete)}
           </span>
         </Button>
       </div>

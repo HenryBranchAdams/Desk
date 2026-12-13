@@ -276,13 +276,15 @@ export function FileChangeNotice() {
         </button>
       </div>
     );
-  if (!reviewState.checking && !reviewState.unavailable) return null;
+  if (!reviewState.checking && !reviewState.unavailable && !reviewState.limited) return null;
   return (
     <p role="status" className="text-sm text-muted-foreground">
       {reviewState.checking ? (
         <T>Checking files…</T>
-      ) : (
+      ) : reviewState.unavailable ? (
         <T>File checks are unavailable on this connection.</T>
+      ) : (
+        <T>Only part of this folder could be checked.</T>
       )}
     </p>
   );

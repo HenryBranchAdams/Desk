@@ -19,7 +19,7 @@ import {
   DialogFooter,
 } from "../ui/dialog";
 import { matchesThread } from "./workRollup";
-import { hasNewActivity, type AssessedFile, type Task } from "./workActivity";
+import { newActivity, type AssessedFile, type Task } from "./workActivity";
 import type { Work } from "./WorkContext";
 import { FileGlyph } from "./WorkFiles";
 import { taskAppearance, useLabels } from "./WorkTask";
@@ -31,10 +31,12 @@ const rowClass =
 function Section({
   title,
   count,
+  toggle,
   children,
 }: {
   title: string;
   count: number;
+  toggle?: React.ReactNode;
   children: React.ReactNode;
 }) {
   if (!count) return null;
@@ -42,23 +44,54 @@ function Section({
     <section className="mb-4 last:mb-1">
       <h3 className="sticky top-0 z-1 flex items-baseline justify-between gap-2 border-b bg-popover py-2 text-sm font-semibold">
         {title}
-        <span className="text-xs font-normal text-muted-foreground tabular-nums">{count}</span>
+        <span className="ml-auto text-xs font-normal text-muted-foreground tabular-nums">
+          {count}
+        </span>
+        {toggle}
       </h3>
       <ul className="-mx-2 divide-y divide-border/60">{children}</ul>
     </section>
   );
 }
 
-function Tasks({ work, tasks, title }: { work: Work; tasks: readonly Task[]; title: string }) {
+function Tasks({
+  work,
+  tasks,
+  title,
+  preview = false,
+}: {
+  work: Work;
+  tasks: readonly Task[];
+  title: string;
+  preview?: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const collapsible = preview && tasks.length > 4;
+  const visible = collapsible && !expanded ? tasks.slice(0, 2) : tasks;
   const labels = useLabels();
   const messages = useMessages();
   return (
-    <Section title={title} count={tasks.length}>
-      {tasks.map((task) => {
+    <Section
+      title={title}
+      count={tasks.length}
+      toggle={
+        collapsible ? (
+          <Button
+            size="xs"
+            variant="ghost"
+            aria-description={title}
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            {expanded ? <T>Show fewer</T> : <T>Show all</T>}
+          </Button>
+        ) : null
+      }
+    >
+      {visible.map((task) => {
         const { project, thread, status } = task;
         if (!status) return null;
-        const time =
-          status.section === "working" ? (thread.latestRun?.startedAt ?? status.when) : status.when;
+        const time = status.when;
         const { Icon, warning, tone, output, excerpt } = taskAppearance(work, thread, status);
         return (
           <li key={thread.id}>
@@ -198,14 +231,7 @@ function CatchUp({ work, queue }: { work: Work; queue: boolean }) {
   // Quiet shells intentionally lag visit marks to keep the rest of the app still while reading.
   // Only this open report needs the live per-task watermarks.
   const live = useQuietThreadShells(!queue);
-  const visits = new Map(
-    live
-      .filter((thread) => thread.environmentId === work.home?.environmentId)
-      .map((thread) => [thread.id, thread]),
-  );
-  const unseen = other.filter((task) =>
-    hasNewActivity({ ...task, thread: visits.get(task.thread.id) ?? task.thread }),
-  );
+  const unseen = newActivity(other, live);
   const failed = tasks.filter(
     (task) => task.status?.section === "attention" && task.status.priority !== 0,
   );
@@ -225,14 +251,14 @@ function CatchUp({ work, queue }: { work: Work; queue: boolean }) {
       <Files work={work} title={gt`Check before acting`} files={stale} />
       <Tasks work={work} tasks={decisions} title={gt`Decisions waiting`} />
       <Tasks work={work} tasks={failed} title={gt`Needs attention`} />
-      <Tasks work={work} tasks={done} title={gt`Finished since your visit`} />
-      <Tasks work={work} tasks={running} title={gt`Started working`} />
+      <Tasks preview work={work} tasks={done} title={gt`Finished since your visit`} />
+      <Tasks preview work={work} tasks={running} title={gt`Started working`} />
       {!stale.length && !decisions.length && !failed.length && !done.length && !running.length ? (
         <p className="py-4 text-sm">
           <T>No new updates in the visible tasks.</T>
         </p>
       ) : null}
-      {other.some((task) => visits.get(task.thread.id)?.lastVisitedAt === undefined) ? (
+      {other.some((task) => task.thread.lastVisitedAt === undefined) ? (
         <p className="text-sm text-muted-foreground">
           <T>Visit history is unavailable for some tasks.</T>
         </p>

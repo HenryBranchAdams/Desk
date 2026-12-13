@@ -305,6 +305,39 @@ describe("Work updates", () => {
     expect(references.filter((item) => item.project === owners)).toHaveLength(3);
   });
 
+  it("keeps an active row stable and reserves space for results and changed evidence", () => {
+    const list = [owners, bank, data, close].flatMap((owner) =>
+      Array.from({ length: 3 }, (_, i) =>
+        task(
+          owner,
+          `${owner.id}-${i}`,
+          i === 0
+            ? { latestRun: run("completed", owner === bank ? earlier : now) }
+            : {
+                latestRun: { ...run("running", null), startedAt: i === 1 ? earlier : now },
+                updatedAt: i === 1 ? now : earlier,
+              },
+        ),
+      ),
+    );
+    const overview = rollup(streams(list), projectFolder(close));
+    expect(overview.rows[0]?.tasks[0]?.thread.id.endsWith("-2")).toBe(true);
+    const flagged = ThreadId.make(`${bank.id}-0`);
+    const selected = briefingTasks(overview.rows, new Set([flagged]));
+    expect(selected).toHaveLength(8);
+    expect(selected[0]?.thread.id).toBe(flagged);
+    expect(selected.filter((item) => item.status?.section === "done")).toHaveLength(4);
+  });
+
+  it("includes an unseen result and a warning even with newer results in the same project", () => {
+    const list = Array.from({ length: 8 }, (_, i) =>
+      task(data, `receipt-${i}`, { latestRun: run("completed", i < 5 ? now : earlier) }),
+    );
+    const { rows } = rollup(streams(list), projectFolder(close));
+    const result = briefingTasks(rows, new Set([list[7]!.id]), new Set([list[6]!.id]));
+    expect(result.map(({ thread }) => thread.id)).toEqual(["receipt-7", "receipt-6", "receipt-0"]);
+  });
+
   it("places genuine requests ahead of recovery and keeps a read failure actionable", () => {
     const list = streams([
       task(bank, "failed", {

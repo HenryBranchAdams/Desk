@@ -1,4 +1,6 @@
 import { fileBreadcrumbParent } from "../files/filePath";
+import { readThreadShells } from "~/state/entities";
+import { newActivity } from "./workActivity";
 import { latestActivity } from "./WorkTask";
 import {
   selectSelectedRightPanelSurface,
@@ -24,7 +26,7 @@ import { WorkPath } from "./WorkPath";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
-import { CatchUp, Delegate } from "./WorkReviewControls";
+import { CatchUp, Delegate, needsReview } from "./WorkReviewControls";
 import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkSummary";
 import type { Work } from "./WorkContext";
@@ -48,12 +50,20 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
   if (work.view !== "home" || !home || !overview || work.readOnly) return null;
   const destinations = work.projects.filter((p) => contains(home, projectFolder(p)));
   const brief = () => {
-    const tasks = briefingTasks(overview.rows).map(({ project, thread }) => {
+    const review = new Set(
+      work.reviewState.files.filter(needsReview).map((file) => file.task.thread.id),
+    );
+    const unread = new Set(
+      newActivity(work.reviewState.tasks, readThreadShells()).map((task) => task.thread.id),
+    );
+    const tasks = briefingTasks(overview.rows, review, unread).map(({ project, thread }) => {
       const files = (latestActivity(work, thread)?.references ?? [])
         .flatMap((file) => {
           const root = thread.worktreePath ?? project.workspaceRoot;
           const path = localSource(file, root);
-          return path ? [serializeComposerFileLink(path)] : [];
+          return path
+            ? [serializeComposerFileLink(workspaceRelativeFilePath(path, work.fileRoot) ?? path)]
+            : [];
         })
         .slice(0, 2);
       const folder = workspaceRelativeFilePath(project.workspaceRoot, home.path);
@@ -78,7 +88,7 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
       });
     const relative = workspaceRelativeFilePath(home.path, work.fileRoot);
     const scope = relative && relative !== "." ? relative : (work.scopeName ?? home.path);
-    const prompt = gt`Brief me on ${{ scope }} and its subfolders. What needs me and why? Link the task and source. Separate facts from recommendations. Verify dependencies and deadlines. Flag gaps. Only read and report.`;
+    const prompt = gt`Brief me on ${{ scope }} and its subfolders. What needs me and why? Link the task and source. Separate facts from recommendations. Check sources for changes, deadlines and dependencies. Flag gaps. Only read and report.`;
     const coverage = work.partial
       ? gt`Some tasks are unavailable. Check the current state of these selected references.`
       : tasks.length < overview.total
@@ -88,7 +98,7 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
       [
         prompt,
         ...(work.partial || tasks.length || sources.length
-          ? ["", ...tasks, ...sources.map(serializeComposerFileLink), "", coverage]
+          ? [coverage, "", ...tasks, ...sources.map(serializeComposerFileLink)]
           : []),
       ].join("\n") + "\n";
     appendRequest(composer.current, text);

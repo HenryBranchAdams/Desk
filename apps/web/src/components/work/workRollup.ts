@@ -11,7 +11,7 @@ import type {
 import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 import { effectiveSnoozed, hasQueuedTurnStart } from "@t3tools/client-runtime/state/thread-settled";
 import { resolveThreadListStatus } from "@t3tools/client-runtime/state/thread-status";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 import { threadTitleTextFromPrompt } from "@t3tools/client-runtime/operations";
 import { truncate } from "@t3tools/shared/String";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
@@ -222,9 +222,14 @@ function classify(thread: EnvironmentThreadShell, now: string) {
       priority: 1,
     } as const;
   }
+  // A streaming chunk moves updatedAt. The run's start keeps its row under the pointer.
+  const activeSince =
+    thread.latestRun && !thread.latestRun.completedAt
+      ? (thread.latestRun.startedAt ?? thread.latestRun.requestedAt ?? thread.updatedAt)
+      : thread.updatedAt;
   if (status === "connecting" || status === "reconnecting" || status === "offline") {
     // Native connection status follows active runs. Losing a host creates no new decisions.
-    return { section: "working", reason: status, when: thread.updatedAt, priority: 2 } as const;
+    return { section: "working", reason: status, when: activeSince, priority: 2 } as const;
   }
   const waiting =
     backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks) ||
@@ -240,7 +245,7 @@ function classify(thread: EnvironmentThreadShell, now: string) {
     return {
       section: "working",
       reason: waiting ? "waiting" : "working",
-      when: thread.updatedAt,
+      when: activeSince,
       priority: 2,
     } as const;
   }
@@ -277,12 +282,41 @@ function compareTasks(a: WorkTask, b: WorkTask) {
   return a.status?.section === "attention" ? byTime : -byTime;
 }
 
-/** Bound the editable prompt without letting one project's finished work displace other requests. */
-export function briefingTasks(rows: readonly Workstream[]) {
-  return rows
-    .flatMap(({ project, tasks }) => tasks.slice(0, 3).map((task) => ({ ...task, project })))
-    .sort(compareTasks)
-    .slice(0, 8);
+/** Give requests and doubtful evidence first claim on a small, visible set of links.
+ * Share the remaining space between outcomes and active runs. */
+export function briefingTasks(
+  rows: readonly Workstream[],
+  review?: ReadonlySet<ThreadId>,
+  unread?: ReadonlySet<ThreadId>,
+) {
+  const limit = 8;
+  const rank = ({ status, thread }: WorkTask) =>
+    status?.section === "attention"
+      ? status.priority
+      : review?.has(thread.id)
+        ? 2
+        : unread?.has(thread.id) && status?.section === "done"
+          ? 3
+          : 4;
+  const order = (a: WorkTask, b: WorkTask) => rank(a) - rank(b) || compareTasks(a, b);
+  const candidates = rows
+    .flatMap(({ project, tasks }) =>
+      (review || unread ? tasks.toSorted(order) : tasks)
+        .slice(0, 3)
+        .map((task) => ({ ...task, project })),
+    )
+    .sort(order);
+  const urgent: typeof candidates = [];
+  const finished: typeof candidates = [];
+  const active: typeof candidates = [];
+  for (const item of candidates) {
+    if (item.status?.section === "attention" || review?.has(item.thread.id)) urgent.push(item);
+    else if (item.status?.section === "done") finished.push(item);
+    else active.push(item);
+  }
+  const slots = Math.max(0, limit - urgent.length);
+  const size = Math.max(slots - active.length, Math.ceil(slots / 2));
+  return [...urgent, ...finished.slice(0, size), ...active].slice(0, limit);
 }
 
 /** A briefing is a snapshot. Only surface subsequent events with their own timestamp.

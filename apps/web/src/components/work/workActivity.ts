@@ -86,6 +86,19 @@ export function activityScope({ home, activeRef, streams }: Navigation) {
   );
 }
 
+/** Visit marks intentionally bypass the quiet shells used for live navigation. */
+export function newActivity(tasks: readonly Task[], shells: readonly Task["thread"][]) {
+  const environment = tasks[0]?.thread.environmentId;
+  const visits = new Map(
+    shells
+      .filter((thread) => thread.environmentId === environment)
+      .map((thread) => [thread.id, thread]),
+  );
+  return tasks.filter((task) =>
+    hasNewActivity({ ...task, thread: visits.get(task.thread.id) ?? task.thread }),
+  );
+}
+
 export function hasNewActivity({ status, thread }: Task) {
   if (!status || thread.lastVisitedAt === undefined) return false;
   if (status.section === "done" || status.reason === "failed") {

@@ -13,6 +13,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
+import { truncate } from "@t3tools/shared/String";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { useEffect, useId, useRef } from "react";
@@ -98,7 +99,11 @@ function resultExcerpt(thread: WorkTask["thread"]) {
   const reply = readRecentReply(thread);
   if (!reply) return null;
   const excerpt = reply.slice(0, splitsSurrogatePair(reply, 480) ? 479 : 480);
-  return markdownPlainText(excerpt) || null;
+  // Line clamping does not shorten the accessible name. A link cut by the parse
+  // limit can also leave a partial URL in the plain text. Keep just its label.
+  const text = markdownPlainText(excerpt).replace(/\[([^[\]]*)\]\([^)]*$/u, "$1…");
+  const short = truncate(text, 160);
+  return short === text ? short || null : short.replace(/\s+\S{1,20}\.\.\.$/u, "…");
 }
 
 function TaskDetail({

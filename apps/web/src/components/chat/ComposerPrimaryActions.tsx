@@ -1,11 +1,4 @@
-import {
-  memo,
-  useEffect,
-  useState,
-  type MouseEventHandler,
-  type PointerEventHandler,
-  type ReactNode,
-} from "react";
+import { memo, useEffect, useState, type MouseEventHandler, type ReactNode } from "react";
 import { msg, useGT, useMessages } from "gt-react";
 import {
   CheckIcon,
@@ -104,7 +97,9 @@ const STOP_LANDED_CLICK_GUARD_MS = 500;
 const messageActionPillClassName =
   "inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-message-action font-medium text-base text-message-action-foreground shadow-xs shadow-message-action/24 outline-none hover:bg-message-action-hover focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-64 disabled:shadow-none sm:text-sm";
 
-const preventPointerFocus: PointerEventHandler<HTMLElement> = (event) => {
+// Prevent the focus transfer, not the touch itself. Canceling pointerdown can
+// suppress the subsequent click on Send or Stop in touch WebKit.
+const preventPointerFocus: MouseEventHandler<HTMLElement> = (event) => {
   event.preventDefault();
 };
 
@@ -170,7 +165,7 @@ function StopGenerationButton({
             "work:border work:border-input work:bg-transparent work:text-muted-foreground work:shadow-none work:inset-shadow-none work:hover:border-error work:hover:bg-error-surface work:hover:text-error-foreground work:focus-visible:ring-2 work:focus-visible:ring-inset work:focus-visible:ring-ring",
             insidePendingAction ? "size-8 sm:size-7 work:rounded-md" : "size-8 sm:h-8 sm:w-8",
           )}
-          onPointerDown={preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
+          onMouseDown={preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
           disabled={!canOperateThread || isStopDisabled}
           onClick={() => {
             if (!canOperateThread || isStopDisabled) return;
@@ -285,7 +280,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
   const formattingLocale = useFormattingLocale();
   const [stopPhase, setStopPhase] = useStopPhase({ runId, canInterrupt, canOperateThread });
   const pointerFocusProps = preserveComposerFocusOnPointerDown
-    ? { onPointerDown: preventPointerFocus }
+    ? { onMouseDown: preventPointerFocus }
     : undefined;
   const environmentIdentificationMode = useEnvironmentIdentificationMode();
   const shortcutModifiers = useShortcutModifierState();

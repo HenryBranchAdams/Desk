@@ -35,6 +35,32 @@ function setup() {
   } satisfies ComponentProps<typeof ComposerPrimaryActions>;
 }
 
+it.each(["Stop generation", "Submit message"] as const)(
+  "keeps the editor focused without canceling touch activation of %s",
+  async (label) => {
+    const stopping = label === "Stop generation";
+    const props = setup();
+    await using screen = await render(
+      <ComposerPrimaryActions
+        {...props}
+        isRunning={stopping}
+        canInterrupt={stopping}
+        hasSendableContent={!stopping}
+        preserveComposerFocusOnPointerDown
+      />,
+    );
+    const button = screen.getByRole("button", { name: label }).element() as HTMLButtonElement;
+    const options = { bubbles: true, cancelable: true };
+    const touch = new PointerEvent("pointerdown", { ...options, pointerType: "touch" });
+    const focus = new MouseEvent("mousedown", options);
+    // WebKit can discard the click entirely if the touch pointerdown is canceled.
+    expect(button.dispatchEvent(touch)).toBe(true);
+    expect(button.dispatchEvent(focus)).toBe(false);
+    await act(() => button.click());
+    expect(stopping ? props.onInterrupt : props.onSubmitMessage).toHaveBeenCalledTimes(1);
+  },
+);
+
 it.each(["resume", "draft", "question"] as const)(
   "keeps repeat Stop clicks from reaching the action that replaces it (%s)",
   async (mode) => {

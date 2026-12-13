@@ -49,7 +49,12 @@ function declinedAction(work: Work, thread: WorkTask["thread"], detail?: ThreadS
   );
 }
 
-export function taskResult(work: Work, thread: WorkTask["thread"], detail?: ThreadStructure) {
+export function taskResult(
+  work: Work,
+  thread: WorkTask["thread"],
+  detail?: ThreadStructure,
+  limit?: number,
+) {
   const run = latestActivity(work, thread);
   const files = run
     ? (work.reviewState.byThread[thread.id]?.filter((file) => file.run.runId === run.runId) ?? [])
@@ -62,7 +67,9 @@ export function taskResult(work: Work, thread: WorkTask["thread"], detail?: Thre
   const recorded = files.filter((file) => file.state === "recorded");
   const output = recorded[0];
   const excerpt =
-    !warning && run?.replyExcerpt && !run.changes.length ? resultExcerpt(run.replyExcerpt) : null;
+    !warning && run?.replyExcerpt && !run.changes.length
+      ? resultExcerpt(run.replyExcerpt, limit)
+      : null;
   const sources = !warning && !output ? files.filter((file) => file.state === "source") : [];
   return {
     warning,
@@ -163,11 +170,11 @@ export function useLabels() {
   };
 }
 
-function resultExcerpt(excerpt: string) {
+function resultExcerpt(excerpt: string, length = 160) {
   // Line clamping does not shorten the accessible name. A link cut by the parse
   // limit can also leave a partial URL in the plain text. Keep just its label.
   const text = markdownPlainText(excerpt).replace(/\[([^[\]]*)\]\([^)]*$/u, "$1…");
-  const short = truncate(text, 160);
+  const short = truncate(text, length);
   return short === text ? short || null : short.replace(/\s+\S{1,20}\.\.\.$/u, "…");
 }
 

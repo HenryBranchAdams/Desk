@@ -204,7 +204,11 @@ export function CatchUp({ work, compact = false }: { work: Work; compact?: boole
   if (!work.overview?.total && !work.overview?.ownRequest) return null;
   return (
     <Button
-      variant={compact || work.thread ? "ghost" : "default"}
+      variant={
+        compact || work.thread || (work.assigned && !work.overview?.counts.attention)
+          ? "ghost"
+          : "default"
+      }
       size="sm"
       aria-label={gt`Catch me up`}
       title={gt`Catch me up`}

@@ -3,7 +3,7 @@ import { ArrowUpRightIcon } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { cn } from "~/lib/utils";
 import type { Work } from "./WorkContext";
-import { useLabels, taskAppearance, TaskCounts } from "./WorkTask";
+import { useLabels, taskAppearance, taskResult, TaskCounts } from "./WorkTask";
 import { briefingTasks, sinceBriefing } from "./workRollup";
 import type { Task } from "./workActivity";
 
@@ -108,6 +108,32 @@ export function WorkQueue({ work }: { work: Work }) {
     !work.thread && !counts.attention
       ? work.reviewState.tasks.filter((task) => task.status?.section === "done").slice(0, 2)
       : [];
+  const only = work.overview.total === 1 && !work.overview.ownRequest && latest[0];
+  const reply = only && taskResult(work, only.thread, undefined, 360).excerpt;
+  if (only && reply) {
+    return (
+      <div className="mt-4">
+        <h2 className="mb-2 flex items-baseline gap-2 text-(length:--work-label) text-muted-foreground">
+          <span className="shrink-0 font-medium">
+            <T>Agent reply</T>
+          </span>
+          <span aria-hidden>·</span>
+          <button
+            type="button"
+            className="flex min-w-0 items-center gap-1.5 rounded-sm hover:text-(--work-ink) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            aria-description={only.project.workspaceRoot}
+            onClick={() => work.focus(only.thread)}
+          >
+            <span className="truncate">{only.thread.title}</span>
+            <ArrowUpRightIcon className="size-3.5 shrink-0" />
+          </button>
+        </h2>
+        <blockquote className="line-clamp-8 max-w-prose text-(length:--work-text) leading-6 text-pretty wrap-anywhere select-text">
+          {reply}
+        </blockquote>
+      </div>
+    );
+  }
   const remaining = briefingTasks(rows)
     .slice(1)
     .filter((task) => task.status?.section === "attention")

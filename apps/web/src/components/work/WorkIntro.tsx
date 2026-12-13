@@ -348,6 +348,22 @@ export function WorkIntro({ work, composer }: WorkProps) {
     <div className="space-y-4">
       <WorkSummary work={work} />
       <div className="flex flex-wrap items-center gap-2">
+        {assigned ? (
+          <Button
+            className="max-w-full @lg:max-w-1/2"
+            size="sm"
+            variant={work.overview?.counts.attention ? "ghost" : "default"}
+            aria-label={gt`Open assignment`}
+            aria-description={assigned.title}
+            onClick={() => work.focus(assigned)}
+          >
+            <ArrowUpRightIcon />
+            <T>Open assignment</T>
+            {work.overview?.total !== 1 ? (
+              <span className="truncate font-normal opacity-85">{assigned.title}</span>
+            ) : null}
+          </Button>
+        ) : null}
         <CatchUp work={work} />
         <BriefActions work={work} composer={composer} />
         {pinned.length ? (
@@ -366,20 +382,6 @@ export function WorkIntro({ work, composer }: WorkProps) {
           </Menu>
         ) : null}
       </div>
-      {assigned ? (
-        <Button
-          className="max-w-full"
-          size="sm"
-          variant="ghost"
-          aria-label={gt`Open assignment`}
-          aria-description={assigned.title}
-          onClick={() => work.focus(assigned)}
-        >
-          <ArrowUpRightIcon />
-          <T>Open assignment</T>
-          <span className="truncate font-normal text-muted-foreground">{assigned.title}</span>
-        </Button>
-      ) : null}
     </div>
   );
 }

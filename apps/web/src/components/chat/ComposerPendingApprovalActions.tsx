@@ -110,6 +110,7 @@ export const ComposerPendingApprovalActions = memo(function ComposerPendingAppro
                 size={size === "sm" ? "icon-sm" : "icon"}
                 variant="outline"
                 aria-label={gt`More approval options`}
+                aria-describedby={describedBy}
               />
             }
           >

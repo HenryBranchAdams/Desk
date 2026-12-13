@@ -97,7 +97,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
         ) : (
           <ApprovalText
             text={approval.detail || m(presentation.label)}
-            label={m(presentation.detailLabel)}
+            {...(file ? {} : { label: m(presentation.detailLabel) })}
             renderText={file ? display?.renderPath : undefined}
             {...(approval.requestKind === "command"
               ? {}

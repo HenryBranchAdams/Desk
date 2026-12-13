@@ -73,27 +73,43 @@ function resultExcerpt(thread: WorkTask["thread"]) {
   return markdownPlainText(excerpt) || null;
 }
 
-function TaskDetail({ task, primary = false }: { task: WorkTask; primary?: boolean }) {
+function TaskDetail({ task, time }: { task: WorkTask; time?: React.ReactNode }) {
   const labels = useLabels();
   const status = task.status;
   if (!status) return null;
-  if (status.section === "done" && hasDeclinedAction(task.thread)) {
+  const done = status.section === "done";
+  const declined = done && hasDeclinedAction(task.thread);
+  const result = done && !declined ? resultExcerpt(task.thread) : null;
+  if (result) {
     return (
-      <span className="mt-1 block text-xs text-warning-foreground">
-        <T>Action declined</T>
+      <span className="mt-1 line-clamp-2 text-xs leading-4.5 wrap-anywhere text-muted-foreground">
+        {time ? (
+          <>
+            {time}
+            <span aria-hidden> · </span>
+          </>
+        ) : null}
+        {result}
       </span>
     );
   }
-  const excerpt = status.section === "done" ? resultExcerpt(task.thread) : null;
-  if (primary && !excerpt && status.section === status.reason) return null;
+  const reason = declined ? (
+    <T>Action declined</T>
+  ) : status.section === status.reason ? null : (
+    labels[status.reason]
+  );
+  if (!reason && !time) return null;
   return (
-    <span
-      className={cn(
-        "mt-1 line-clamp-2 text-xs leading-4.5 wrap-anywhere",
-        status.section === "attention" ? "text-warning-foreground" : "text-muted-foreground",
-      )}
-    >
-      {excerpt || labels[status.reason]}
+    <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs leading-4.5 text-muted-foreground">
+      {reason ? (
+        <span
+          className={cn((declined || status.section === "attention") && "text-warning-foreground")}
+        >
+          {reason}
+        </span>
+      ) : null}
+      {time && reason ? <span aria-hidden>·</span> : null}
+      {time}
     </span>
   );
 }
@@ -106,108 +122,132 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
   const { project, tasks } = row;
   const key = JSON.stringify([work.home?.environmentId, work.home?.path, project.id]);
   const open = work.expanded.has(key);
-  const toggle = () => work.toggle(key, !open);
   const [first, ...rest] = tasks;
   if (!first?.status) return null;
   const label = work.projectLabel(project);
-  const { when, section, reason } = first.status;
-  const groupedReason = rest.length > 0 && reason !== section;
-  return (
-    <li className="py-1.5">
-      <div className="rounded-md hover:bg-foreground/4">
+  const { when } = first.status;
+  const updated = (
+    <time
+      dateTime={when}
+      className="shrink-0 text-xs font-normal text-muted-foreground tabular-nums"
+    >
+      {formatRelativeTimeLabel(when, undefined, messages)}
+    </time>
+  );
+  const name = (
+    <SharedTooltipTrigger
+      label={project.workspaceRoot}
+      className="max-w-sm break-all"
+      render={
+        <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-(--work-tracking)" />
+      }
+    >
+      {label}
+    </SharedTooltipTrigger>
+  );
+
+  if (!rest.length) {
+    return (
+      <li className="py-1.5">
         <button
+          data-work-row
           type="button"
           onClick={() => work.focus(first.thread)}
-          className="block w-full rounded-md px-3 pt-2 pb-1.5 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          aria-description={
-            groupedReason ? labels[reason] + " · " + project.workspaceRoot : project.workspaceRoot
-          }
+          className="block w-full rounded-md px-3 py-2 text-left hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-description={project.workspaceRoot}
         >
           <span className="flex items-baseline gap-3">
-            <SharedTooltipTrigger
-              label={project.workspaceRoot}
-              className="max-w-sm break-all"
-              render={
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-(--work-tracking)" />
-              }
-            >
-              {label}
-            </SharedTooltipTrigger>
-            <time dateTime={when} className="shrink-0 text-xs text-muted-foreground tabular-nums">
-              {formatRelativeTimeLabel(when, undefined, messages)}
-            </time>
+            {name}
+            {updated}
           </span>
-          <span className="mt-1 line-clamp-2 text-(length:--work-label) leading-5 wrap-anywhere text-foreground/80">
+          <span className="mt-1 line-clamp-2 text-(length:--work-label) leading-5 wrap-anywhere text-foreground/85">
             {first.thread.title}
           </span>
-          {groupedReason ? null : <TaskDetail task={first} primary />}
+          <TaskDetail task={first} />
         </button>
-        {rest.length > 0 ? (
-          <button
-            type="button"
-            aria-expanded={open}
-            aria-label={gt`Tasks in ${{ label }}`}
-            aria-describedby={describedBy}
-            onClick={toggle}
-            className="flex min-h-7 w-full items-center gap-x-2 rounded-md px-3 pb-1 text-xs font-medium hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <span
-              id={describedBy}
-              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-left"
-            >
-              {groupedReason ? <span className={tones[section]}>{labels[reason]}</span> : null}
-              {sections.map((section) => {
-                const count = rest.filter((task) => task.status?.section === section).length;
-                if (!count) return null;
-                const Icon = icons[section];
-                return (
-                  <span key={section} className={cn("flex items-center gap-1.5", tones[section])}>
-                    <Icon className="size-3.5" />
-                    {section === "working"
-                      ? gt`${{ count }} working`
-                      : section === "done"
-                        ? gt`${{ count }} done`
-                        : count === 1
-                          ? gt`1 more needs you`
-                          : gt`${{ count }} more need you`}
-                  </span>
-                );
-              })}
-            </span>
-            <ChevronRightIcon
-              className={cn(
-                "ml-auto size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform",
-                open && "rotate-90",
-              )}
-            />
-          </button>
-        ) : null}
-      </div>
-      {open ? (
-        <ul className="mt-0.5 ml-3 border-l border-foreground/15 pl-1">
-          {rest.map((task) => (
-            <li key={task.thread.id}>
+      </li>
+    );
+  }
+
+  return (
+    <li className="py-2" data-work-group>
+      <button
+        data-work-row
+        type="button"
+        aria-expanded={open}
+        aria-label={gt`Tasks in ${{ label }}`}
+        aria-describedby={describedBy}
+        onClick={() => work.toggle(key, !open)}
+        className="flex min-h-8 w-full items-center gap-1.5 rounded-md px-3 py-1 text-left hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+      >
+        {name}
+        <span
+          id={describedBy}
+          className="flex max-w-1/2 flex-wrap justify-end gap-x-2 gap-y-1 text-xs font-medium"
+        >
+          {sections.map((section) => {
+            const others = rest.filter((task) => task.status?.section === section).length;
+            if (!others) return null;
+            const count =
+              section !== "attention" && first.status?.section === section ? others + 1 : others;
+            const Icon = icons[section];
+            return (
+              <span key={section} className={cn("flex items-center gap-1.5", tones[section])}>
+                <Icon className="size-3.5 shrink-0" />
+                {section === "working"
+                  ? gt`${{ count }} working`
+                  : section === "done"
+                    ? gt`${{ count }} done`
+                    : count === 1
+                      ? gt`1 more needs you`
+                      : gt`${{ count }} more need you`}
+              </span>
+            );
+          })}
+        </span>
+        <ChevronRightIcon
+          className={cn(
+            "size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform",
+            open && "rotate-90",
+          )}
+        />
+      </button>
+      <ul>
+        {(open ? tasks : [first]).map((task) => {
+          const { status, thread } = task;
+          if (!status) return null;
+          const Icon = icons[status.section];
+          return (
+            <li key={thread.id}>
               <button
                 type="button"
-                onClick={() => work.focus(task.thread)}
-                className="flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                data-work-row
+                aria-description={labels[status.reason] + " · " + project.workspaceRoot}
+                onClick={() => work.focus(thread)}
+                className="flex w-full items-start gap-2 rounded-md px-3 py-1.5 text-left hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
+                <span className="sr-only">{label} </span>
+                <Icon
+                  aria-hidden
+                  className={cn("mt-0.5 size-3.5 shrink-0", tones[status.section])}
+                />
                 <span className="min-w-0 flex-1">
-                  <span className="line-clamp-3 text-(length:--work-label) leading-5 text-pretty wrap-anywhere text-foreground/85">
-                    {task.thread.title}
+                  <span className="line-clamp-2 text-(length:--work-label) leading-5 text-pretty wrap-anywhere text-foreground/90">
+                    {thread.title}
                   </span>
-                  <TaskDetail task={task} primary={rest.length === 1} />
+                  <TaskDetail task={task} time={task === first ? updated : null} />
                 </span>
               </button>
             </li>
-          ))}
-        </ul>
-      ) : null}
+          );
+        })}
+      </ul>
     </li>
   );
 }
 
 function Board({ work }: { work: Work }) {
+  const gt = useGT();
   const labels = useLabels();
   const { home, overview } = work;
   if (!overview || !home) return null;
@@ -215,6 +255,9 @@ function Board({ work }: { work: Work }) {
   return (
     <div
       className="min-h-0 flex-1 scroll-pt-10 overflow-y-auto overscroll-contain bg-(--work-rail) px-3 pt-4 pb-5"
+      role="group"
+      aria-label={gt`Updates`}
+      onKeyDown={navigateRows}
       ref={work.restoreScroll(folderKey(home))}
     >
       {!work.live || work.partial ? (
@@ -235,6 +278,7 @@ function Board({ work }: { work: Work }) {
         <button
           type="button"
           data-workspace-focus-default
+          data-work-row
           className="mb-4 w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
           onClick={() => void work.coordinate(home)}
         >
@@ -249,11 +293,12 @@ function Board({ work }: { work: Work }) {
         const key = JSON.stringify([folderKey(home), "collapse", section]);
         const closed = work.expanded.has(key);
         return (
-          <section key={section} className="mb-4">
+          <section key={section} className="mb-4" data-work-group>
             <h3 className="sticky top-0 z-1 bg-(--work-rail)">
               <button
                 type="button"
                 className="relative flex h-9 w-full items-center gap-2 rounded-md px-3 text-(length:--work-label) font-semibold hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring after:absolute after:inset-x-3 after:bottom-0 after:border-b after:border-border"
+                data-work-row
                 data-workspace-focus-default={(!ownRequest && matches[0] === rows[0]) || undefined}
                 aria-expanded={!closed}
                 onClick={() => work.toggle(key, !closed)}
@@ -277,11 +322,13 @@ function Board({ work }: { work: Work }) {
                 />
               </button>
             </h3>
-            <ul hidden={closed} className="divide-y divide-border/65">
-              {matches.map((row) => (
-                <Row key={row.project.id} work={work} row={row} />
-              ))}
-            </ul>
+            {closed ? null : (
+              <ul className="divide-y divide-border/65">
+                {matches.map((row) => (
+                  <Row key={row.project.id} work={work} row={row} />
+                ))}
+              </ul>
+            )}
           </section>
         );
       })}
@@ -514,21 +561,28 @@ function BriefingUpdates({ work }: { work: Work }) {
                         {declined ? <T>Action declined</T> : labels[status.reason]}
                       </span>
                     </span>
-                    <span className="truncate text-muted-foreground @max-xl/work:sr-only">
-                      {work.projectLabel(project)}
-                    </span>
                   </span>
                   <span className="min-w-0 flex-1 text-sm">
-                    <span
-                      className={cn(
-                        "block truncate",
-                        result && "text-(length:--work-label) font-medium text-muted-foreground",
-                      )}
-                    >
-                      {thread.title}
+                    <span className="flex min-w-0 items-baseline gap-2">
+                      <span className="max-w-1/3 truncate text-(length:--work-label) font-medium text-muted-foreground @max-xl/work:sr-only">
+                        {work.projectLabel(project)}
+                      </span>
+                      <span aria-hidden className="text-muted-foreground @max-xl/work:hidden">
+                        ·
+                      </span>
+                      <span
+                        className={cn(
+                          "truncate",
+                          result && "text-(length:--work-label) font-medium text-muted-foreground",
+                        )}
+                      >
+                        {thread.title}
+                      </span>
                     </span>
                     {result ? (
-                      <span className="mt-0.5 line-clamp-2 leading-5 wrap-anywhere">{result}</span>
+                      <span className="mt-0.5 line-clamp-2 leading-5 text-pretty wrap-anywhere">
+                        {result}
+                      </span>
                     ) : null}
                   </span>
                 </span>
@@ -631,7 +685,7 @@ export function WorkSummary({ work }: { work: Work }) {
     <div
       className={cn(
         "@container",
-        thread && "chat-content-lane px-1 pb-3.5 @xl/work:pt-5 @xl/work:pb-7",
+        thread && "chat-content-lane px-1 pb-3.5 @xl/work:pt-5 @xl/work:pb-7 @5xl/work:pt-10",
       )}
     >
       {!work.live || (status && Icon) ? (

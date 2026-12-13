@@ -159,7 +159,8 @@ function classify(thread: EnvironmentThreadShell, now: string) {
     } as const;
   }
   if (status === "connecting" || status === "reconnecting" || status === "offline") {
-    return { section: "attention", reason: status, when: thread.updatedAt, priority: 1 } as const;
+    // Native connection status follows active runs. Losing a host creates no new decisions.
+    return { section: "working", reason: status, when: thread.updatedAt, priority: 2 } as const;
   }
   const waiting =
     backgroundWorkHoldsCompletion(thread.pendingBackgroundTasks) ||

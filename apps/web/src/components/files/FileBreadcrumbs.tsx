@@ -61,7 +61,9 @@ function BreadcrumbLabel(props: {
         <span
           className={cn(
             "block max-w-40 truncate rounded-sm px-0.5",
-            props.current ? "font-medium text-foreground" : "text-muted-foreground",
+            props.current
+              ? "font-medium text-foreground work:lg:max-w-52"
+              : "text-muted-foreground",
           )}
         />
       }

@@ -195,6 +195,21 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
 }
 
+html[data-interface-mode="work"][data-chat-width="comfortable"] {
+  --chat-content-max-width: clamp(46rem, 42vw, 51rem);
+}
+
+@container work (width >= 64rem) {
+  [data-interface-mode="work"] [data-chat-workspace-drop-target] {
+    --work-title: 2.5rem;
+    --work-text: 1rem;
+  }
+
+  [data-interface-mode="work"] [data-message-role="assistant"] .chat-markdown {
+    font-size: 1.0625rem;
+  }
+}
+
 @container work (width < 36rem) {
   [data-interface-mode="work"] [data-message-role="assistant"] .chat-markdown {
     font-size: var(--work-text);

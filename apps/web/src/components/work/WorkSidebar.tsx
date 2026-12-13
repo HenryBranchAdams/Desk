@@ -168,15 +168,18 @@ function FolderRow({
   const open = work.expanded.has(key);
   const selected = !!(work.coordinator && work.home && folderKey(work.home) === key);
   const ancestor = !!(work.coordinator && work.home && contains(folder, work.home));
-  const busy =
-    work.coordinator &&
-    work.streams.some(
-      (s) =>
-        (open
-          ? key === folderKey(projectFolder(s.project))
-          : contains(folder, projectFolder(s.project))) &&
-        s.tasks.some((t) => t.status?.section === "attention"),
-    );
+  const activeBranch = ancestor && !open && !selected;
+  let activity: "attention" | "working" | null = null;
+  if (work.coordinator) {
+    for (const stream of work.streams) {
+      const section = stream.tasks[0]?.status?.section;
+      if (!section || section === "done") continue;
+      const owner = projectFolder(stream.project);
+      if (open ? key !== folderKey(owner) : !contains(folder, owner)) continue;
+      activity = section;
+      if (section === "attention") break;
+    }
+  }
   return (
     <li className="@container/branch" data-work-group>
       <div
@@ -218,17 +221,21 @@ function FolderRow({
                   "min-w-0 flex-1 truncate",
                   (!path || ancestor) && "font-medium",
                   selected && "font-semibold",
+                  activeBranch && "font-semibold text-(--work-ink)",
                 )}
               />
             }
           >
             {label}
           </SharedTooltipTrigger>
-          {busy ? (
+          {activity ? (
             <span
-              className="size-1.5 shrink-0 rounded-full bg-warning"
+              className={cn(
+                "size-1.5 shrink-0 rounded-full",
+                activity === "attention" ? "bg-warning" : "bg-info",
+              )}
               role="img"
-              aria-label={gt`Needs you`}
+              aria-label={activity === "attention" ? gt`Needs you` : gt`Working`}
             />
           ) : null}
         </button>

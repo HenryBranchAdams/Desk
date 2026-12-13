@@ -283,9 +283,14 @@ describe("Work updates", () => {
       task(data, "newer", { latestRun: run("completed") }),
       task(close, "offline", { connectionPhase: "reconnecting", runtime: runtime("running") }),
     ]);
-    expect(
-      rollup(list, projectFolder(close)).rows.map((row) => row.tasks.map((t) => t.status?.reason)),
-    ).toEqual([["reconnecting"], ["waiting", "working"], ["done"], ["done"]]);
+    const report = rollup(list, projectFolder(close));
+    expect(report.counts).toEqual({ attention: 0, working: 3, done: 2 });
+    expect(report.rows.map((row) => row.tasks.map((t) => t.status?.reason))).toEqual([
+      ["reconnecting"],
+      ["waiting", "working"],
+      ["done"],
+      ["done"],
+    ]);
     expect(
       rollup(list, projectFolder(close))
         .rows.slice(-2)

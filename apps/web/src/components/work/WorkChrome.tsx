@@ -226,6 +226,39 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
   );
 }
 
+function ReviewLocation({ root, file }: { root: string; file: string }) {
+  const folders = fileBreadcrumbParent(file)?.split("/") ?? [];
+  const path = [root, ...folders].join(" / ");
+  const style =
+    "flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground";
+  const icon = <FolderIcon className="mt-0.5 size-4 shrink-0" />;
+  if (folders.length < 4)
+    return (
+      <p className={style}>
+        {icon}
+        {path}
+      </p>
+    );
+  return (
+    <details className="group/path">
+      <summary
+        aria-label={path}
+        className={cn(
+          style,
+          "w-fit max-w-full cursor-pointer rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        )}
+      >
+        {icon}
+        <span className="line-clamp-2">{[root, "…", ...folders.slice(-2)].join(" / ")}</span>
+        <ChevronDownIcon className="mt-1 size-3 shrink-0 group-open/path:rotate-180" />
+      </summary>
+      <p className="mt-2 pl-6 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground select-text">
+        {path}
+      </p>
+    </details>
+  );
+}
+
 export function WorkIntro({ work, composer }: WorkProps) {
   const gt = useGT();
   const { home, project, assigned, file } = work;
@@ -244,12 +277,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
   if (work.view === "review" && file)
     return (
       <div className="@container space-y-4">
-        <p className="flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground">
-          <FolderIcon className="mt-0.5 size-4 shrink-0" />
-          {[work.projectLabel(project), fileBreadcrumbParent(file)?.replaceAll("/", " / ")]
-            .filter(Boolean)
-            .join(" / ")}
-        </p>
+        <ReviewLocation root={work.projectLabel(project)} file={file} />
         <WorkHeadline>{fileBasename(file)}</WorkHeadline>
         <div className="flex flex-wrap gap-2">
           {selected?.kind === "file" && selected.relativePath === file ? null : (
@@ -258,10 +286,28 @@ export function WorkIntro({ work, composer }: WorkProps) {
               <T>Open file</T>
             </Button>
           )}
+          {work.readOnly ? null : (
+            <Button
+              size="sm"
+              variant="outline"
+              aria-description={file}
+              onClick={() => {
+                const editor = composer.current;
+                if (!editor) return;
+                const link = serializeComposerFileLink(file);
+                if (!editor.readSnapshot().value.includes(link)) {
+                  editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
+                }
+                editor.focusAtEnd();
+              }}
+            >
+              <MessageCircleIcon />
+              <T>Ask about this file</T>
+            </Button>
+          )}
           {tasks.length ? (
             <Menu>
-              <MenuTrigger render={<Button size="sm" variant="outline" />}>
-                <MessageCircleIcon />
+              <MenuTrigger render={<Button size="sm" variant="ghost" />}>
                 <T>Choose thread</T>
                 <ChevronDownIcon />
               </MenuTrigger>
@@ -274,11 +320,6 @@ export function WorkIntro({ work, composer }: WorkProps) {
               </MenuPopup>
             </Menu>
           ) : null}
-          {work.readOnly ? null : (
-            <Button size="sm" variant="ghost" onClick={() => composer.current?.focusAtEnd()}>
-              <T>Ask about this file</T>
-            </Button>
-          )}
         </div>
       </div>
     );

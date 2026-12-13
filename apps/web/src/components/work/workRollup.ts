@@ -17,6 +17,7 @@ import {
   isSameOrInsideProjectPath,
   isWindowsAbsolutePath,
   normalizeProjectPathForComparison,
+  resolveWorkspaceFilePath,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 import {
@@ -24,6 +25,9 @@ import {
   resolveMarkdownFileLinkTarget,
 } from "@t3tools/shared/markdownLinks";
 import * as DateTime from "effect/DateTime";
+import { collectComposerInlineTokens } from "@t3tools/shared/composerInlineTokens";
+import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
+import { fileBreadcrumbParent } from "../files/filePath";
 
 export type Folder = { readonly environmentId: EnvironmentId; readonly path: string };
 export type Section = "attention" | "working" | "done";
@@ -37,6 +41,39 @@ export const taskRef = (thread: EnvironmentThreadShell) =>
   scopeThreadRef(thread.environmentId, thread.id);
 export const folderKey = (folder: Folder) =>
   JSON.stringify([folder.environmentId, normalizeProjectPathForComparison(folder.path)]);
+
+/** This key already identifies both the project and the exact folder or file being read. */
+export function workDraftKey(
+  project: EnvironmentProject,
+  folder: Folder,
+  view: string,
+  file?: string,
+) {
+  return JSON.stringify([
+    "work",
+    view,
+    scopedProjectKey(projectRef(project)),
+    folderKey(folder),
+    file,
+  ]);
+}
+
+/** A Work visit pre-fills one native link. A different path or even one more character is an edit. */
+export function isWorkReference(key: string, prompt: string, project: EnvironmentProject) {
+  if (!prompt.startsWith("[") || !prompt.endsWith(") ")) return false;
+  const [token] = collectComposerInlineTokens(prompt);
+  if (token?.type !== "mention" || prompt !== `${serializeComposerFileLink(token.value)} `)
+    return false;
+  const file = key.startsWith('["work","review",') ? token.value : undefined;
+  const directory = file ? fileBreadcrumbParent(file) : token.value;
+  const folder = {
+    environmentId: project.environmentId,
+    path: directory
+      ? resolveWorkspaceFilePath(directory, project.workspaceRoot)
+      : project.workspaceRoot,
+  };
+  return key === workDraftKey(project, folder, file ? "review" : "home", file);
+}
 
 export function contains(folder: Folder, target: Folder) {
   return (

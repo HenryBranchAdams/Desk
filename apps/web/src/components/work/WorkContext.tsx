@@ -1,8 +1,4 @@
-import {
-  scopeThreadRef,
-  scopedProjectKey,
-  scopedThreadKey,
-} from "@t3tools/client-runtime/environment";
+import { scopeThreadRef, scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type {
   EnvironmentProject,
   EnvironmentThreadShell,
@@ -50,6 +46,7 @@ import {
   rollup,
   taskRef,
   projectLabel,
+  workDraftKey,
   workstreams,
   type Folder,
 } from "./workRollup";
@@ -233,13 +230,7 @@ function useWorkNavigation(enabled: boolean) {
     const owner = currentOwner(folder);
     if (!owner) return null;
     const ref = projectRef(owner);
-    const draftKey = JSON.stringify([
-      "work",
-      work.view,
-      scopedProjectKey(ref),
-      folderKey(folder),
-      work.file,
-    ]);
+    const draftKey = workDraftKey(owner, folder, work.view, work.file);
     const stored = useComposerDraftStore.getState().getDraftSessionByLogicalProjectKey(draftKey);
     if (
       stored &&

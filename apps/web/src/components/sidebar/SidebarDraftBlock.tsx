@@ -1,3 +1,4 @@
+import { isWorkReference } from "../work/workRollup";
 import { discardComposerDraft } from "../../lib/discardComposerDraft";
 import type { ContextMenuSource } from "@t3tools/contracts";
 import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -285,12 +286,32 @@ const SidebarDraftRow = memo(function SidebarDraftRow(props: {
   );
 });
 
-function listedDraftComposer(draftId: string | null): ComposerThreadDraftState | null {
+function hasDraftContent(
+  session: DraftSessionState,
+  composer: ComposerThreadDraftState | undefined,
+  projects?: ReadonlyMap<string, EnvironmentProject>,
+) {
+  if (!composer || !composerDraftHasUserContent(composer)) return false;
+  if (!session.logicalProjectKey.startsWith('["work",')) return true;
+  const project = projects?.get(`${session.environmentId}:${session.projectId}`);
+  if (!project || !isWorkReference(session.logicalProjectKey, composer.prompt, project))
+    return true;
+  // Only filter the row. The native draft, attachments and reader state stay intact.
+  return composerDraftHasUserContent({ ...composer, prompt: "" });
+}
+
+function listedDraftComposer(
+  draftId: string | null,
+  projects?: ReadonlyMap<string, EnvironmentProject>,
+): ComposerThreadDraftState | null {
   if (draftId === null) return null;
   const store = useComposerDraftStore.getState();
   const session = store.draftThreadsByThreadKey[draftId];
   const composer = store.draftsByThreadKey[draftId];
-  return session && session.promotedTo == null && composer && composerDraftHasUserContent(composer)
+  return session &&
+    session.promotedTo == null &&
+    composer &&
+    hasDraftContent(session, composer, projects)
     ? composer
     : null;
 }
@@ -303,13 +324,14 @@ export function useSidebarDrafts(
   scopedProjectKeys: ReadonlySet<string> | null,
   routeDraftId: string | null,
   terminalLabels: ReadonlyMap<string, string>,
+  projectByKey?: ReadonlyMap<string, EnvironmentProject>,
 ): { draftIds: readonly DraftId[]; routeDraftComposer: ComposerThreadDraftState | null } {
   const [frozenRoute, setFrozenRoute] = useState<{
     routeDraftId: string | null;
     composer: ComposerThreadDraftState | null;
   }>({ routeDraftId: null, composer: null });
   if (frozenRoute.routeDraftId !== routeDraftId) {
-    setFrozenRoute({ routeDraftId, composer: listedDraftComposer(routeDraftId) });
+    setFrozenRoute({ routeDraftId, composer: listedDraftComposer(routeDraftId, projectByKey) });
   }
   const routeDraftComposer =
     frozenRoute.routeDraftId === routeDraftId ? frozenRoute.composer : null;
@@ -329,7 +351,7 @@ export function useSidebarDrafts(
           draftTerminalLabel(session, terminalLabels) !== null ||
           (draftKey === routeDraftId
             ? routeDraftComposer !== null
-            : composerDraftHasUserContent(store.draftsByThreadKey[draftKey]));
+            : hasDraftContent(session, store.draftsByThreadKey[draftKey], projectByKey));
         if (isListed) listed.push([draftKey, session]);
       }
       listed.sort(([, left], [, right]) => right.createdAt.localeCompare(left.createdAt));

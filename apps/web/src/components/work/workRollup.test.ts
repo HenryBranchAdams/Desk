@@ -13,6 +13,8 @@ import {
   briefingTasks,
   sinceBriefing,
   contains,
+  isWorkReference,
+  workDraftKey,
   linkedFiles,
   owningProject,
   parentFolder,
@@ -96,6 +98,23 @@ function streams(threads: EnvironmentThreadShell[], underParent = new Set<string
 }
 
 describe("physical folder ownership", () => {
+  it("recognizes only an unchanged link to the draft's own file or folder", () => {
+    const key = workDraftKey(root, projectFolder(owners), "home");
+    const folder = "[Owners](Close/Owners) ";
+    expect(isWorkReference(key, folder, root)).toBe(true);
+    expect(isWorkReference(key, folder + "Check it", root)).toBe(false);
+    expect(isWorkReference(key, folder + folder, root)).toBe(false);
+    expect(isWorkReference(key, "[Bank](Close/Bank) ", root)).toBe(false);
+    expect(isWorkReference(key, folder, away)).toBe(false);
+
+    const file = "Close/Owners/May review.md";
+    const review = workDraftKey(root, projectFolder(owners), "review", file);
+    const prompt = "[May review.md](Close/Owners/May%20review.md) ";
+    expect(isWorkReference(review, prompt, root)).toBe(true);
+    expect(isWorkReference(key, prompt, root)).toBe(false);
+    expect(isWorkReference(review, "[Other](Close/Owners/May%20review.md) ", root)).toBe(false);
+  });
+
   it("uses host path boundaries and the closest unambiguous project", () => {
     const inside = { environmentId: local, path: "/Team/Close/Owners/Source" };
     expect(owningProject(projects, inside)).toBe(owners);

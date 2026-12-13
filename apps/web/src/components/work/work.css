@@ -125,18 +125,23 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   visibility: hidden;
 }
 
-/* T3 reserves the editor's height at the end of the timeline. Size a short conversation
-   to its contents so the editor stays below them when a prompt folds or a reply grows.
-   The standard scroll viewport and bottom dock still take over at full height. */
-[data-interface-mode="work"]
-  [data-chat-workspace-drop-target]:has(> [data-chat-composer-overlay]:not([data-work-draft])):has(
-    .messages-timeline-scroll
-  ) {
-  max-height: max-content;
-  max-height: calc-size(max-content, size + 1rem);
+/* Keep T3’s scroll viewport and reserved composer space. Anchor to the pane, not
+   a virtualized row. Resizing the observing canvas itself causes layout feedback. */
+@supports (bottom: anchor(--work-page bottom)) {
+  [data-interface-mode="work"]
+    [data-chat-workspace-drop-target]:has(
+      > [data-chat-composer-overlay]:not([data-work-draft])
+    ):has(.messages-timeline-scroll) {
+    anchor-scope: --work-page;
 
-  & > [data-workspace-area="conversation"] {
-    flex-basis: auto;
+    & > [data-workspace-area="conversation"] {
+      flex: 0 1 auto;
+      anchor-name: --work-page;
+    }
+
+    & > [data-chat-composer-overlay] {
+      bottom: anchor(--work-page bottom, 0px);
+    }
   }
 }
 

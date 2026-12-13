@@ -1281,6 +1281,9 @@ function RightPanelTab(
       className={cn(
         "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
         "work:h-8 work:max-w-48 work:px-2 work:text-(length:--work-label)",
+        !props.asEvidence &&
+          surface.kind === "file" &&
+          "work:min-w-0 work:max-w-max work:flex-[1_0_7rem] work:px-1",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1762,7 +1765,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
           "work:border-b work:bg-(--work-rail) work:pl-3",
-          props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && !props.layoutControls ? (work ? "pr-20" : "pr-28") : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
@@ -1786,7 +1789,12 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
               clearSelection();
             }}
           >
-            <div className="flex h-full w-max min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip">
+            <div
+              className={cn(
+                "flex h-full min-w-full items-center gap-1 in-data-dragging-selection:overflow-x-clip",
+                work && props.surfaces.every((s) => s.kind === "file") ? "w-full" : "w-max",
+              )}
+            >
               <SortableTabList
                 key={props.selectionScope}
                 surfaces={props.surfaces}

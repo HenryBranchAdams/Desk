@@ -157,6 +157,7 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
       {!header && !destinations.includes(work.project!) ? <WorkInFolder work={work} /> : null}
       {destinations.length > 0 ? (
         <Combobox<EnvironmentProject>
+          disabled={!work.live}
           items={destinations}
           value={null}
           autoHighlight

@@ -337,6 +337,7 @@ function useWorkNavigation(enabled: boolean) {
     const folder = projectFolder(destination);
     if (
       readOnly ||
+      status !== "live" ||
       !home ||
       !contains(home, folder) ||
       owningProject(projects, folder) !== destination

@@ -377,6 +377,28 @@ html[data-interface-mode="work"][data-chat-width="comfortable"] {
   font-size: var(--work-label);
 }
 
+/* The canvas probe and both reading lanes share a single inset at desktop widths. */
+@media (min-width: 640px) {
+  @container work (width < 36rem) {
+    [data-interface-mode="work"] [data-chat-canvas] {
+      --chat-lane-padding: 1.25rem;
+    }
+  }
+}
+
+[data-interface-mode="work"] .chat-banner-lane {
+  position: static;
+  max-height: 25dvh;
+  flex-shrink: 0;
+  overflow-y: auto;
+}
+
+[data-interface-mode="work"]
+  :is([data-slot="composer-host"], [data-chat-composer-main-surface], [data-chat-composer-surface]),
+[data-interface-mode="work"] [data-slot="composer-host"]::before {
+  border-radius: var(--radius-xl);
+}
+
 /* Share the same contrast-adjusted edge across the native editor and its attached banners. */
 html[data-interface-mode="work"]:not([data-theme-id]) [data-slot="composer-shell"] {
   --chat-composer-outline: var(--input);

@@ -1,4 +1,3 @@
-import { useThreadWork } from "../work/WorkContext";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
@@ -93,7 +92,6 @@ import { markdownProseDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
-import { markdownPlainText } from "./timelineMinimapItems";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
@@ -613,17 +611,10 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     (attachment) => !isImageAttachment(attachment) && !isFileAttachment(attachment),
   );
   const userMessage = resolveUserMessagePresentation(row.message);
-  const work = useThreadWork(ctx.threadRef);
-  const latest = work?.thread?.latestRun;
   const priorPrompt =
-    work &&
-    !work.activity &&
     userMessage.attribution === null &&
     !row.message.attachments?.length &&
-    (userMessage.text.length > 50 ||
-      userMessage.text.includes("\n") ||
-      userMessage.text.trim() === work.thread?.title) &&
-    (work.pending || latest?.status === "completed" || row.message.runId !== latest?.runId);
+    ctx.presentation?.collapsePrompt(userMessage.text, row.message.runId);
   const folded = userMessage.attribution === "agent" || !!priorPrompt;
   const [expanded, setExpanded] = useState(false);
   const revealFoldRef = findRevealRef(() => setExpanded(true));
@@ -1117,8 +1108,8 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
           !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
           folded && expanded && "w-full",
-          folded && work && "w-full max-w-full rounded-lg",
-          folded && work && !expanded && "bg-transparent",
+          folded && ctx.presentation && "w-full max-w-full rounded-lg",
+          folded && ctx.presentation && !expanded && "bg-transparent",
         )}
         data-user-message-bubble=""
       >
@@ -1135,17 +1126,10 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         {folded ? (
           <FoldedMessageHeader
             icon={priorPrompt ? CornerDownRightIcon : MessagesSquareIcon}
-            quiet={!!work}
+            quiet={!!ctx.presentation}
             label={senderLabel}
             fitLabel={!senderTitle}
-            summary={
-              work && foldSummary
-                ? markdownPlainText(foldSummary.slice(0, 1500), {
-                    escapeHtml: true,
-                    singleTilde: false,
-                  }) || foldSummary
-                : foldSummary
-            }
+            summary={ctx.presentation?.summary(foldSummary) ?? foldSummary}
             expanded={expanded}
             onToggle={() => setExpanded((value) => !value)}
           />

@@ -2846,11 +2846,6 @@ code {
     [data-chat-canvas] {
       --chat-lane-padding: 3rem;
     }
-    @container work (width < 36rem) {
-      [data-chat-canvas] {
-        --chat-lane-padding: 1.25rem;
-      }
-    }
     .chat-composer-lane {
       padding-inline-start: calc(
         env(safe-area-inset-left) + var(--chat-lane-padding) + var(--chat-lane-inset-start, 0px)

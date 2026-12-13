@@ -46,7 +46,16 @@ export interface TurnItemSource {
   }) => Atom.Atom<AsyncResult.AsyncResult<CommandOutputView, unknown>>;
 }
 
+export interface TimelinePresentation {
+  readonly assistantHeading: (updatedAt: string, format: TimestampFormat) => ReactNode;
+  readonly collapsePrompt: (text: string, runId: RunId | null) => boolean;
+  readonly summary: (text: string) => string;
+  readonly fileApproval: (kind: PendingApproval["requestKind"]) => string | undefined;
+  readonly renderPath: (path: string) => ReactNode;
+}
+
 export interface TimelineRowSharedState {
+  readonly presentation?: TimelinePresentation | undefined;
   pendingApprovals: ReadonlyMap<RuntimeRequestId, PendingApproval>;
   respondingRequestIds: ReadonlyArray<RuntimeRequestId>;
   canOperateThread: boolean;

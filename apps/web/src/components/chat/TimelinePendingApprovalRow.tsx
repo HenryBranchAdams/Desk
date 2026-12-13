@@ -7,7 +7,6 @@ import {
 import { msg, T, useMessages, type Msg } from "gt-react";
 import { ShieldIcon } from "lucide-react";
 import { memo, use } from "react";
-import { useThreadWork } from "../work/WorkContext";
 import { type PendingApproval } from "../../session-logic";
 import { InlineButton } from "../ui/button";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -33,20 +32,18 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
 }: {
   approval: PendingApproval;
 }) {
-  const { respondingRequestIds, canOperateThread, onRespondToApproval, threadRef } =
-    use(TimelineRowCtx);
-  const work = useThreadWork(threadRef);
+  const {
+    respondingRequestIds,
+    canOperateThread,
+    onRespondToApproval,
+    presentation: display,
+  } = use(TimelineRowCtx);
   const m = useMessages();
   const presentation = APPROVAL_PRESENTATION[approval.requestKind];
   // T3 Code's own question reads as the app asking: a plain sentence, then what it names.
   const { pushHooks } = approval;
-  const label = pushHooks
-    ? PUSH_HOOKS_APPROVAL_LABEL
-    : work && approval.requestKind === "file-change"
-      ? msg("Allow this file change?")
-      : work && approval.requestKind === "file-read"
-        ? msg("Allow reading this file?")
-        : presentation.label;
+  const fileLabel = display?.fileApproval(approval.requestKind);
+  const label = pushHooks ? PUSH_HOOKS_APPROVAL_LABEL : (fileLabel ?? presentation.label);
   const canRespond = approval.responseCapability === "live";
   return (
     <div
@@ -97,10 +94,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
           <ApprovalText
             text={approval.detail || m(presentation.label)}
             label={m(presentation.detailLabel)}
-            emphasizeFile={
-              !!work &&
-              (approval.requestKind === "file-change" || approval.requestKind === "file-read")
-            }
+            renderText={fileLabel ? display?.renderPath : undefined}
             {...(approval.requestKind === "command"
               ? {}
               : {
@@ -117,7 +111,7 @@ export const TimelinePendingApprovalRow = memo(function TimelinePendingApprovalR
         onRespondToApproval ? (
           <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 work:justify-start work:gap-2.5">
             <ComposerPendingApprovalActions
-              size={work ? "default" : "sm"}
+              size={display ? "default" : "sm"}
               requestId={approval.requestId}
               disabled={!canOperateThread}
               isResponding={respondingRequestIds.includes(approval.requestId)}

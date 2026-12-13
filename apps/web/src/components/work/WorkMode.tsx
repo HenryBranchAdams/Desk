@@ -10,6 +10,7 @@ import { WorkPostscript as Postscript, WorkSummary as Summary } from "./WorkSumm
 import { WorkIntro as Intro } from "./WorkIntro";
 import { WorkHeader as Header, WorkReaderControls as ReaderControls } from "./WorkChrome";
 import { WorkDestination as Destination, WorkReplyNotice as ReplyNotice } from "./WorkComposer";
+import { transcriptPresentation } from "./WorkTranscript";
 import "./work.css";
 
 const ui = {
@@ -32,6 +33,7 @@ export interface Handoff {
 
 export type Work = ReturnType<typeof useWorkNavigation> & {
   readonly ui: typeof ui;
+  readonly timeline: ReturnType<typeof transcriptPresentation>;
   readonly openReport: (report: Report | null) => void;
   readonly handoff: Handoff | null;
   readonly setHandoff: (input: Handoff | null) => void;
@@ -45,8 +47,16 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
   const [draft, setDraft] = useState<{ key: string; input: Handoff } | null>(null);
   const key = JSON.stringify([navigation.activeRef, navigation.home, navigation.fileRoot]);
   if (draft && draft.key !== key) setDraft(null);
+  const timeline = transcriptPresentation({
+    scope: navigation.coordinator ? (navigation.scopeName ?? null) : null,
+    title: navigation.thread?.title,
+    activity: navigation.activity,
+    latest: navigation.thread?.latestRun?.runId,
+    foldCurrent: !!navigation.pending || navigation.thread?.latestRun?.status === "completed",
+  });
   const work = {
     ...navigation,
+    timeline,
     ui,
     reviewState,
     openReport,

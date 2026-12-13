@@ -29,7 +29,7 @@ import { Button } from "../ui/button";
 import { useSidebarVisibility } from "../ui/sidebar";
 import type { Work } from "./WorkContext";
 import { fileBreadcrumbParent } from "../files/filePath";
-import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { SharedTooltipTrigger, useSharedTooltip, withSharedTooltip } from "../ui/shared-tooltip";
 import { FileGlyph, FolderContents, navigateRows } from "./WorkSidebar";
 import {
   briefingTasks,
@@ -690,6 +690,25 @@ function BriefingUpdates({ work }: { work: Work }) {
   );
 }
 
+/** Check on demand so a wholly visible name never covers the neighboring control. */
+export function WorkFileHint({ path, children }: { path: string; children: React.ReactElement }) {
+  const tooltip = useSharedTooltip({ render: () => path, contentKey: path });
+  if (!tooltip) return children;
+  const clipped = (anchor: HTMLElement) =>
+    Array.from(anchor.querySelectorAll<HTMLElement>("[data-work-filename]")).some(
+      (label) => label.scrollWidth > label.clientWidth || label.scrollHeight > label.clientHeight,
+    );
+  return withSharedTooltip(children, {
+    ...tooltip,
+    onPointerEnter: (event) => {
+      if (clipped(event.currentTarget)) tooltip.onPointerEnter(event);
+    },
+    onFocus: (event) => {
+      if (clipped(event.currentTarget)) tooltip.onFocus(event);
+    },
+  });
+}
+
 export function WorkHeadline({
   children,
   onOpen,
@@ -712,7 +731,7 @@ export function WorkHeadline({
           aria-label={fileLabel}
           aria-description={description}
         >
-          <span className={lines}>
+          <span data-work-filename={fileLabel ? "" : undefined} className={lines}>
             {children}
             <span className="whitespace-nowrap">
               {"\u00a0"}
@@ -724,12 +743,14 @@ export function WorkHeadline({
           </span>
         </button>
       ) : (
-        <span className={lines}>{children}</span>
+        <span data-work-filename={fileLabel ? "" : undefined} className={lines}>
+          {children}
+        </span>
       )}
     </h1>
   );
-  return fileLabel ? (
-    <SharedTooltipTrigger render={heading} label={description} className="max-w-sm wrap-anywhere" />
+  return fileLabel && description ? (
+    <WorkFileHint path={description}>{heading}</WorkFileHint>
   ) : (
     heading
   );

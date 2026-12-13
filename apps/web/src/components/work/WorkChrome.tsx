@@ -60,7 +60,7 @@ import type { PendingApproval } from "../../session-logic";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { ComposerSurface } from "../chat/ComposerSurface";
 import { WorkInFolder } from "./WorkInFolder";
-import { WorkSummary, WorkHeadline } from "./WorkBoard";
+import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkBoard";
 import { useWorkEnvironments, type Work } from "./WorkContext";
 import {
   briefingTasks,
@@ -310,42 +310,42 @@ export function WorkIntro({ work, composer }: WorkProps) {
             </Button>
           )}
           {work.readOnly || !paper ? null : (
-            <SharedTooltipTrigger
-              label={paper}
-              className="max-w-sm wrap-anywhere"
-              render={
-                <Button
-                  size="sm-multiline"
-                  variant="outline"
-                  className="max-w-full text-left"
-                  aria-description={paper}
-                  onClick={() => {
-                    const editor = composer.current;
-                    if (!editor) return;
-                    const link = serializeComposerFileLink(paper);
-                    if (editor.readSnapshot().value.includes(link)) editor.focusAtEnd();
-                    else editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
-                  }}
-                />
-              }
-            >
-              <MessageCircleIcon />
-              {other ? (
-                <span className="min-w-0">
-                  <span className="line-clamp-2 wrap-anywhere">{gt`Ask about ${{ file: fileDisplayName(paper) }}`}</span>
-                  {sourceFolder !== fileBreadcrumbParent(file) ? (
+            <WorkFileHint path={paper}>
+              <Button
+                size="sm-multiline"
+                variant="outline"
+                className="max-w-full text-left"
+                aria-description={paper}
+                onClick={() => {
+                  const editor = composer.current;
+                  if (!editor) return;
+                  const link = serializeComposerFileLink(paper);
+                  if (editor.readSnapshot().value.includes(link)) editor.focusAtEnd();
+                  else editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
+                }}
+              >
+                <MessageCircleIcon />
+                {other ? (
+                  <span className="min-w-0">
                     <span
-                      aria-hidden
-                      className="block truncate text-(length:--work-label) font-normal text-muted-foreground"
-                    >
-                      {sourceFolder?.normalize("NFC") || work.projectLabel(project)}
-                    </span>
-                  ) : null}
-                </span>
-              ) : (
-                <T>Ask about this file</T>
-              )}
-            </SharedTooltipTrigger>
+                      data-work-filename
+                      className="line-clamp-2 wrap-anywhere"
+                    >{gt`Ask about ${{ file: fileDisplayName(paper) }}`}</span>
+                    {sourceFolder !== fileBreadcrumbParent(file) ? (
+                      <span
+                        aria-hidden
+                        data-work-filename
+                        className="block truncate text-(length:--work-label) font-normal text-muted-foreground"
+                      >
+                        {sourceFolder?.normalize("NFC") || work.projectLabel(project)}
+                      </span>
+                    ) : null}
+                  </span>
+                ) : (
+                  <T>Ask about this file</T>
+                )}
+              </Button>
+            </WorkFileHint>
           )}
           {tasks.length ? (
             <Menu>

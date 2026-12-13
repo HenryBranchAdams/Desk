@@ -185,7 +185,11 @@ vi.mock(import("./projectFilesQueryState"), async (original) => ({
   confirmProjectFileQueryData: () => true,
 }));
 
-import { __resetClientSettingsPersistenceForTests } from "~/hooks/useSettings";
+import {
+  __resetClientSettingsPersistenceForTests,
+  __setClientSettingsForTests,
+  getClientSettings,
+} from "~/hooks/useSettings";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import FilePreviewPanel from "./FilePreviewPanel";
 
@@ -824,6 +828,25 @@ describe("workspace browser preview refresh", () => {
     if (isPdf) expect(state.fileRefresh).not.toHaveBeenCalled();
     else expect(state.fileRefresh).toHaveBeenCalledOnce();
   });
+});
+
+it("makes a Work paper without links a named keyboard scroll target", async () => {
+  using _settings = setup();
+  const settings = getClientSettings();
+  __setClientSettingsForTests({ ...settings, interfaceMode: "work" });
+  try {
+    await using screen = await render(
+      <div style={{ height: 360, display: "flex", flexDirection: "column" }}>
+        {markdownPreview(false, "# Guide\n\n" + "Review the file.\n\n".repeat(100), "Guide.md")}
+      </div>,
+    );
+    const paper = screen.getByRole("region", { name: "Guide.md" });
+    await expect.element(paper).toHaveAttribute("tabindex", "0");
+    paper.element().focus();
+    await expect.element(paper).toHaveFocus();
+  } finally {
+    __setClientSettingsForTests(settings);
+  }
 });
 
 describe("rendered Markdown select all", () => {

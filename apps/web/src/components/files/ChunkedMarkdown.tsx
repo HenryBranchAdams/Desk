@@ -520,6 +520,12 @@ export function ChunkedMarkdown(props: {
         estimatedItemSize={(lines / Math.max(items.length, 1)) * ESTIMATED_LINE_PX}
         drawDistance={800}
         recycleItems={false}
+        {...(work && {
+          role: "region",
+          "aria-label": props.relativePath,
+          tabIndex: 0,
+          "data-workspace-focus-default": true,
+        })}
         className="h-full scrollbar-gutter-both"
         contentContainerClassName="py-5"
         ListFooterComponent={props.loading ? spinner : null}

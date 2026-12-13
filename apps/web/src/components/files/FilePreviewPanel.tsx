@@ -1929,6 +1929,19 @@ function FilePreviewPanelContent({
             scrollFadePadding={!work}
             className="min-w-0 flex-1"
             data-file-breadcrumbs
+            onBlur={(event) => {
+              // Tabbing through ancestors can leave the file name scrolled out of sight.
+              if (
+                !work ||
+                !event.relatedTarget ||
+                event.currentTarget.contains(event.relatedTarget)
+              )
+                return;
+              if (event.relatedTarget.closest('[role="menu"]')) return;
+              event.currentTarget
+                .querySelector<HTMLElement>("[data-current-file-crumb='true']")
+                ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+            }}
           >
             <div className="flex h-full w-max min-w-full items-center text-xs">
               <FileBreadcrumbs

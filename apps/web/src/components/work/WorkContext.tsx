@@ -18,7 +18,7 @@ import { useNowMinute } from "~/hooks/useNowMinute";
 import { useClientSettings } from "~/hooks/useSettings";
 import { useShownThreadRouteTarget } from "~/hooks/useShownThreadRouteTarget";
 import { useRightPanelSheetLayout } from "~/hooks/useRightPanelSheetLayout";
-import { useRightPanelStore } from "~/rightPanelStore";
+import { selectSelectedRightPanelSurface, useRightPanelStore } from "~/rightPanelStore";
 import {
   readProjects,
   useDelegatedUnderParent,
@@ -164,10 +164,31 @@ function useWorkNavigation(enabled: boolean) {
       ? "pending"
       : null);
   const sheetKey = JSON.stringify([activeRef?.environmentId, activeRef?.threadId, request]);
-  const setSheet = (open: boolean) => setOpenSheet(open ? sheetKey : null);
   const threadId = thread?.id;
   const environmentId = thread?.environmentId;
   const foldedPanel = useRef<{ key: string; revision: number } | null>(null);
+  const setSheet = (open: boolean) => {
+    // Evidence can restore the file we folded for a request. An explicit close
+    // or a tool tab should still lead to the file picker.
+    if (
+      open &&
+      !coordinator &&
+      activeRef &&
+      foldedPanel.current?.key === scopedThreadKey(activeRef)
+    ) {
+      const panel = useRightPanelStore.getState();
+      if (
+        foldedPanel.current.revision === panel.getUserActionRevision(activeRef) &&
+        selectSelectedRightPanelSurface(panel.byThreadKey, activeRef)?.kind === "file"
+      ) {
+        foldedPanel.current = null;
+        panel.show(activeRef);
+        return;
+      }
+    }
+    setOpenSheet(open ? sheetKey : null);
+  };
+
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep real requests above the sheet and restore the reader on widening unless someone changed it.
   useEffect(() => {
     if (!environmentId || !threadId) return;

@@ -498,6 +498,30 @@ describe("Work activity", () => {
     ).toEqual(["unconfirmed", "changed"]);
   });
 
+  it("does not mistake the proposed output for a second missing source", () => {
+    const references = ["Draft.md"];
+    const missing: Stats = new Map([[owners.workspaceRoot + "/Draft.md", null]]);
+    const request = { ...report, references, completedAt: null, status: "waiting" as const };
+    expect(assess(request, missing)).toEqual(["pending"]);
+    expect(assess({ ...report, references }, missing)).toEqual(["missing"]);
+    expect(assess({ ...report, references, declined: true }, missing)).toEqual(["declined"]);
+    const files = fileRecords(
+      [first, second],
+      new Map([
+        [first.thread.id, [request]],
+        [second.thread.id, [{ ...report, references, changes: [] }]],
+      ]),
+    );
+    expect(assessFiles(files, missing).map((f) => f.state)).toEqual(["pending", "missing"]);
+    // A previous source used in this task is still relevant while awaiting a write.
+    const previous = { ...report, runId: RunId.make("prior"), references, changes: [] };
+    const earlierUse = fileRecords(
+      [first],
+      new Map([[first.thread.id, [{ ...request, references: [] }, previous]]]),
+    );
+    expect(assessFiles(earlierUse, missing).map((f) => f.state)).toEqual(["pending", "missing"]);
+  });
+
   it("keeps an earlier citation date when a final acknowledgement follows a source edit", () => {
     expect(
       assess({

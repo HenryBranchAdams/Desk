@@ -220,17 +220,27 @@ export function assessFiles(records: readonly FileRecord[], stats: Stats, checki
     if (list) list.push(file);
     else byPath.set(key, [file]);
   }
-  return records.map((file) => {
-    const stat = stats.get(file.absolute);
-    const others = byPath.get(normalizeProjectPathForComparison(file.absolute));
-    const competing = !!file.change && !!others?.some((other) => overlaps(file, other));
-    const state = result(file, stat, competing);
-    // Keep a known warning in place while rechecking the same scope. Never promote
-    // an older observation to confirmation of an output or a current source.
-    if (checking && (state === "source" || state === "recorded"))
-      return { ...file, modifiedAt: undefined, state: "unconfirmed" as const };
-    return { ...file, modifiedAt: stat?.mtimeMs, state } as const;
-  });
+  return records
+    .map((file) => {
+      const stat = stats.get(file.absolute);
+      const others = byPath.get(normalizeProjectPathForComparison(file.absolute));
+      // Agents often link a proposed output before requesting permission to create it.
+      // Report the write itself once. A citation in another task or run still counts.
+      if (
+        !file.change &&
+        stat === null &&
+        others?.some((other) => other.change && other.run === file.run && other.task === file.task)
+      )
+        return null;
+      const competing = !!file.change && !!others?.some((other) => overlaps(file, other));
+      const state = result(file, stat, competing);
+      // Keep a known warning in place while rechecking the same scope. Never promote
+      // an older observation to confirmation of an output or a current source.
+      if (checking && (state === "source" || state === "recorded"))
+        return { ...file, modifiedAt: undefined, state: "unconfirmed" as const };
+      return { ...file, modifiedAt: stat?.mtimeMs, state } as const;
+    })
+    .filter((file) => file !== null);
 }
 
 export type AssessedFile = ReturnType<typeof assessFiles>[number];

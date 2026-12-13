@@ -14,6 +14,7 @@ import { fileDisplayName, normalizeProjectPathForComparison } from "@t3tools/sha
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { Work } from "./WorkContext";
+import { fileBreadcrumbParent } from "../files/filePath";
 import { matchesThread, taskRef, type WorkTask } from "./workRollup";
 import type { AssessedFile } from "./workActivity";
 
@@ -203,6 +204,7 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
   );
   const first = warnings[0];
   if (!first) return null;
+  const parent = fileBreadcrumbParent(first.path);
   return (
     <div
       className={
@@ -227,6 +229,7 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
         <span
           className={compact ? "inline-block max-w-[65%] truncate align-bottom" : "wrap-anywhere"}
         >
+          {parent ? fileDisplayName(parent) + " / " : null}
           {fileDisplayName(first.path)}
         </span>
         {warnings.length > 1 ? <span className="tabular-nums"> +{warnings.length - 1}</span> : null}

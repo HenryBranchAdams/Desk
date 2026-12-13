@@ -1797,7 +1797,22 @@ it.effect(
       const plain = (yield* store.getThreadLinkMetadata([threadId]))[threadId];
       assert.isUndefined(plain?.recentRuns);
       assert.isUndefined(plain?.initialThreadLink);
-      const summary = (yield* store.getThreadLinkMetadata([threadId], true))[threadId];
+      const { statements, tracer } = traceSqlStatements();
+      const summary = (yield* store
+        .getThreadLinkMetadata([threadId], true)
+        .pipe(Effect.withTracer(tracer)))[threadId];
+      const replies = yield* queryPlan(statements.find((query) => query.includes("m.rowid IN")));
+      // Both the message lookup and its subquery must stay within the selected runs.
+      assert.isTrue(
+        replies.some((step) => step.includes("messages_run_idx")),
+        replies.join("\n"),
+      );
+      assert.isFalse(
+        replies.some(
+          (step) => step.includes("messages_thread_created_idx") || step.startsWith("SCAN m"),
+        ),
+        replies.join("\n"),
+      );
       assert.deepEqual(summary?.initialThreadLink, target);
       const other = threadContextRecord({ ...target, threadId: ThreadId.make("other") }, "Other");
       yield* store.apply({
@@ -1827,6 +1842,29 @@ it.effect(
           incomplete: false,
         },
       ]);
+
+      const later = DateTime.add(now, { minutes: 2 });
+      yield* store.apply({
+        ...base,
+        occurredAt: later,
+        id: EventId.make("event:link-files:confirmed"),
+        type: "message.updated",
+        payload: {
+          ...message,
+          id: MessageId.make("confirmed"),
+          createdBy: "agent",
+          creationSource: "provider",
+          role: "assistant",
+          createdAt: later,
+          updatedAt: later,
+          text: "Thanks. See [input](source.csv).",
+        },
+      });
+      const after = (yield* store.getThreadLinkMetadata([threadId], true))[threadId]
+        ?.recentRuns?.[0];
+      assert.deepEqual(after?.earlierCitations, [{ path: "ledger data.csv", citedAt: now }]);
+      assert.deepEqual(after?.references, ["source.csv"]);
+      assert.deepEqual(after?.replyAt, later);
     }).pipe(Effect.provide(layerTest)),
 );
 

@@ -65,22 +65,14 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     readonly requested_at: string;
     readonly completed_at: string | null;
     readonly prompt: string | null;
-    readonly reply: string | null;
-    readonly reply_at: string | null;
   }>`
     SELECT r.thread_id, r.run_id, r.status, r.requested_at, r.completed_at,
-      substr(json_extract(u.payload_json, '$.text'), 1, 8192) AS prompt,
-      substr(json_extract(m.payload_json, '$.text'), 1, 8192) AS reply, m.updated_at AS reply_at
+      substr(json_extract(u.payload_json, '$.text'), 1, 8192) AS prompt
     FROM orchestration_v2_projection_threads t
     CROSS JOIN orchestration_v2_projection_runs r
     LEFT JOIN orchestration_v2_projection_messages u
       ON u.message_id = json_extract(r.payload_json, '$.userMessageId')
         AND u.thread_id = r.thread_id AND u.role = 'user'
-    LEFT JOIN orchestration_v2_projection_messages m ON m.rowid = (
-      SELECT rowid FROM orchestration_v2_projection_messages
-      WHERE run_id = r.run_id AND role = 'assistant' AND streaming = 0
-      ORDER BY created_at DESC, rowid DESC LIMIT 1
-    )
     WHERE t.thread_id IN ${sql.in(selected)} AND t.deleted_at IS NULL
       AND r.rowid IN (
         SELECT rowid FROM orchestration_v2_projection_runs
@@ -120,6 +112,28 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       entry.initialThreadLink = { environmentId: link.host, threadId: link.target };
     }
   }
+  // An agent can cite evidence, wait for an answer and then just say "Thanks".
+  // Keep the time of the recommendation, even if a later response ends the run.
+  // With a single run the thread/date index can win for ordering and scan old messages.
+  const runIds = runs.map((run) => run.run_id);
+  const replies = yield* sql<{
+    readonly run_id: RunId;
+    readonly text: string;
+    readonly updated_at: string;
+  }>`
+    SELECT r.run_id, substr(json_extract(m.payload_json, '$.text'), 1, 8192) AS text, m.updated_at
+    FROM orchestration_v2_projection_runs r
+    CROSS JOIN orchestration_v2_projection_messages m INDEXED BY orchestration_v2_projection_messages_run_idx
+    WHERE r.run_id IN ${sql.in(runIds)}
+      AND m.run_id = r.run_id AND m.thread_id = r.thread_id
+      AND m.rowid IN (
+        SELECT rowid FROM orchestration_v2_projection_messages
+        WHERE run_id = r.run_id AND role = 'assistant' AND streaming = 0
+        ORDER BY created_at DESC, rowid DESC LIMIT 3
+      )
+    ORDER BY m.created_at DESC, m.rowid DESC
+  `;
+  const byReply = Map.groupBy(replies, (reply) => reply.run_id);
   const events = yield* sql<FileEvent>`
     SELECT r.run_id, i.type, i.status,
       CASE WHEN a.status = 'resolved' THEN json_extract(a.payload_json, '$.decision') END AS decision,
@@ -132,7 +146,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       ON i.type = 'approval_request' AND a.thread_id = i.thread_id
         AND a.runtime_request_id = json_extract(i.payload_json, '$.requestId')
     LEFT JOIN json_each(i.payload_json, '$.changes') c ON c.key <= ${MAX_CHANGES}
-    WHERE r.run_id IN ${sql.in(runs.map((run) => run.run_id))}
+    WHERE r.run_id IN ${sql.in(runIds)}
       AND i.rowid IN (
         SELECT rowid FROM orchestration_v2_projection_turn_items
         WHERE run_id = r.run_id AND type IN ('file_change','approval_request')
@@ -144,15 +158,26 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
   for (const run of runs) {
     // A source the user attached still matters when the reply omits its citation.
     // Parse each message independently so an unfinished fence cannot cross roles.
-    const references = new Set<string>();
-    for (const text of [run.reply, run.prompt]) {
-      if (!text || references.size >= 6) continue;
+    const messages = byReply.get(run.run_id) ?? [];
+    const latest = messages[0];
+    const references: string[] = [];
+    const earlierCitations: NonNullable<Activity["earlierCitations"]>[number][] = [];
+    const seen = new Set<string>();
+    function collect(text: string | null, earlier?: string) {
+      if (!text || seen.size >= 6) return;
       for (const href of extractMarkdownLinkHrefs(text)) {
         const file = parseMarkdownFileLink(href);
-        if (file && file.path.length <= MAX_PATH) references.add(file.path);
-        if (references.size >= 6) break;
+        if (!file || file.path.length > MAX_PATH || seen.has(file.path)) continue;
+        seen.add(file.path);
+        if (earlier)
+          earlierCitations.push({ path: file.path, citedAt: DateTime.makeUnsafe(earlier) });
+        else references.push(file.path);
+        if (seen.size >= 6) break;
       }
     }
+    for (const reply of messages)
+      collect(reply.text, reply === latest ? undefined : reply.updated_at);
+    collect(run.prompt);
     const records = byRun.get(run.run_id) ?? [];
     const summary = summarizeChanges(records);
     const row = result.get(run.thread_id);
@@ -161,11 +186,11 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       !row?.recentRuns.length &&
       run.status === "completed" &&
       run.completed_at &&
-      run.reply &&
+      latest?.text &&
       !incomplete &&
       !summary.declined &&
       summary.changes.every((change) => change.status === "completed")
-        ? truncate(run.reply, 360)
+        ? truncate(latest.text, 360)
         : undefined;
     row?.recentRuns.push({
       ...(excerpt ? { replyExcerpt: excerpt } : {}),
@@ -173,8 +198,9 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       status: run.status,
       requestedAt: DateTime.makeUnsafe(run.requested_at),
       completedAt: run.completed_at ? DateTime.makeUnsafe(run.completed_at) : null,
-      replyAt: run.reply_at ? DateTime.makeUnsafe(run.reply_at) : null,
-      references: [...references],
+      replyAt: latest ? DateTime.makeUnsafe(latest.updated_at) : null,
+      references,
+      ...(earlierCitations.length ? { earlierCitations } : {}),
       ...summary,
       incomplete,
     });

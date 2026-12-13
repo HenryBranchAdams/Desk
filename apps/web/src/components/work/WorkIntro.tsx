@@ -1,7 +1,6 @@
 import { fileBreadcrumbParent } from "../files/filePath";
 import { readThreadShells } from "~/state/entities";
 import { newActivity } from "./workActivity";
-import { latestActivity } from "./WorkTask";
 import {
   selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
@@ -10,7 +9,7 @@ import {
 import { fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
-import { appendRequest, localSource } from "./handoffDraft";
+import { appendRequest } from "./handoffDraft";
 import { T, useGT } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -57,15 +56,13 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
       newActivity(work.reviewState.tasks, readThreadShells()).map((task) => task.thread.id),
     );
     const tasks = briefingTasks(overview.rows, review, unread).map(({ project, thread }) => {
-      const files = (latestActivity(work, thread)?.references ?? [])
-        .flatMap((file) => {
-          const root = thread.worktreePath ?? project.workspaceRoot;
-          const path = localSource(file, root);
-          return path
-            ? [serializeComposerFileLink(workspaceRelativeFilePath(path, work.fileRoot) ?? path)]
-            : [];
-        })
-        .slice(0, 2);
+      const files = (work.reviewState.byThread[thread.id] ?? [])
+        .filter((file) => !file.change && file.run.runId === thread.latestRun?.runId)
+        .toSorted((a, b) => Number(needsReview(b)) - Number(needsReview(a)))
+        .slice(0, 2)
+        .map(({ absolute }) =>
+          serializeComposerFileLink(workspaceRelativeFilePath(absolute, work.fileRoot) ?? absolute),
+        );
       const folder = workspaceRelativeFilePath(project.workspaceRoot, home.path);
       return [
         folder === "." ? project.title : folder,

@@ -466,6 +466,16 @@ describe("Work activity", () => {
     ).toEqual(["unconfirmed", "changed"]);
   });
 
+  it("keeps an earlier citation date when a final acknowledgement follows a source edit", () => {
+    expect(
+      assess({
+        replyAt: DateTime.makeUnsafe(now),
+        references: [],
+        earlierCitations: [{ path: "Statement.csv", citedAt: reply }],
+      }),
+    ).toEqual(["changed", "recorded"]);
+  });
+
   it("puts stale evidence and failed writes ahead of an optimistic reply", () => {
     const current = { ...report, replyExcerpt: "Everything is ready." };
     const records = fileRecords([first], new Map([[first.thread.id, [current]]]));

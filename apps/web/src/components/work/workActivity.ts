@@ -136,8 +136,11 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
     const seen = new Map<string, number>();
     for (const run of activity.get(thread.id) ?? []) {
       if (run.status === "rolled_back") continue;
-      function add(name: string, change: FileRecord["change"]) {
-        const observed = change ? run.completedAt : run.replyAt;
+      function add(
+        name: string,
+        change: FileRecord["change"],
+        observed = change ? run.completedAt : run.replyAt,
+      ) {
         if (isNetworkPath(name) || /[\0-\x1f]/.test(name)) return;
         const path = workpaperPath(name, root);
         if (!path) return;
@@ -161,6 +164,7 @@ export function fileRecords(tasks: readonly Task[], activity: Activity) {
         };
       }
       for (const ref of run.references) add(ref, null);
+      for (const { path, citedAt } of run.earlierCitations ?? []) add(path, null, citedAt);
       for (const change of run.changes) add(change.path, change);
     }
   }

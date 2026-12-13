@@ -16,6 +16,7 @@ import {
   isWorkReference,
   recoverWorkDraft,
   workDraftKey,
+  workpaperPath,
   linkedFiles,
   owningProject,
   parentFolder,
@@ -183,6 +184,24 @@ describe("physical folder ownership", () => {
     const nested = { environmentId: local, path: "/Team/Close" };
     expect(threadScope([root, owners], nested, owners)).toEqual(nested);
     expect(matchesThread(task(away, "abc"), taskRef(task(owners, "abc")))).toBe(false);
+  });
+
+  it("only offers a second paper by its path in the same draft workspace", () => {
+    expect(workpaperPath("Board/Seats (2).xlsx", "/Team")).toBe("Board/Seats (2).xlsx");
+    expect(workpaperPath("/Team/East/Bills.md", "/Team")).toBe("East/Bills.md");
+    expect(workpaperPath("c:\\TEAM\\West\\Bills.md", "C:\\Team")).toBe("West/Bills.md");
+    for (const path of [
+      "",
+      ".",
+      "~/Outside.md",
+      "../file",
+      "a/../b",
+      "a\\..\\b",
+      "/Teams/Rates.xlsx",
+      "C:\\Other\\Bills.md",
+    ]) {
+      expect(workpaperPath(path, "/Team")).toBeNull();
+    }
   });
 
   it("offers only distinct links from the actual checkout as automatic evidence", () => {

@@ -7,7 +7,7 @@ import { contextMenuSourceOf } from "~/contextMenuSource";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { readRecentReply } from "~/state/threads";
 import {
-  selectActiveRightPanelSurface,
+  selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "~/rightPanelStore";
@@ -69,6 +69,7 @@ import {
   linkedFiles,
   projectFolder,
   taskRef,
+  workpaperPath,
   workspaceRootFor,
 } from "./workRollup";
 
@@ -230,7 +231,7 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
 }
 
 function ReviewLocation({ root, file }: { root: string; file: string }) {
-  const folders = fileBreadcrumbParent(file)?.split("/") ?? [];
+  const folders = fileBreadcrumbParent(file)?.split("/").filter(Boolean) ?? [];
   const path = [root, ...folders].join(" / ");
   const style =
     "flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground";
@@ -265,8 +266,13 @@ function ReviewLocation({ root, file }: { root: string; file: string }) {
 export function WorkIntro({ work, composer }: WorkProps) {
   const gt = useGT();
   const { home, project, assigned, file } = work;
+  // A narrow reader must close before the user can include its selected source.
+  const review = work.view === "review" ? work.activeRef : null;
   const selected = useRightPanelStore((state) =>
-    selectActiveRightPanelSurface(state.byThreadKey, work.activeRef),
+    selectSelectedRightPanelSurface(state.byThreadKey, review),
+  );
+  const shown = useRightPanelStore(
+    (state) => selectThreadRightPanelState(state.byThreadKey, review).isOpen,
   );
   if (!home || !project) return null;
   const tasks =
@@ -277,36 +283,69 @@ export function WorkIntro({ work, composer }: WorkProps) {
     folderKey(home) === folderKey(projectFolder(project))
       ? tasks.filter((t) => t.thread.pinnedAt)
       : [];
-  if (work.view === "review" && file)
+  if (work.view === "review" && file) {
+    const paper =
+      selected?.kind !== "file"
+        ? file
+        : selected.attachment
+          ? null
+          : workpaperPath(selected.relativePath, project.workspaceRoot);
+    const other = paper !== file;
+    const sourceFolder = paper ? fileBreadcrumbParent(paper) : null;
     return (
       <div className="@container space-y-4">
         <ReviewLocation root={work.projectLabel(project)} file={file} />
-        <WorkHeadline>{fileBasename(file)}</WorkHeadline>
-        <div className="flex flex-wrap gap-2">
-          {selected?.kind === "file" && selected.relativePath === file ? null : (
+        <WorkHeadline
+          onOpen={other ? () => work.openEvidence(file) : undefined}
+          fileLabel={gt`Open ${{ name: fileDisplayName(file) }}`}
+          description={file}
+        >
+          {fileDisplayName(file)}
+        </WorkHeadline>
+        <div className="flex flex-wrap gap-2 empty:hidden">
+          {other || (shown && selected?.kind === "file") ? null : (
             <Button size="sm" variant="outline" onClick={() => work.openEvidence(file)}>
               <FileTextIcon />
               <T>Open file</T>
             </Button>
           )}
-          {work.readOnly ? null : (
-            <Button
-              size="sm"
-              variant="outline"
-              aria-description={file}
-              onClick={() => {
-                const editor = composer.current;
-                if (!editor) return;
-                const link = serializeComposerFileLink(file);
-                if (!editor.readSnapshot().value.includes(link)) {
-                  editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
-                }
-                editor.focusAtEnd();
-              }}
+          {work.readOnly || !paper ? null : (
+            <SharedTooltipTrigger
+              label={paper}
+              className="max-w-sm wrap-anywhere"
+              render={
+                <Button
+                  size="sm-multiline"
+                  variant="outline"
+                  className="max-w-full text-left"
+                  aria-description={paper}
+                  onClick={() => {
+                    const editor = composer.current;
+                    if (!editor) return;
+                    const link = serializeComposerFileLink(paper);
+                    if (editor.readSnapshot().value.includes(link)) editor.focusAtEnd();
+                    else editor.insertTextAtEnd(link + " ", { ensureLeadingBoundary: true });
+                  }}
+                />
+              }
             >
               <MessageCircleIcon />
-              <T>Ask about this file</T>
-            </Button>
+              {other ? (
+                <span className="min-w-0">
+                  <span className="line-clamp-2 wrap-anywhere">{gt`Ask about ${{ file: fileDisplayName(paper) }}`}</span>
+                  {sourceFolder !== fileBreadcrumbParent(file) ? (
+                    <span
+                      aria-hidden
+                      className="block truncate text-(length:--work-label) font-normal text-muted-foreground"
+                    >
+                      {sourceFolder?.normalize("NFC") || work.projectLabel(project)}
+                    </span>
+                  ) : null}
+                </span>
+              ) : (
+                <T>Ask about this file</T>
+              )}
+            </SharedTooltipTrigger>
           )}
           {tasks.length ? (
             <Menu>
@@ -326,6 +365,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
         </div>
       </div>
     );
+  }
   if (work.view === "delegate")
     return (
       <div className="@container space-y-4">

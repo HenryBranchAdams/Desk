@@ -93,6 +93,31 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   min-height: 1.5rem;
 }
 
+/* Distinguish two references like East/Seats and West/Seats without changing paste or send. */
+[data-interface-mode="work"] [data-composer-mention-chip] [data-file-folder]::before {
+  content: attr(data-file-folder) " /";
+  display: inline-block;
+  max-width: 8em;
+  margin-inline-end: 0.18em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: bottom;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+
+/* Provider setup can be longer than the space between Attach and Send. */
+[data-interface-mode="work"] [data-chat-provider-unavailable] {
+  flex-shrink: 1;
+  min-width: 0;
+  height: auto;
+  min-height: 1.75rem;
+  font-size: var(--work-label);
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
 /* Let a briefing show its request and the list of sources together when space permits. */
 @media (min-width: 60rem) and (min-height: 45rem) {
   [data-work-draft] .composer-tiptap:has(.node-composer-context-reference) {

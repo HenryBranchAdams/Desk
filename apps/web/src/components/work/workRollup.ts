@@ -190,14 +190,21 @@ export function matchesThread(thread: EnvironmentThreadShell, ref?: ScopedThread
   return ref?.environmentId === thread.environmentId && ref.threadId === thread.id;
 }
 
+/** A tab can also hold a host path. Keep references inside the draft's own checkout. */
+export function workpaperPath(file: string, root: string) {
+  if (!file || dotSegment.test(file) || /[\r\n]/.test(file)) return null;
+  const path = workspaceRelativeFilePath(resolveWorkspaceFilePath(file, root), root);
+  return path && path !== "." && !isHostPath(path) ? path : null;
+}
+
 /** Only infer a reader target from an actual link inside this checkout. */
 export function linkedFiles(text: string, cwd: string) {
   const paths = new Set<string>();
   for (const href of extractMarkdownLinkHrefs(text)) {
     const absolute = resolveMarkdownFileLinkTarget(href, cwd);
     if (!absolute) continue;
-    const path = workspaceRelativeFilePath(absolute, cwd);
-    if (path && path !== "." && !dotSegment.test(path)) paths.add(path);
+    const path = workpaperPath(absolute, cwd);
+    if (path) paths.add(path);
   }
   return [...paths];
 }

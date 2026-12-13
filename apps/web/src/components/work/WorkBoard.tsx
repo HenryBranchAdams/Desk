@@ -690,11 +690,48 @@ function BriefingUpdates({ work }: { work: Work }) {
   );
 }
 
-export function WorkHeadline({ children }: { children: React.ReactNode }) {
-  return (
+export function WorkHeadline({
+  children,
+  onOpen,
+  fileLabel,
+  description,
+}: {
+  children: React.ReactNode;
+  onOpen?: (() => void) | undefined;
+  fileLabel?: string;
+  description?: string | undefined;
+}) {
+  const lines = fileLabel ? "line-clamp-5" : "line-clamp-3";
+  const heading = (
     <h1 className="font-(family-name:--work-display) font-medium text-(length:--work-title) leading-(--work-leading) tracking-(--work-tight) text-balance wrap-anywhere">
-      {children}
+      {onOpen ? (
+        <button
+          type="button"
+          className="group block max-w-full rounded-sm text-left hover:text-(--work-ink) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          onClick={onOpen}
+          aria-label={fileLabel}
+          aria-description={description}
+        >
+          <span className={lines}>
+            {children}
+            <span className="whitespace-nowrap">
+              {"\u00a0"}
+              <ArrowUpRightIcon
+                className="inline size-[0.68em] -translate-y-[0.08em] text-(--work-ink) motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-1"
+                strokeWidth={1.6}
+              />
+            </span>
+          </span>
+        </button>
+      ) : (
+        <span className={lines}>{children}</span>
+      )}
     </h1>
+  );
+  return fileLabel ? (
+    <SharedTooltipTrigger render={heading} label={description} className="max-w-sm wrap-anywhere" />
+  ) : (
+    heading
   );
 }
 
@@ -795,28 +832,11 @@ export function WorkSummary({ work }: { work: Work }) {
           ) : null}
         </div>
       ) : null}
-      <WorkHeadline>
-        {decision ? (
-          <button
-            type="button"
-            className="group block max-w-full rounded-sm text-left hover:text-(--work-ink) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            onClick={() => work.focus(decision.thread)}
-            aria-description={decision.status ? labels[decision.status.reason] : undefined}
-          >
-            <span className="line-clamp-3">
-              {title}
-              <span className="whitespace-nowrap">
-                {"\u00a0"}
-                <ArrowUpRightIcon
-                  className="inline size-[0.68em] -translate-y-[0.08em] text-(--work-ink) motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-1"
-                  strokeWidth={1.6}
-                />
-              </span>
-            </span>
-          </button>
-        ) : (
-          <span className="line-clamp-3">{title}</span>
-        )}
+      <WorkHeadline
+        onOpen={decision ? () => work.focus(decision.thread) : undefined}
+        description={decision?.status ? labels[decision.status.reason] : undefined}
+      >
+        {title}
       </WorkHeadline>
       {coordinator &&
       work.live &&

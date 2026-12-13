@@ -195,7 +195,7 @@ function CatchUp({ work, queue }: { work: Work; queue: boolean }) {
   const failed = other.filter((task) => task.status?.section === "attention");
   const done = unseen.filter((task) => task.status?.section === "done");
   const running = unseen.filter((task) => task.status?.section === "working");
-  const stale = byLocation(files.filter(needsReview));
+  const stale = byLocation(files.filter(needsReview), true);
   if (queue)
     return decisions.length ? (
       <Tasks work={work} tasks={decisions} title={gt`Pending requests`} />
@@ -242,7 +242,7 @@ function Deliverables({ work }: { work: Work }) {
       <Files
         work={work}
         title={gt`Check before acting`}
-        files={byLocation(files.filter(needsReview))}
+        files={byLocation(files.filter(needsReview), true)}
       />
       <Files work={work} title={gt`Recorded changes`} files={recorded} />
       {!recorded.length && !checking ? (

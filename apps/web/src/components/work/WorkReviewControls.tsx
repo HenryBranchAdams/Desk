@@ -83,17 +83,14 @@ export function CatchUp({ work, compact = false }: { work: Work; compact?: boole
 }
 
 export function needsReview(file: AssessedFile) {
-  return (
-    file.state === "changed" ||
-    file.state === "conflict" ||
-    (!file.change && file.state === "missing")
-  );
+  return file.state === "changed" || file.state === "conflict" || file.state === "missing";
 }
 
-export function byLocation(files: readonly AssessedFile[]) {
+export function byLocation(files: readonly AssessedFile[], perTask = false) {
   const entries = new Map<string, AssessedFile>();
   for (const file of files) {
-    const key = normalizeProjectPathForComparison(file.absolute);
+    const path = normalizeProjectPathForComparison(file.absolute);
+    const key = perTask ? JSON.stringify([file.task.thread.id, path]) : path;
     if (!entries.has(key) || file.state === "conflict") entries.set(key, file);
   }
   return [...entries.values()];
@@ -123,6 +120,7 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
       (file) =>
         needsReview(file) && (work.coordinator || matchesThread(file.task.thread, work.activeRef)),
     ),
+    true,
   );
   const first = warnings[0];
   if (!first) return null;

@@ -1784,7 +1784,8 @@ it.effect(
         createdAt: now,
         updatedAt: now,
         attachments: [],
-        text: formatComposerContextReference(link),
+        text:
+          "[input](source.csv) [same](ledger%20data.csv) " + formatComposerContextReference(link),
         context: { version: 1, records: [link] },
       } as const;
       yield* store.apply({
@@ -1821,7 +1822,7 @@ it.effect(
           completedAt: now,
           changes: [{ path: "note.md", operation: "create", status: "completed" }],
           replyAt: now,
-          references: ["ledger data.csv"],
+          references: ["ledger data.csv", "source.csv"],
           declined: true,
           incomplete: false,
         },

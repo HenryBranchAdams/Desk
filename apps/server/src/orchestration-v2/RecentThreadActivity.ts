@@ -64,13 +64,18 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     readonly status: Activity["status"];
     readonly requested_at: string;
     readonly completed_at: string | null;
+    readonly prompt: string | null;
     readonly reply: string | null;
     readonly reply_at: string | null;
   }>`
     SELECT r.thread_id, r.run_id, r.status, r.requested_at, r.completed_at,
+      substr(json_extract(u.payload_json, '$.text'), 1, 8192) AS prompt,
       substr(json_extract(m.payload_json, '$.text'), 1, 8192) AS reply, m.updated_at AS reply_at
     FROM orchestration_v2_projection_threads t
     CROSS JOIN orchestration_v2_projection_runs r
+    LEFT JOIN orchestration_v2_projection_messages u
+      ON u.message_id = json_extract(r.payload_json, '$.userMessageId')
+        AND u.thread_id = r.thread_id AND u.role = 'user'
     LEFT JOIN orchestration_v2_projection_messages m ON m.rowid = (
       SELECT rowid FROM orchestration_v2_projection_messages
       WHERE run_id = r.run_id AND role = 'assistant' AND streaming = 0
@@ -137,12 +142,17 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
   `;
   const byRun = Map.groupBy(events, (event) => event.run_id);
   for (const run of runs) {
-    const references = extractMarkdownLinkHrefs(run.reply ?? "")
-      .flatMap((href) => {
+    // A source the user attached still matters when the reply omits its citation.
+    // Parse each message independently so an unfinished fence cannot cross roles.
+    const references = new Set<string>();
+    for (const text of [run.reply, run.prompt]) {
+      if (!text || references.size >= 6) continue;
+      for (const href of extractMarkdownLinkHrefs(text)) {
         const file = parseMarkdownFileLink(href);
-        return file && file.path.length <= MAX_PATH ? [file.path] : [];
-      })
-      .slice(0, 6);
+        if (file && file.path.length <= MAX_PATH) references.add(file.path);
+        if (references.size >= 6) break;
+      }
+    }
     const records = byRun.get(run.run_id) ?? [];
     const summary = summarizeChanges(records);
     const row = result.get(run.thread_id);
@@ -164,7 +174,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       requestedAt: DateTime.makeUnsafe(run.requested_at),
       completedAt: run.completed_at ? DateTime.makeUnsafe(run.completed_at) : null,
       replyAt: run.reply_at ? DateTime.makeUnsafe(run.reply_at) : null,
-      references,
+      references: [...references],
       ...summary,
       incomplete,
     });

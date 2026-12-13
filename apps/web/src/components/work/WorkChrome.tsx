@@ -170,9 +170,11 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
           <ComboboxTrigger aria-label={gt`Delegate`} render={<Button size="sm" />}>
             <PlusIcon className={header ? "hidden @md:block" : undefined} />
             <T>Delegate</T>
-            <ChevronDownIcon className={header ? "hidden @md:block" : undefined} />
+            <ChevronDownIcon
+              className={header ? "hidden max-sm:@min-[19rem]:block @md:block" : undefined}
+            />
           </ComboboxTrigger>
-          <ComboboxPopup align="start" className="w-84 max-w-full">
+          <ComboboxPopup align="start" className="w-84">
             <p className="px-3 pt-2 text-xs font-medium text-muted-foreground">
               <T>Start an independent task in</T>
             </p>
@@ -466,6 +468,7 @@ export function WorkHeader({
   const parentPath = parent
     ? resolveWorkspaceFilePath(parent, root.workspaceRoot)
     : root.workspaceRoot;
+  const showBrief = coordinator && thread && work.live && !work.readOnly;
   const completed = coordinator ? thread?.latestRun?.completedAt : null;
   const time = completed ? (
     <time className="shrink-0 text-xs text-muted-foreground" dateTime={completed}>
@@ -479,14 +482,14 @@ export function WorkHeader({
     </div>
   ) : null;
   return (
-    <div className="@container flex w-full min-w-0 items-center gap-1 text-sm max-sm:flex-wrap">
-      {isMobile ? (
+    <div className="@container flex w-full min-w-0 items-center gap-1 text-sm max-sm:flex-wrap max-sm:gap-y-0 max-sm:pt-1">
+      {isMobile && coordinator && !showBrief ? (
         <button
           type="button"
-          className="min-w-0 truncate rounded-md py-1 pr-2 text-sm font-medium text-muted-foreground hover:text-foreground"
+          className="min-w-0 truncate rounded-md py-1 pr-2 text-sm font-medium text-muted-foreground hover:text-foreground max-sm:flex-1"
           onClick={toggleSidebar}
         >
-          {coordinator ? <T>Workspace</T> : <T>Threads</T>}
+          <T>Workspace</T>
         </button>
       ) : null}
       {!coordinator && (!open || isMobile) ? (
@@ -534,7 +537,7 @@ export function WorkHeader({
               {coordinator ? <T>Coordinator</T> : project.title}
               {time}
             </p>
-            <p className="mb-3 break-all text-xs text-muted-foreground">{path}</p>
+            <p className="mb-3 select-text text-xs wrap-anywhere text-muted-foreground">{path}</p>
             {thread && !coordinator ? (
               <p className="mb-3 break-words text-sm">{thread.title}</p>
             ) : null}
@@ -561,9 +564,8 @@ export function WorkHeader({
         ) : null}
         {compact ? actions : null}
       </div>
-      {compact ? <span className="flex-1" /> : null}
-      {coordinator && thread && work.live ? (
-        <div className="hidden shrink-0 items-center gap-1.5 @min-[19rem]:flex">
+      {showBrief ? (
+        <div className="hidden shrink-0 items-center gap-1.5 max-sm:@min-[15.5rem]:flex @min-[19rem]:flex max-sm:[&>button]:px-2 max-sm:[&>button]:text-sm">
           <BriefActions work={work} composer={composer} header />
         </div>
       ) : null}
@@ -571,6 +573,7 @@ export function WorkHeader({
       {sheet && !readerOpen ? (
         <Button
           data-right-panel-toggle
+          className="max-sm:ml-auto"
           size="xs"
           variant="ghost"
           aria-description={

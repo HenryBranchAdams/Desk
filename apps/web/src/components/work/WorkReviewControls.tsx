@@ -1,3 +1,4 @@
+import { useQuietThreadProjection } from "~/state/entities";
 import { useRightPanelStore } from "~/rightPanelStore";
 import { T, useGT } from "gt-react";
 import {
@@ -6,12 +7,14 @@ import {
   HistoryIcon,
   ListChecksIcon,
   TriangleAlertIcon,
+  PlusIcon,
+  CornerUpLeftIcon,
 } from "lucide-react";
 import { fileDisplayName, normalizeProjectPathForComparison } from "@t3tools/shared/path";
 import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import type { Work } from "./WorkContext";
-import { matchesThread, type WorkTask } from "./workRollup";
+import { matchesThread, taskRef, type WorkTask } from "./workRollup";
 import type { AssessedFile } from "./workActivity";
 
 export function openTask(work: Work, task: WorkTask, path?: string) {
@@ -25,6 +28,74 @@ export function openTask(work: Work, task: WorkTask, path?: string) {
       if (target && path) useRightPanelStore.getState().openFile(target.ref, path);
     });
   } else work.focus(thread, path);
+}
+
+export function Delegate({
+  work,
+  compact = false,
+  document,
+}: {
+  work: Work;
+  compact?: boolean;
+  document?: string | undefined;
+}) {
+  const gt = useGT();
+  if (work.readOnly || !work.live || !work.home || work.view === "delegate") return null;
+  return (
+    <Button
+      size="sm"
+      variant={compact || document ? "ghost" : "default"}
+      aria-label={document ? gt`Delegate with this file` : gt`Delegate`}
+      title={gt`Delegate`}
+      onClick={() => work.setHandoff(document ? { document } : {})}
+    >
+      <PlusIcon />
+      <span className={compact ? "hidden @2xl:inline" : undefined}>
+        <T>Delegate</T>
+      </span>
+    </Button>
+  );
+}
+
+export function ReturnResult({ work }: { work: Work }) {
+  // Older hosts can still show the link when the first turn is loaded.
+  const detail = useQuietThreadProjection(
+    work.thread && !work.reviewState.activity.has(work.thread.id) ? work.activeRef : null,
+  );
+  if (
+    !work.thread ||
+    work.coordinator ||
+    work.readOnly ||
+    !work.live ||
+    work.thread.latestRun?.status !== "completed"
+  )
+    return null;
+  const initial = detail?.projection.runs.find((run) => run.ordinal === 1);
+  const first =
+    initial && detail?.projection.messages.find((message) => message.id === initial.userMessageId);
+  const linked = first?.context?.records.filter((r) => r.kind === "thread" && "threadId" in r);
+  const ref = work.reviewState.linkedFrom ?? (linked?.length === 1 ? linked[0] : null);
+  const task =
+    ref &&
+    work.streams.flatMap((row) => row.tasks).find(({ thread }) => matchesThread(thread, ref));
+  if (
+    !ref ||
+    !task ||
+    ref.environmentId !== work.thread.environmentId ||
+    ref.threadId === work.thread.id
+  )
+    return null;
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      aria-description={task.thread.title}
+      onClick={() => work.setHandoff({ returnTo: taskRef(task.thread) })}
+    >
+      <CornerUpLeftIcon />
+      <T>Bring back for review</T>
+    </Button>
+  );
 }
 
 export function nextDecision(work: Work) {

@@ -23,10 +23,10 @@ import {
 } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
-import { WorkHandoff, Delegate } from "./WorkHandoff";
+import { WorkHandoff } from "./WorkHandoff";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { useSidebar } from "../ui/sidebar";
-import { NextDecision, CatchUp } from "./WorkReviewControls";
+import { NextDecision, CatchUp, Delegate } from "./WorkReviewControls";
 import type { Work } from "./WorkContext";
 import { projectFolder, workpaperPath, workspaceRootFor } from "./workRollup";
 import { BriefActions, type WorkProps } from "./WorkIntro";

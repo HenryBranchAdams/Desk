@@ -12,7 +12,8 @@ import {
 import { AuthOrchestrationOperateScope } from "@t3tools/contracts";
 import { useRouter } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
-import { FolderPlusIcon } from "lucide-react";
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { FolderPlusIcon, ChevronDownIcon, FolderIcon } from "lucide-react";
 import { useState } from "react";
 import { openCommandPalette } from "~/commandPaletteBus";
 import { readPrimaryEnvironmentTarget } from "~/environments/primary/target";
@@ -28,6 +29,15 @@ import {
 import { projectEnvironment } from "~/state/projects";
 import { readEnvironmentScope, useEnvironmentScope } from "~/state/session";
 import { useAtomCommand } from "~/state/use-atom-command";
+import {
+  Combobox,
+  ComboboxPopup,
+  ComboboxTrigger,
+  ComboboxSearchInput,
+  ComboboxEmpty,
+  ComboboxList,
+  ComboboxItem,
+} from "../ui/combobox";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -231,5 +241,62 @@ export function WorkInFolder({
         </MenuItem>
       </MenuPopup>
     </Menu>
+  );
+}
+
+export function DestinationPicker({
+  work,
+  items,
+  selected,
+  onChange,
+}: {
+  work: Work;
+  items: EnvironmentProject[];
+  selected: EnvironmentProject | null;
+  onChange: (item: EnvironmentProject) => void;
+}) {
+  const gt = useGT();
+  return (
+    <Combobox<EnvironmentProject>
+      items={items}
+      value={selected}
+      autoHighlight
+      itemToStringLabel={(item) => item.title + " " + item.workspaceRoot}
+      onValueChange={(item) => {
+        if (item) onChange(item);
+      }}
+    >
+      <ComboboxTrigger
+        aria-label={gt`Destination folder`}
+        render={<Button size="sm" variant="outline" className="max-w-full" />}
+      >
+        <FolderIcon />
+        <span className="truncate">
+          {selected ? work.projectLabel(selected) : <T>Choose a folder</T>}
+        </span>
+        <ChevronDownIcon />
+      </ComboboxTrigger>
+      <ComboboxPopup align="start" className="w-80 max-w-[var(--available-width)]">
+        <ComboboxSearchInput
+          aria-label={gt`Search projects`}
+          placeholder={gt`Search projects...`}
+        />
+        <ComboboxEmpty>
+          <T>No matching projects.</T>
+        </ComboboxEmpty>
+        <ComboboxList scrollAreaClassName="max-h-64">
+          {(item: EnvironmentProject) => (
+            <ComboboxItem key={item.id} value={item} aria-description={item.workspaceRoot}>
+              <span className="min-w-0">
+                <span className="block font-medium wrap-anywhere">{work.projectLabel(item)}</span>
+                <span className="block text-xs wrap-anywhere text-muted-foreground">
+                  {item.workspaceRoot}
+                </span>
+              </span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxPopup>
+    </Combobox>
   );
 }

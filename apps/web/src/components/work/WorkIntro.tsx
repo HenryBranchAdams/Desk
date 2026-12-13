@@ -23,9 +23,8 @@ import { cn } from "~/lib/utils";
 import { WorkPath } from "./WorkPath";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import { Delegate } from "./WorkHandoff";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
-import { CatchUp } from "./WorkReviewControls";
+import { CatchUp, Delegate } from "./WorkReviewControls";
 import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkSummary";
 import type { Work } from "./WorkContext";
@@ -47,12 +46,7 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
   const gt = useGT();
   const { home, overview } = work;
   if (work.view !== "home" || !home || !overview || work.readOnly) return null;
-  const destinations = work.projects
-    .filter((p) => contains(home, projectFolder(p)))
-    .sort(
-      (a, b) =>
-        Number(b === work.project) - Number(a === work.project) || a.title.localeCompare(b.title),
-    );
+  const destinations = work.projects.filter((p) => contains(home, projectFolder(p)));
   const brief = () => {
     const tasks = briefingTasks(overview.rows).map(({ project, thread }) => {
       const files = (latestActivity(work, thread)?.references ?? [])

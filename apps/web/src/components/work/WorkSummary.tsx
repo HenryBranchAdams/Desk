@@ -3,8 +3,7 @@ import { ArrowUpRightIcon, CircleSlashIcon, TriangleAlertIcon } from "lucide-rea
 import { fileDisplayName } from "@t3tools/shared/path";
 import { useQuietThreadProjection } from "~/state/entities";
 import { useLabels, taskAppearance, TaskCounts, taskResult } from "./WorkTask";
-import { ReturnResult } from "./WorkHandoff";
-import { EvidenceWarning } from "./WorkReviewControls";
+import { EvidenceWarning, ReturnResult } from "./WorkReviewControls";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import type { Work } from "./WorkContext";

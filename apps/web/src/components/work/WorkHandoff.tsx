@@ -1,13 +1,6 @@
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
-import {
-  ArrowRightIcon,
-  ChevronDownIcon,
-  FolderIcon,
-  PlusIcon,
-  CornerUpLeftIcon,
-} from "lucide-react";
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { ArrowRightIcon } from "lucide-react";
 import { fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import {
   threadContextRecord,
@@ -32,22 +25,13 @@ import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
-import {
-  Combobox,
-  ComboboxPopup,
-  ComboboxTrigger,
-  ComboboxSearchInput,
-  ComboboxEmpty,
-  ComboboxList,
-  ComboboxItem,
-} from "../ui/combobox";
 import type { Work } from "./WorkContext";
 import type { Handoff } from "./WorkMode";
 import { FileGlyph } from "./WorkFiles";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import { WorkPath } from "./WorkPath";
 import { needsReview, openTask } from "./WorkReviewControls";
-import { WorkInFolder } from "./WorkInFolder";
+import { DestinationPicker, WorkInFolder } from "./WorkInFolder";
 import {
   addResultToDraft,
   appendRequest,
@@ -59,136 +43,15 @@ import {
 } from "./handoffDraft";
 import { contains, matchesThread, projectFolder, taskRef, workDraftKey } from "./workRollup";
 
-type Props = { work: Work };
-export function Delegate({
-  work,
-  compact = false,
-  document,
-}: {
-  work: Work;
-  compact?: boolean;
-  document?: string | undefined;
-}) {
-  const gt = useGT();
-  if (work.readOnly || !work.live || !work.home || work.view === "delegate") return null;
-  return (
-    <Button
-      size="sm"
-      variant={compact || document ? "ghost" : "default"}
-      aria-label={document ? gt`Delegate with this file` : gt`Delegate`}
-      title={gt`Delegate`}
-      onClick={() => work.setHandoff(document ? { document } : {})}
-    >
-      <PlusIcon />
-      <span className={compact ? "hidden @2xl:inline" : undefined}>
-        <T>Delegate</T>
-      </span>
-    </Button>
-  );
-}
-
-export function ReturnResult({ work }: Props) {
-  // Older hosts can still show the link when the first turn is loaded.
-  const detail = useQuietThreadProjection(
-    work.thread && !work.reviewState.activity.has(work.thread.id) ? work.activeRef : null,
-  );
-  if (
-    !work.thread ||
-    work.coordinator ||
-    work.readOnly ||
-    !work.live ||
-    work.thread.latestRun?.status !== "completed"
-  )
-    return null;
-  const initial = detail?.projection.runs.find((run) => run.ordinal === 1);
-  const first =
-    initial && detail?.projection.messages.find((message) => message.id === initial.userMessageId);
-  const linked = first?.context?.records.filter((r) => r.kind === "thread" && "threadId" in r);
-  const ref = work.reviewState.linkedFrom ?? (linked?.length === 1 ? linked[0] : null);
-  const task =
-    ref &&
-    work.streams.flatMap((row) => row.tasks).find(({ thread }) => matchesThread(thread, ref));
-  if (
-    !ref ||
-    !task ||
-    ref.environmentId !== work.thread.environmentId ||
-    ref.threadId === work.thread.id
-  )
-    return null;
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      aria-description={task.thread.title}
-      onClick={() => work.setHandoff({ returnTo: taskRef(task.thread) })}
-    >
-      <CornerUpLeftIcon />
-      <T>Bring back for review</T>
-    </Button>
-  );
-}
-
-function Destination({
-  work,
-  items,
-  selected,
-  onChange,
-}: Props & {
-  items: EnvironmentProject[];
-  selected: EnvironmentProject | null;
-  onChange: (item: EnvironmentProject) => void;
-}) {
-  const gt = useGT();
-  return (
-    <Combobox<EnvironmentProject>
-      items={items}
-      value={selected}
-      autoHighlight
-      itemToStringLabel={(item) => item.title + " " + item.workspaceRoot}
-      onValueChange={(item) => {
-        if (item) onChange(item);
-      }}
-    >
-      <ComboboxTrigger
-        aria-label={gt`Destination folder`}
-        render={<Button size="sm" variant="outline" className="max-w-full" />}
-      >
-        <FolderIcon />
-        <span className="truncate">
-          {selected ? work.projectLabel(selected) : <T>Choose a folder</T>}
-        </span>
-        <ChevronDownIcon />
-      </ComboboxTrigger>
-      <ComboboxPopup align="start" className="w-80 max-w-[var(--available-width)]">
-        <ComboboxSearchInput
-          aria-label={gt`Search projects`}
-          placeholder={gt`Search projects...`}
-        />
-        <ComboboxEmpty>
-          <T>No matching projects.</T>
-        </ComboboxEmpty>
-        <ComboboxList scrollAreaClassName="max-h-64">
-          {(item: EnvironmentProject) => (
-            <ComboboxItem key={item.id} value={item} aria-description={item.workspaceRoot}>
-              <span className="min-w-0">
-                <span className="block font-medium wrap-anywhere">{work.projectLabel(item)}</span>
-                <span className="block text-xs wrap-anywhere text-muted-foreground">
-                  {item.workspaceRoot}
-                </span>
-              </span>
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxPopup>
-    </Combobox>
-  );
-}
-
 export function WorkHandoff({
   work,
   composer,
   input,
-}: Props & { composer: { current: ChatComposerHandle | null }; input: Handoff }) {
+}: {
+  work: Work;
+  composer: { current: ChatComposerHandle | null };
+  input: Handoff;
+}) {
   const gt = useGT();
   const { thread, home, project } = work;
   const detail = useQuietThreadProjection(thread ? work.activeRef : null);
@@ -480,7 +343,7 @@ export function WorkHandoff({
                   <span className="font-medium">
                     <T>Destination</T>
                   </span>
-                  <Destination
+                  <DestinationPicker
                     work={work}
                     selected={selected ?? null}
                     items={options}

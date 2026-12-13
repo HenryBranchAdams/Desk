@@ -8,6 +8,8 @@ import {
   ListChecksIcon,
   ArrowRightIcon,
   ListPlusIcon,
+  NotebookPenIcon,
+  BookOpenIcon,
 } from "lucide-react";
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { dispatchMenuAction, hasMenuAction } from "~/shortcuts/dispatcher";
@@ -39,6 +41,17 @@ export function useWorkPaletteItems(): CommandPaletteActionItem[] {
     command("work.deliverables", gt`Deliverables`, FilesIcon, ["outputs", "changes", "evidence"]);
     command("work.delegate", gt`Delegate`, ListPlusIcon, ["assignment", "subagent"]);
     command("work.nextDecision", gt`Next decision`, ArrowRightIcon, ["approval", "question"]);
+    command("work.recordReview", gt`Record review`, NotebookPenIcon, [
+      "evidence",
+      "review note",
+      "save",
+      "feedback",
+    ]);
+    command("work.instructions", gt`Folder instructions`, BookOpenIcon, [
+      "guidance",
+      "procedure",
+      "instructions.md",
+    ]);
   }
   items.push({
     kind: "action",

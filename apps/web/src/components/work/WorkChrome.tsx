@@ -13,6 +13,8 @@ import {
 import { T, useGT } from "gt-react";
 import {
   ActivityIcon,
+  BookOpenIcon,
+  NotebookPenIcon,
   NotebookTextIcon,
   ArrowLeftIcon,
   ChevronDownIcon,
@@ -25,7 +27,8 @@ import {
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
 import { WorkHandoff } from "./WorkHandoff";
-import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
+import { documentSelection } from "./handoffDraft";
+import { Popover, PopoverPopup, PopoverTrigger, PopoverClose } from "../ui/popover";
 import { useSidebar } from "../ui/sidebar";
 import { NextDecision, CatchUp, Delegate } from "./WorkReviewControls";
 import type { Work } from "./WorkContext";
@@ -199,6 +202,26 @@ export function WorkHeader({
                 </Button>
               ) : null}
             </div>
+            {work.live ? (
+              <div className="mt-3 flex flex-wrap gap-1 border-t pt-2">
+                <PopoverClose
+                  render={<Button variant="ghost" size="sm" />}
+                  onClick={() => work.openNote({ kind: "instructions" })}
+                >
+                  <BookOpenIcon />
+                  <T>Folder instructions</T>
+                </PopoverClose>
+                {work.canWriteNotes ? (
+                  <PopoverClose
+                    render={<Button variant="ghost" size="sm" />}
+                    onClick={() => work.openNote({ kind: "review" })}
+                  >
+                    <NotebookPenIcon />
+                    <T>Record review</T>
+                  </PopoverClose>
+                ) : null}
+              </div>
+            ) : null}
           </PopoverPopup>
         </Popover>
         {!work.live ? (
@@ -260,7 +283,38 @@ export function WorkReaderControls({
     file?.kind === "file" && !file.attachment && work.fileRoot
       ? workpaperPath(file.relativePath, work.fileRoot)
       : null;
-  const delegate = path ? <Delegate work={work} document={path} compact={!!inline} /> : null;
+  const review = gt`Record review`;
+  const delegate = path ? (
+    <>
+      {work.canWriteNotes && work.live ? (
+        <SharedTooltipTrigger
+          label={review}
+          render={
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label={review}
+              aria-description={path}
+              onMouseDown={(event) => {
+                if (!event.currentTarget.ownerDocument.getSelection()?.isCollapsed)
+                  event.preventDefault();
+              }}
+              onClick={(event) =>
+                work.openNote({
+                  kind: "review",
+                  document: path,
+                  ...documentSelection(work, event.currentTarget.ownerDocument, path),
+                })
+              }
+            >
+              <NotebookPenIcon />
+            </Button>
+          }
+        />
+      ) : null}
+      <Delegate work={work} document={path} compact={!!inline} />
+    </>
+  ) : null;
   if (inline) {
     const label = work.coordinator ? gt`Updates` : gt`Close file`;
     return (

@@ -1,4 +1,8 @@
 import { useGT } from "gt-react";
+import { AuthFilesystemWriteScope } from "@t3tools/contracts";
+import { useEnvironmentScope } from "~/state/session";
+import { WorkNote } from "./WorkNote";
+import type { Note } from "./reviewRecord";
 import { WorkReport, type Report } from "./WorkReport";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useWorkCommands } from "./useWorkCommands";
@@ -37,6 +41,8 @@ export type Work = ReturnType<typeof useWorkNavigation> & {
   readonly placeholder: string;
   readonly timeline: ReturnType<typeof transcriptPresentation>;
   readonly openReport: (report: Report | null) => void;
+  readonly canWriteNotes: boolean;
+  readonly openNote: (input: Note | null) => void;
   readonly handoff: Handoff | null;
   readonly setHandoff: (input: Handoff | null) => void;
   readonly reviewState: ReturnType<typeof useWorkActivity>;
@@ -46,7 +52,7 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
   const navigation = useWorkNavigation();
   const reviewState = useWorkActivity(navigation);
   const [report, openReport] = useState<Report | null>(null);
-  const [draft, setDraft] = useState<{ key: string; input: Handoff } | null>(null);
+  const [draft, setDraft] = useState<{ key: string; input: Handoff | Note } | null>(null);
   const key = JSON.stringify([navigation.activeRef, navigation.home, navigation.fileRoot]);
   if (draft && draft.key !== key) setDraft(null);
   // An editor or another agent can change a source while the window stays focused.
@@ -71,6 +77,8 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
         : navigation.view === "review"
           ? gt`Ask about this file…`
           : gt`Reply to this task…`;
+  const input = draft?.key === key ? draft.input : null;
+  const note = input && "kind" in input ? input : null;
   const work = {
     ...navigation,
     timeline,
@@ -78,11 +86,17 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
     ui,
     reviewState,
     openReport,
-    handoff: draft?.key === key ? draft.input : null,
+    canWriteNotes: useEnvironmentScope(
+      navigation.home?.environmentId ?? null,
+      AuthFilesystemWriteScope,
+    ),
+    openNote: (input: Note | null) => setDraft(input ? { key, input } : null),
+    handoff: input && !("kind" in input) ? input : null,
     setHandoff: (input: Handoff | null) => setDraft(input ? { key, input } : null),
   };
-  useWorkCommands(work, !!report);
+  useWorkCommands(work, !!report || !!note);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the lazy navigation to the persistent chat tree before paint without reparenting its editor.
   useLayoutEffect(() => publish(work), [work, publish]);
+  if (note) return <WorkNote work={work} note={note} />;
   return report && navigation.home ? <WorkReport work={work} view={report} /> : null;
 }

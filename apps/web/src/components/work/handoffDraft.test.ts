@@ -13,7 +13,40 @@ import {
   sameFile,
 } from "./handoffDraft";
 
+import { linkedFiles } from "./workRollup";
+import { reviewLink, reviewName, sameVersion } from "./reviewRecord";
+
 describe("Task handoffs", () => {
+  it("moves a review to another computer with relative links and keeps it out of shared instructions", () => {
+    expect(reviewName("Close review", "/Office")).toBe("Close review.md");
+    expect(reviewName("Ledger.MD", "C:\\Books")).toBe("Ledger.MD");
+    for (const name of [
+      "",
+      "../Files",
+      "January/Note",
+      ".draft",
+      "Instructions.md",
+      "claude",
+      "AGENTS.MD",
+    ])
+      expect(reviewName(name, "/Office")).toBeNull();
+    const files = [
+      "Evidence/Settlement (final).pdf",
+      "Dues #1.csv",
+      "Договор №10.md",
+      "Fee [draft].xlsx",
+      "Plan 20%.md",
+      "@Decision.md",
+    ];
+    const markdown = files.map(reviewLink).join("\n");
+    expect(linkedFiles(markdown, "/Colleague/December")).toEqual(files);
+    expect(markdown).not.toContain("/Office");
+    const original = { kind: "file", mtimeMs: 124, byteLength: 64 } as const;
+    expect(sameVersion(original, { ...original })).toBe(true);
+    for (const item of [null, { ...original, mtimeMs: 125 }, { ...original, byteLength: 32 }])
+      expect(sameVersion(original, item)).toBe(false);
+  });
+
   it("uses guidance from the registered path in order without importing a sibling period", () => {
     const folder = "/Office/Close/January";
     const paths = instructionPaths("/Office", folder);

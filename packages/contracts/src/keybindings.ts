@@ -62,6 +62,8 @@ export const WORK_KEYBINDING_COMMANDS = [
   "work.deliverables",
   "work.delegate",
   "work.nextDecision",
+  "work.recordReview",
+  "work.instructions",
 ] as const;
 
 export const STATIC_KEYBINDING_COMMANDS = [

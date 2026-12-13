@@ -492,6 +492,8 @@ const COMMAND_LABELS: Partial<Record<KeybindingCommand, string>> = {
   "work.deliverables": msg("Deliverables"),
   "work.delegate": msg("Delegate"),
   "work.nextDecision": msg("Next decision"),
+  "work.recordReview": msg("Record review"),
+  "work.instructions": msg("Folder instructions"),
   "workspace.focusNext": msg("Focus Next Workspace Area"),
   "workspace.focusPrevious": msg("Focus Previous Workspace Area"),
   "composer.sendAlternate": msg("Composer: Opposite Queue or Steer Action"),

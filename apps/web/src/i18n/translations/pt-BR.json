@@ -23472,8 +23472,6 @@
   "2fdd5ce45936fe75": "Pergunta para você",
   "c473aaf93dfb864c": "Revisar plano",
   "eac40eb4b55ca0cd": ["Tarefas em ", ["label"]],
-  "6eadde7452b67381": "Mais 1 precisa de você",
-  "0eff1fbe6f6a3232": ["Mais ", ["count"], " precisam de você"],
   "4dd6e78f21533e5c": "1 frente de trabalho",
   "29fce9bf179a7064": [["count"], " frentes de trabalho"],
   "2c680d10aa7a3ff9": "1 tarefa",
@@ -23537,6 +23535,8 @@
   "291a1b5125111d07": "Ações do arquivo",
   "6a157d50b86caf15": "Redimensionar painel",
   "db1d5e4814c01f2a": "Execução concluída",
+  "82c284fcc8b3ffcb": ["Finalizadas: ", ["count"]],
+  "70cf20143dd7e6f4": ["Recusadas: ", ["count"]],
   "12e7696bf79059c3": "Ocultar atividade",
   "9c435671862d25b4": "Mostrar atividade",
   "fa877c1f6e49ef88": "Desde este resumo",
@@ -23550,5 +23550,6 @@
   "ea4da78b3e9fe397": "Abrir tarefa delegada",
   "97ded718ae1b47ec": "Descreva o resultado, indique as fontes e diga o que precisa revisar. O envio inicia uma tarefa independente nesta pasta.",
   "1f458b88015ac0f0": "Comece com uma pasta",
-  "5b5f3487fa129847": "Veja seus arquivos, peça um resumo ou atribua uma tarefa. Os arquivos ficam onde estão."
+  "5b5f3487fa129847": "Veja seus arquivos, peça um resumo ou atribua uma tarefa. Os arquivos ficam onde estão.",
+  "6d4c951e53c6a5d9": "Outros arquivos"
 }

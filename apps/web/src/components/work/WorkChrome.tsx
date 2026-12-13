@@ -42,6 +42,7 @@ import {
   PlusIcon,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
+import { WorkPath } from "./WorkPath";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import {
@@ -334,7 +335,9 @@ export function WorkIntro({ work, composer }: WorkProps) {
           <WorkHeadline>{gt`New task in ${{ folder: work.projectLabel(project) }}`}</WorkHeadline>
           <p className="flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground">
             <FolderIcon className="mt-0.5 size-4 shrink-0" />
-            {project.workspaceRoot}
+            <span className="min-w-0 select-text">
+              <WorkPath path={project.workspaceRoot} />
+            </span>
           </p>
         </div>
         <p className="max-w-prose text-(length:--work-text) leading-6 text-pretty">
@@ -664,6 +667,7 @@ export function WorkDestination({
     work.view === "home" && work.home
       ? workspaceRelativeFilePath(work.home.path, work.fileRoot)
       : null;
+  const subfolder = relative && relative !== "." ? work.home?.path : null;
   return (
     <ComposerSurface.ContextStrip className="gap-2 text-xs work-short:pt-0.5">
       {work.readOnly ? (
@@ -676,14 +680,47 @@ export function WorkDestination({
       ) : (
         <FolderIcon className="ml-1 size-3.5 shrink-0" />
       )}
-      <SharedTooltipTrigger
-        label={work.fileRoot}
-        render={<span className="min-w-0 flex-1 truncate" />}
-      >
-        {environments.length > 1 && env ? env.label + " · " : null}
-        {work.project ? work.projectLabel(work.project) : null}
-        {relative && relative !== "." ? " / " + relative : null}
-      </SharedTooltipTrigger>
+      <div className="min-w-0 flex-1">
+        <Popover>
+          <PopoverTrigger
+            aria-description={work.fileRoot}
+            render={<Button size="compact" variant="ghost-muted" className="-mx-2 max-w-full" />}
+          >
+            <span className="truncate">
+              {environments.length > 1 && env ? env.label + " · " : null}
+              {work.project ? work.projectLabel(work.project) : null}
+            </span>
+            {subfolder ? (
+              <span className="max-w-2/3 shrink-0 truncate">
+                {relative === fileBasename(subfolder) ? "/ " : "/ … / "}
+                {fileDisplayName(subfolder)}
+              </span>
+            ) : null}
+            <ChevronDownIcon aria-hidden className="size-3 shrink-0" />
+          </PopoverTrigger>
+          <PopoverPopup
+            align="start"
+            side="top"
+            width="sm"
+            aria-label={gt`Current folder`}
+            className="wrap-anywhere select-text"
+          >
+            {environments.length > 1 && env ? (
+              <p className="mb-1 font-medium">{env.label}</p>
+            ) : null}
+            {subfolder ? (
+              <>
+                <p className="text-xs font-medium">{gt`Current folder`}</p>
+                <p className="mb-2">
+                  <WorkPath path={subfolder} />
+                </p>
+                <p className="text-xs font-medium">{gt`Project folder`}</p>
+              </>
+            ) : null}
+            {work.fileRoot ? <WorkPath path={work.fileRoot} /> : null}
+          </PopoverPopup>
+        </Popover>
+      </div>
 
       {failed && canManageProviders ? (
         <Button

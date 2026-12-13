@@ -25109,8 +25109,6 @@
   "2fdd5ce45936fe75": "Pytanie do Ciebie",
   "c473aaf93dfb864c": "Sprawdź plan",
   "eac40eb4b55ca0cd": ["Zadania w ", ["label"]],
-  "6eadde7452b67381": "Jeszcze 1 wymaga uwagi",
-  "0eff1fbe6f6a3232": ["Pozostałe wymagające uwagi (", ["count"], ")"],
   "4dd6e78f21533e5c": "1 grupa zadań",
   "29fce9bf179a7064": ["Grupy zadań (", ["count"], ")"],
   "2c680d10aa7a3ff9": "1 zadanie",
@@ -25174,6 +25172,8 @@
   "291a1b5125111d07": "Działania na pliku",
   "6a157d50b86caf15": "Zmień rozmiar panelu",
   "db1d5e4814c01f2a": "Zakończono wykonywanie",
+  "82c284fcc8b3ffcb": ["Zakończono: ", ["count"]],
+  "70cf20143dd7e6f4": ["Odrzucono: ", ["count"]],
   "12e7696bf79059c3": "Ukryj aktywność",
   "9c435671862d25b4": "Pokaż aktywność",
   "fa877c1f6e49ef88": "Od tego podsumowania",
@@ -25187,5 +25187,6 @@
   "ea4da78b3e9fe397": "Otwórz zlecenie",
   "97ded718ae1b47ec": "Opisz oczekiwany wynik, wymień źródła i wskaż, co chcesz sprawdzić. Wysłanie wiadomości uruchomi osobne zadanie w tym folderze.",
   "1f458b88015ac0f0": "Zacznij od folderu",
-  "5b5f3487fa129847": "Przeglądaj pliki, poproś o podsumowanie lub zleć zadanie. Pliki pozostaną na swoim miejscu."
+  "5b5f3487fa129847": "Przeglądaj pliki, poproś o podsumowanie lub zleć zadanie. Pliki pozostaną na swoim miejscu.",
+  "6d4c951e53c6a5d9": "Pozostałe pliki"
 }

@@ -23463,8 +23463,6 @@
   "2fdd5ce45936fe75": "Pregunta para ti",
   "c473aaf93dfb864c": "Revisar plan",
   "eac40eb4b55ca0cd": ["Tareas en ", ["label"]],
-  "6eadde7452b67381": "1 más requiere tu atención",
-  "0eff1fbe6f6a3232": [["count"], " más requieren tu atención"],
   "4dd6e78f21533e5c": "1 línea de trabajo",
   "29fce9bf179a7064": [["count"], " líneas de trabajo"],
   "2c680d10aa7a3ff9": "1 tarea",
@@ -23528,6 +23526,8 @@
   "291a1b5125111d07": "Acciones del archivo",
   "6a157d50b86caf15": "Cambiar el tamaño del panel",
   "db1d5e4814c01f2a": "Ejecución finalizada",
+  "82c284fcc8b3ffcb": ["Finalizadas: ", ["count"]],
+  "70cf20143dd7e6f4": ["Rechazadas: ", ["count"]],
   "12e7696bf79059c3": "Ocultar actividad",
   "9c435671862d25b4": "Mostrar actividad",
   "fa877c1f6e49ef88": "Desde este resumen",
@@ -23541,5 +23541,6 @@
   "ea4da78b3e9fe397": "Abrir tarea asignada",
   "97ded718ae1b47ec": "Describe el objetivo, indica las fuentes y aclara qué quieres revisar. Enviar el mensaje inicia una tarea independiente en esta carpeta.",
   "1f458b88015ac0f0": "Empieza con una carpeta",
-  "5b5f3487fa129847": "Explora tus archivos, pide un resumen o asigna una tarea. Los archivos se quedan donde están."
+  "5b5f3487fa129847": "Explora tus archivos, pide un resumen o asigna una tarea. Los archivos se quedan donde están.",
+  "6d4c951e53c6a5d9": "Otros archivos"
 }

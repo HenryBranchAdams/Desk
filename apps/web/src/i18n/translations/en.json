@@ -23163,8 +23163,6 @@
   "2fdd5ce45936fe75": "Question for you",
   "c473aaf93dfb864c": "Review plan",
   "eac40eb4b55ca0cd": ["Tasks in ", ["label"]],
-  "6eadde7452b67381": "1 more needs you",
-  "0eff1fbe6f6a3232": [["count"], " more need you"],
   "4dd6e78f21533e5c": "1 workstream",
   "29fce9bf179a7064": [["count"], " workstreams"],
   "2c680d10aa7a3ff9": "1 task",
@@ -23228,6 +23226,8 @@
   "291a1b5125111d07": "File actions",
   "6a157d50b86caf15": "Resize panel",
   "db1d5e4814c01f2a": "Run finished",
+  "82c284fcc8b3ffcb": [["count"], " finished"],
+  "70cf20143dd7e6f4": [["count"], " declined"],
   "12e7696bf79059c3": "Hide activity",
   "9c435671862d25b4": "Show activity",
   "fa877c1f6e49ef88": "Since this briefing",
@@ -23241,5 +23241,6 @@
   "ea4da78b3e9fe397": "Open assignment",
   "97ded718ae1b47ec": "Describe the outcome, name the sources and say what needs your review. Sending starts a separate task in this folder.",
   "1f458b88015ac0f0": "Start with a folder",
-  "5b5f3487fa129847": "Browse your files, ask for a briefing or assign a task. Your files stay where they are."
+  "5b5f3487fa129847": "Browse your files, ask for a briefing or assign a task. Your files stay where they are.",
+  "6d4c951e53c6a5d9": "Other files"
 }

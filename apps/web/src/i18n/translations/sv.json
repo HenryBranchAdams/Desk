@@ -23304,8 +23304,6 @@
   "2fdd5ce45936fe75": "Fråga till dig",
   "c473aaf93dfb864c": "Granska plan",
   "eac40eb4b55ca0cd": ["Uppgifter i ", ["label"]],
-  "6eadde7452b67381": "Ytterligare 1 kräver din insats",
-  "0eff1fbe6f6a3232": ["Ytterligare ", ["count"], " kräver din insats"],
   "4dd6e78f21533e5c": "1 arbetsflöde",
   "29fce9bf179a7064": [["count"], " arbetsflöden"],
   "2c680d10aa7a3ff9": "1 uppgift",
@@ -23369,6 +23367,8 @@
   "291a1b5125111d07": "Filåtgärder",
   "6a157d50b86caf15": "Ändra panelens storlek",
   "db1d5e4814c01f2a": "Körningen är klar",
+  "82c284fcc8b3ffcb": ["Avslutade: ", ["count"]],
+  "70cf20143dd7e6f4": ["Avböjda: ", ["count"]],
   "12e7696bf79059c3": "Dölj aktivitet",
   "9c435671862d25b4": "Visa aktivitet",
   "fa877c1f6e49ef88": "Sedan sammanfattningen",
@@ -23382,5 +23382,6 @@
   "ea4da78b3e9fe397": "Öppna uppdraget",
   "97ded718ae1b47ec": "Beskriv resultatet, ange källorna och vad du vill granska. När du skickar meddelandet startar en separat uppgift i mappen.",
   "1f458b88015ac0f0": "Börja med en mapp",
-  "5b5f3487fa129847": "Bläddra bland filerna, be om en sammanfattning eller tilldela en uppgift. Filerna ligger kvar där de är."
+  "5b5f3487fa129847": "Bläddra bland filerna, be om en sammanfattning eller tilldela en uppgift. Filerna ligger kvar där de är.",
+  "6d4c951e53c6a5d9": "Övriga filer"
 }

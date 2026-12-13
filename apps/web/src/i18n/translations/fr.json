@@ -23571,8 +23571,6 @@
   "2fdd5ce45936fe75": "Question pour vous",
   "c473aaf93dfb864c": "Examiner le plan",
   "eac40eb4b55ca0cd": ["Tâches dans ", ["label"]],
-  "6eadde7452b67381": "1 autre tâche à traiter",
-  "0eff1fbe6f6a3232": [["count"], " autres tâches à traiter"],
   "4dd6e78f21533e5c": "1 volet",
   "29fce9bf179a7064": [["count"], " volets"],
   "2c680d10aa7a3ff9": "1 tâche",
@@ -23636,6 +23634,8 @@
   "291a1b5125111d07": "Actions sur le fichier",
   "6a157d50b86caf15": "Redimensionner le panneau",
   "db1d5e4814c01f2a": "Exécution terminée",
+  "82c284fcc8b3ffcb": ["Terminées · ", ["count"]],
+  "70cf20143dd7e6f4": ["Refus · ", ["count"]],
   "12e7696bf79059c3": "Masquer l’activité",
   "9c435671862d25b4": "Afficher l’activité",
   "fa877c1f6e49ef88": "Depuis cette synthèse",
@@ -23649,5 +23649,6 @@
   "ea4da78b3e9fe397": "Ouvrir la mission",
   "97ded718ae1b47ec": "Précisez le résultat souhaité, les sources et les éléments à vérifier. L’envoi lance une tâche distincte dans ce dossier.",
   "1f458b88015ac0f0": "Commencez par un dossier",
-  "5b5f3487fa129847": "Parcourez vos fichiers, demandez une synthèse ou confiez une tâche. Vos fichiers restent à leur emplacement."
+  "5b5f3487fa129847": "Parcourez vos fichiers, demandez une synthèse ou confiez une tâche. Vos fichiers restent à leur emplacement.",
+  "6d4c951e53c6a5d9": "Autres fichiers"
 }

@@ -23534,8 +23534,6 @@
   "2fdd5ce45936fe75": "Frage an dich",
   "c473aaf93dfb864c": "Plan prüfen",
   "eac40eb4b55ca0cd": ["Aufgaben in ", ["label"]],
-  "6eadde7452b67381": "1 weitere Aufgabe braucht dich",
-  "0eff1fbe6f6a3232": [["count"], " weitere Aufgaben brauchen dich"],
   "4dd6e78f21533e5c": "1 Arbeitsbereich",
   "29fce9bf179a7064": [["count"], " Arbeitsbereiche"],
   "2c680d10aa7a3ff9": "1 Aufgabe",
@@ -23599,6 +23597,8 @@
   "291a1b5125111d07": "Dateiaktionen",
   "6a157d50b86caf15": "Bereichsgröße ändern",
   "db1d5e4814c01f2a": "Ausführung beendet",
+  "82c284fcc8b3ffcb": [["count"], " beendet"],
+  "70cf20143dd7e6f4": [["count"], " abgelehnt"],
   "12e7696bf79059c3": "Aktivität ausblenden",
   "9c435671862d25b4": "Aktivität anzeigen",
   "fa877c1f6e49ef88": "Seit diesem Überblick",
@@ -23612,5 +23612,6 @@
   "ea4da78b3e9fe397": "Auftrag öffnen",
   "97ded718ae1b47ec": "Beschreibe das Ziel, nenne die Quellen und gib an, was du prüfen möchtest. Beim Senden startet eine eigene Aufgabe in diesem Ordner.",
   "1f458b88015ac0f0": "Mit einem Ordner starten",
-  "5b5f3487fa129847": "Sieh dir Dateien an, lass dir einen Überblick geben oder vergib eine Aufgabe. Deine Dateien bleiben an ihrem Platz."
+  "5b5f3487fa129847": "Sieh dir Dateien an, lass dir einen Überblick geben oder vergib eine Aufgabe. Deine Dateien bleiben an ihrem Platz.",
+  "6d4c951e53c6a5d9": "Weitere Dateien"
 }

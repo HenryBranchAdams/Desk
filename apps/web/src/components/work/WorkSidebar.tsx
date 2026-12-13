@@ -253,10 +253,12 @@ export function FolderContents({
   work,
   root,
   directory = "",
+  linked,
 }: {
   work: Work;
   root: Folder;
   directory?: string;
+  linked?: ReadonlySet<string>;
 }) {
   const gt = useGT();
   const messages = useMessages();
@@ -279,10 +281,34 @@ export function FolderContents({
   const entries = fileBreadcrumbChildren(query.data?.entries ?? [], directory).filter(
     (entry) => entry.label !== ".." && entry.label !== ".",
   );
+  // The evidence chooser has already listed direct references above the folder.
+  // The ordinary tree still shows every file in its original location.
+  const visible = linked?.size
+    ? entries.filter((entry) => entry.kind === "directory" || !linked.has(entry.path))
+    : entries;
+  if (!visible.length && entries.length && !query.error && !query.data?.truncated) return null;
   return (
     <>
+      {linked ? (
+        <h3
+          className="mb-2 px-2 text-xs font-semibold text-muted-foreground"
+          aria-description={root.path}
+        >
+          {linked.size ? <T>Other files</T> : <T>Files</T>}
+          <span aria-hidden className="ml-1.5 font-normal">
+            ·
+          </span>
+          <SharedTooltipTrigger
+            label={root.path}
+            className="max-w-sm break-all"
+            render={<span className="ml-1.5 font-normal wrap-anywhere" />}
+          >
+            {fileDisplayName(root.path)}
+          </SharedTooltipTrigger>
+        </h3>
+      ) : null}
       <ul>
-        {entries.map(({ path, kind, label }) => {
+        {visible.map(({ path, kind, label }) => {
           if (kind === "directory")
             return <FolderRow key={path} work={work} root={root} path={path} label={label} />;
           return (
@@ -294,7 +320,7 @@ export function FolderContents({
                 aria-current={selected === path ? "page" : undefined}
                 className={cn(
                   "flex min-h-8.5 w-full items-center gap-2.5 rounded-md pr-1.5 text-left text-(length:--work-nav) tracking-(--work-tracking) text-foreground/85 hover:bg-accent aria-[current=page]:bg-(--work-selection) aria-[current=page]:font-medium aria-[current=page]:text-(--work-ink) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                  work.coordinator ? "pl-6" : "px-2",
+                  work.coordinator ? "pl-6" : linked ? "px-2 py-2 text-sm" : "px-2",
                 )}
                 onClick={() =>
                   work.coordinator || work.view === "review"
@@ -307,7 +333,7 @@ export function FolderContents({
                   label={path}
                   side="right"
                   className="max-w-sm break-all"
-                  render={<span className="truncate" />}
+                  render={<span className={linked ? "wrap-anywhere" : "truncate"} />}
                 >
                   {label}
                 </SharedTooltipTrigger>

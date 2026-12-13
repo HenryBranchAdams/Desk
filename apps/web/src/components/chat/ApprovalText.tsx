@@ -6,6 +6,7 @@ import { T, useGT, plural, part as gtPart } from "gt-react";
 import { useState } from "react";
 import { observeResize } from "~/lib/observeResize";
 import { cn } from "~/lib/utils";
+import { WorkPath } from "../work/WorkPath";
 
 /**
  * What an approval asks to run, as it will run: characters a screen would not draw are shown by
@@ -14,10 +15,12 @@ import { cn } from "~/lib/utils";
  */
 export function ApprovalText({
   text,
+  emphasizeFile = false,
   label,
   className,
 }: {
   text: string;
+  emphasizeFile?: boolean;
   label?: string;
   className?: string;
 }) {
@@ -30,6 +33,7 @@ export function ApprovalText({
     <>
       <ApprovalTextBox
         parts={parts}
+        emphasizeFile={emphasizeFile && !cut && parts.length === 1}
         label={label}
         className={className}
         detail={cut ? "cut" : "complete"}
@@ -70,6 +74,7 @@ export function ApprovalText({
 
 function ApprovalTextBox({
   parts,
+  emphasizeFile,
   label,
   className,
   detail,
@@ -77,6 +82,7 @@ function ApprovalTextBox({
   onClipped,
 }: {
   parts: ReadonlyArray<ApprovalTextPart>;
+  emphasizeFile?: boolean;
   label?: string | undefined;
   className?: string | undefined;
   detail: "complete" | "cut" | "end";
@@ -108,6 +114,8 @@ function ApprovalTextBox({
           <span key={index} className="rounded-xs bg-warning-surface text-warning-foreground">
             {part.text}
           </span>
+        ) : emphasizeFile ? (
+          <WorkPath key="path" path={part.text} />
         ) : (
           part.text
         ),

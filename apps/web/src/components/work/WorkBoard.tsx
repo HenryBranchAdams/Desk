@@ -168,7 +168,7 @@ function TaskCounts({ tasks, secondary = false }: { tasks: WorkTask[]; secondary
     const kind =
       status.section === "done" && hasDeclinedAction(thread) ? "declined" : status.section;
     if (kind === "done" && !readRecentReply(thread)) missingReply = true;
-    first ??= kind;
+    if (first === undefined) first = kind;
     counts[kind]++;
   }
   return ([...sections, "declined"] as const).map((section) => {

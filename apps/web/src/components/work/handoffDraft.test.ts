@@ -6,6 +6,7 @@ import { useComposerDraftStore } from "~/composerDraftStore";
 import {
   addResultToDraft,
   handoffFiles,
+  localSource,
   proposedFile,
   quoteForTask,
   sameFile,
@@ -40,6 +41,14 @@ describe("Task handoffs", () => {
       expect(proposedFile(unsafe, "C:\\folder"), unsafe).toBeNull();
     }
     expect(proposedFile("new.md", "//host/share")).toBeNull();
+  });
+  it("only suggests named documents inside the actual checkout", () => {
+    expect(localSource("a/b.md", "/docs")).toBe("/docs/a/b.md");
+    expect(localSource("/docs/a.md", "/docs")).toBe("/docs/a.md");
+    expect(localSource("/docs-2/a.md", "/docs")).toBeNull();
+    expect(localSource("../admin.csv", "/docs")).toBeNull();
+    expect(localSource("other.txt", undefined)).toBeNull();
+    expect(localSource("D:\\other.txt", "C:\\docs")).toBeNull();
   });
   it("keeps cross-project references absolute and source names unambiguous", () => {
     const links = handoffFiles(["/books/Checks/A.md", "/books/A.md"], "/books/Checks");

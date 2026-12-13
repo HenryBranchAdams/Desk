@@ -14,6 +14,8 @@ import {
 } from "@t3tools/shared/path";
 import { useComposerDraftStore } from "~/composerDraftStore";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
+import type { ChatComposerHandle } from "../chat/ChatComposer";
+import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
 import type { Work } from "./WorkContext";
 import type { Handoff } from "./WorkMode";
@@ -79,6 +81,20 @@ export function addResultToDraft(
   return true;
 }
 
+/** Both generated requests use the native paste path, including its undo history and link handling. */
+export function appendRequest(editor: ChatComposerHandle | null, text: string) {
+  if (!editor || editor.getSendContext().answeringPendingUserInput) return false;
+  const clipboardPaste = readPastedComposerClipboard({
+    getData: (type) => (type === "text/plain" ? text : ""),
+  });
+  return editor.insertTextAtEnd(clipboardPaste.text, { clipboardPaste, asBlock: true });
+}
+
+export function localSource(path: string, root: string | undefined) {
+  const relative = root && workpaperPath(path, root);
+  return root && relative ? resolveWorkspaceFilePath(relative, root) : null;
+}
+
 export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefined) {
   const { activeRef, thread, fileRoot } = work;
   const linked = work.reviewState.files.filter((f) => matchesThread(f.task.thread, activeRef));
@@ -89,27 +105,25 @@ export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefin
     useRightPanelStore.getState().byThreadKey,
     activeRef,
   ).surfaces;
-  const paths = [
-    ...(input.document ? [input.document] : []),
+  const document = input.document && localSource(input.document, fileRoot);
+  const chosen = input.returnTo ? outputs : document ? [document] : [];
+  const paths = new Set([...chosen, ...outputs]);
+  for (const name of [
     ...tabs
       .flatMap((tab) => (tab.kind === "file" && !tab.attachment ? [tab.relativePath] : []))
       .reverse(),
     ...(excerpt && fileRoot ? linkedFiles(excerpt.slice(0, 8192), fileRoot) : []),
     ...linked.filter((f) => !f.change).map((f) => f.path),
-  ];
-  const unique = new Set<string>();
-  for (const path of paths) {
-    const local = fileRoot ? workpaperPath(path, fileRoot) : null;
-    if (local && fileRoot) unique.add(resolveWorkspaceFilePath(local, fileRoot));
+  ]) {
+    const path = localSource(name, fileRoot);
+    if (path) paths.add(path);
+    if (paths.size >= 16) break;
   }
-  const selected = input.returnTo
-    ? outputs
-    : input.document && fileRoot
-      ? [resolveWorkspaceFilePath(input.document, fileRoot)]
-      : [];
+  // Never include anything without a corresponding visible checkbox.
+  const visible = [...paths].slice(0, 16);
   return {
-    paths: [...new Set([...selected, ...outputs, ...unique])].slice(0, 16),
-    selected,
+    paths: visible,
+    selected: visible.filter((item) => chosen.includes(item)),
     quote: input.selection ?? (excerpt ? markdownPlainText(excerpt.slice(0, 3000)) : ""),
   };
 }

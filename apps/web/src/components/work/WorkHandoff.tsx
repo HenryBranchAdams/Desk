@@ -19,7 +19,6 @@ import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
 import { useQuietThreadProjection, readEnvironmentThreadGroupsEnabled } from "~/state/entities";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
-import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
 import {
   Dialog,
   DialogPopup,
@@ -51,6 +50,7 @@ import { needsReview, openTask } from "./WorkReviewControls";
 import { WorkInFolder } from "./WorkInFolder";
 import {
   addResultToDraft,
+  appendRequest,
   handoffFiles,
   proposedFile,
   quoteForTask,
@@ -366,12 +366,7 @@ export function WorkHandoff({
           body,
           ...context,
         ].join("\n\n");
-        const clipboardPaste = readPastedComposerClipboard({
-          getData: (type) => (type === "text/plain" ? text : ""),
-        });
-        if (
-          !composer.current?.insertTextAtEnd(clipboardPaste.text, { clipboardPaste, asBlock: true })
-        ) {
+        if (!appendRequest(composer.current, text)) {
           setError(gt`Resolve the current request before preparing another message.`);
           return;
         }

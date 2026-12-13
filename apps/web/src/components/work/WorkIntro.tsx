@@ -5,14 +5,10 @@ import {
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "~/rightPanelStore";
-import {
-  fileDisplayName,
-  resolveWorkspaceFilePath,
-  workspaceRelativeFilePath,
-} from "@t3tools/shared/path";
+import { fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
-import { readPastedComposerClipboard } from "../composerInlineTokenPaste";
+import { appendRequest, localSource } from "./handoffDraft";
 import { T, useGT } from "gt-react";
 import {
   ArrowLeftIcon,
@@ -58,14 +54,12 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
         Number(b === work.project) - Number(a === work.project) || a.title.localeCompare(b.title),
     );
   const brief = () => {
-    const editor = composer.current;
-    if (!editor || editor.getSendContext().answeringPendingUserInput) return;
     const tasks = briefingTasks(overview.rows).map(({ project, thread }) => {
       const files = (latestActivity(work, thread)?.references ?? [])
         .flatMap((file) => {
           const root = thread.worktreePath ?? project.workspaceRoot;
-          const path = workpaperPath(file, root);
-          return path ? [serializeComposerFileLink(resolveWorkspaceFilePath(path, root))] : [];
+          const path = localSource(file, root);
+          return path ? [serializeComposerFileLink(path)] : [];
         })
         .slice(0, 2);
       const folder = workspaceRelativeFilePath(project.workspaceRoot, home.path);
@@ -81,15 +75,21 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
     )
       .surfaces.filter((surface) => surface.kind === "file" && !surface.attachment)
       .slice(-3)
-      .flatMap((surface) => (surface.kind === "file" ? [surface.relativePath] : []));
+      .flatMap((surface) => {
+        const path =
+          surface.kind === "file" &&
+          work.fileRoot &&
+          workpaperPath(surface.relativePath, work.fileRoot);
+        return path ? [path] : [];
+      });
     const relative = workspaceRelativeFilePath(home.path, work.fileRoot);
     const scope = relative && relative !== "." ? relative : (work.scopeName ?? home.path);
-    const prompt = `Brief me on ${scope} and its subfolders. What needs me and why? Link the task and source. Separate facts from recommendations. Verify dependencies and deadlines. Flag gaps. Only read and report.`;
+    const prompt = gt`Brief me on ${{ scope }} and its subfolders. What needs me and why? Link the task and source. Separate facts from recommendations. Verify dependencies and deadlines. Flag gaps. Only read and report.`;
     const coverage = work.partial
-      ? "Some tasks are unavailable. Check the current state of these selected references."
+      ? gt`Some tasks are unavailable. Check the current state of these selected references.`
       : tasks.length < overview.total
-        ? `These references cover ${tasks.length} of ${overview.total} tasks. Say which ones you checked.`
-        : "Check these references for current facts.";
+        ? gt`These references cover ${{ count: tasks.length }} of ${{ total: overview.total }} tasks. Say which ones you checked.`
+        : gt`Check these references for current facts.`;
     const text =
       [
         prompt,
@@ -97,10 +97,7 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
           ? ["", ...tasks, ...sources.map(serializeComposerFileLink), "", coverage]
           : []),
       ].join("\n") + "\n";
-    const clipboardPaste = readPastedComposerClipboard({
-      getData: (type) => (type === "text/plain" ? text : ""),
-    });
-    editor.insertTextAtEnd(clipboardPaste.text, { clipboardPaste, asBlock: true });
+    appendRequest(composer.current, text);
   };
   return (
     <>

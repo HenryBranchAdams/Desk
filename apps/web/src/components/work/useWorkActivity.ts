@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import type {
   OrchestrationV2ThreadLinkMetadata,
   ThreadId,
+  ScopedThreadRef,
   OrchestrationV2RunFileActivity,
   FilesystemEntryMetadata,
 } from "@t3tools/contracts";
@@ -26,6 +27,7 @@ type Snapshot = {
   key: string;
   scope: string;
   activity: Activity;
+  links: ReadonlyMap<ThreadId, ScopedThreadRef>;
   stats: Stats;
   unavailable: boolean;
 };
@@ -56,6 +58,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   const refresh = useStableCallback(() => setRevision((current) => current + 1));
   const load = useStableCallback(async (key: string, signal: AbortSignal) => {
     if (!environmentId) return;
+    const links = new Map<ThreadId, ScopedThreadRef>();
     const activity = new Map<ThreadId, readonly OrchestrationV2RunFileActivity[]>();
     const stats = new Map<string, FilesystemEntryMetadata | null>();
     let unavailable = false;
@@ -63,7 +66,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
       const batch = selected.slice(i, i + 16);
       const threadIds = batch.map(({ thread }) => thread.id);
       const result = await read(
-        { environmentId, input: { threadIds, includeRecentFiles: true } },
+        { environmentId, input: { threadIds, includeRecentActivity: true } },
         { signal },
       );
       if (signal.aborted) return;
@@ -76,6 +79,11 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
         const metadata = lookup[thread.id];
         if (metadata?.projectId === project.id && metadata.recentFiles) {
           activity.set(thread.id, metadata.recentFiles);
+          if (
+            metadata.initialThreadLink?.environmentId === environmentId &&
+            metadata.initialThreadLink.threadId !== thread.id
+          )
+            links.set(thread.id, metadata.initialThreadLink);
         } else {
           unavailable = true;
         }
@@ -94,7 +102,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
         });
       } else unavailable = true;
     }
-    if (!signal.aborted) setSnapshot({ key, scope, activity, stats, unavailable });
+    if (!signal.aborted) setSnapshot({ key, scope, activity, stats, links, unavailable });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding host reads on a scope, connection, permission or run change.
   useEffect(() => {
@@ -126,6 +134,12 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   return {
     files,
     readerRevision,
+    linkedFrom: activeRef && recent?.links.get(activeRef.threadId),
+    linkedTasks: activeRef
+      ? selected.filter(
+          ({ thread }) => recent?.links.get(thread.id)?.threadId === activeRef.threadId,
+        )
+      : [],
     activity,
     tasks,
     refresh,

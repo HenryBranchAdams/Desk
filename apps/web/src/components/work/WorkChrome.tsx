@@ -720,20 +720,7 @@ export function WorkDestination({
           <T>Provider settings</T>
         </Button>
       ) : null}
-      {work.assigned && work.thread && work.view === "home" ? (
-        <Button
-          variant="ghost"
-          size="xs"
-          aria-label={gt`Open assignment`}
-          title={work.assigned.title}
-          onClick={() => work.assigned && work.focus(work.assigned)}
-        >
-          <ArrowUpRightIcon />
-          <span className="hidden @lg/work:inline">
-            <T>Open assignment</T>
-          </span>
-        </Button>
-      ) : null}
+      {work.thread ? <LinkedTasks work={work} /> : null}
       <span
         className={cn(
           "flex shrink-0 items-center",
@@ -743,5 +730,50 @@ export function WorkDestination({
         {children}
       </span>
     </ComposerSurface.ContextStrip>
+  );
+}
+
+function LinkedTasks({ work }: { work: Work }) {
+  const gt = useGT();
+  const assigned = work.view === "home" ? work.assigned : undefined;
+  const linked = work.reviewState.linkedTasks.map(({ thread }) => thread);
+  const tasks = assigned
+    ? [assigned, ...linked.filter((thread) => thread.id !== assigned.id)]
+    : linked;
+  const first = tasks[0];
+  if (!first) return null;
+  if (tasks.length === 1) {
+    const label = assigned ? gt`Open assignment` : gt`Open linked task`;
+    return (
+      <Button
+        variant="ghost"
+        size="xs"
+        aria-label={label}
+        title={first.title}
+        onClick={() => work.focus(first)}
+      >
+        <ArrowUpRightIcon />
+        <span className="hidden @lg/work:inline">{label}</span>
+      </Button>
+    );
+  }
+  return (
+    <Menu>
+      <MenuTrigger render={<Button size="xs" variant="ghost" aria-label={gt`Linked tasks`} />}>
+        <ArrowUpRightIcon />
+        <span className="hidden @lg/work:inline">
+          <T>Linked tasks</T>
+        </span>
+        <span className="tabular-nums">{tasks.length}</span>
+        <ChevronDownIcon />
+      </MenuTrigger>
+      <MenuPopup align="end">
+        {tasks.map((thread) => (
+          <MenuItem key={thread.id} onClick={() => work.focus(thread)}>
+            {thread.title}
+          </MenuItem>
+        ))}
+      </MenuPopup>
+    </Menu>
   );
 }

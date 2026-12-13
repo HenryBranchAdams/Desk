@@ -45,6 +45,10 @@ import * as Tracer from "effect/Tracer";
 import * as SqlClient from "effect/sql/SqlClient";
 import * as Statement from "effect/sql/Statement";
 import { projectThreadAwarenessV2 } from "@t3tools/shared/agentAwareness";
+import {
+  formatComposerContextReference,
+  threadContextRecord,
+} from "@t3tools/shared/composerContextReferences";
 import { MCP_APP_OUTPUT_KEY } from "@t3tools/shared/mcpApp";
 
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
@@ -1746,8 +1750,52 @@ it.effect(
           text: "See [source](ledger%20data.csv) and [web](https://example.com).",
         },
       });
-      assert.isUndefined((yield* store.getThreadLinkMetadata([threadId]))[threadId]?.recentFiles);
-      const files = (yield* store.getThreadLinkMetadata([threadId], true))[threadId]?.recentFiles;
+      const target = {
+        environmentId: EnvironmentId.make("local"),
+        threadId: ThreadId.make("origin"),
+      };
+      const link = threadContextRecord(target, "A private label");
+      const message = {
+        id: first.userMessageId,
+        createdBy: "user",
+        creationSource: "web",
+        threadId,
+        runId,
+        nodeId,
+        role: "user",
+        streaming: false,
+        createdAt: now,
+        updatedAt: now,
+        attachments: [],
+        text: formatComposerContextReference(link),
+        context: { version: 1, records: [link] },
+      } as const;
+      yield* store.apply({
+        ...base,
+        id: EventId.make("event:link-files:request"),
+        type: "message.updated",
+        payload: message,
+      });
+      const plain = (yield* store.getThreadLinkMetadata([threadId]))[threadId];
+      assert.isUndefined(plain?.recentFiles);
+      assert.isUndefined(plain?.initialThreadLink);
+      const summary = (yield* store.getThreadLinkMetadata([threadId], true))[threadId];
+      assert.deepEqual(summary?.initialThreadLink, target);
+      const other = threadContextRecord({ ...target, threadId: ThreadId.make("other") }, "Other");
+      yield* store.apply({
+        ...base,
+        id: EventId.make("event:link-files:ambiguous"),
+        type: "message.updated",
+        payload: {
+          ...message,
+          text: message.text + " " + formatComposerContextReference(other),
+          context: { version: 1, records: [link, other] },
+        },
+      });
+      assert.isUndefined(
+        (yield* store.getThreadLinkMetadata([threadId], true))[threadId]?.initialThreadLink,
+      );
+      const files = summary?.recentFiles;
       assert.deepEqual(files, [
         {
           runId,

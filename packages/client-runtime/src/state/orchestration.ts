@@ -99,7 +99,7 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
       idleTtlMs: 0,
       refreshTrigger: refreshThreadLookup,
       execute: Effect.fn("orchestration.threadLinkMetadata")(function* (input: {
-        readonly includeRecentFiles?: boolean;
+        readonly includeRecentActivity?: boolean;
         readonly threadIds: ReadonlyArray<ThreadId>;
       }) {
         const supervisor = yield* EnvironmentSupervisor.EnvironmentSupervisor;

@@ -1,3 +1,4 @@
+import { ScopedThreadRef } from "./environment.ts";
 import { OrchestrationMessageContext } from "./composerContext.ts";
 import { withRecordIdTable } from "./orchestrationV2IdTable.ts";
 import { withCompactShellWire } from "./orchestrationV2ShellWire.ts";
@@ -4576,6 +4577,8 @@ export const OrchestrationV2RunFileActivity = Schema.Struct({
 export type OrchestrationV2RunFileActivity = typeof OrchestrationV2RunFileActivity.Type;
 
 export const OrchestrationV2ThreadLinkMetadata = Schema.Struct({
+  /** One unambiguous native thread reference in the first request. It grants no access. */
+  initialThreadLink: Schema.optionalKey(ScopedThreadRef),
   recentFiles: Schema.optionalKey(Schema.Array(OrchestrationV2RunFileActivity)),
   title: Schema.String,
   projectId: Schema.NullOr(ProjectId),
@@ -5192,7 +5195,7 @@ export const OrchestrationV2RpcSchemas = {
   getThreadLinkMetadata: {
     input: Schema.Struct({
       ...OrchestrationV2GetThreadTitlesInput.fields,
-      includeRecentFiles: Schema.optionalKey(Schema.Boolean),
+      includeRecentActivity: Schema.optionalKey(Schema.Boolean),
     }),
     output: Schema.Record(ThreadId, OrchestrationV2ThreadLinkMetadata),
   },

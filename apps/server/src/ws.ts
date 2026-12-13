@@ -2848,7 +2848,7 @@ export const layerWsRpc = (
             })),
           ),
         [ORCHESTRATION_V2_WS_METHODS.getThreadLinkMetadata]: (input) =>
-          threadManagement.getThreadLinkMetadata(input.threadIds, input.includeRecentFiles).pipe(
+          threadManagement.getThreadLinkMetadata(input.threadIds, input.includeRecentActivity).pipe(
             Effect.mapError(
               (cause) =>
                 new OrchestrationV2GetShellSnapshotError({

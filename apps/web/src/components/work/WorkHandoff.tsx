@@ -87,7 +87,10 @@ export function Delegate({
 }
 
 export function ReturnResult({ work }: Props) {
-  const detail = useQuietThreadProjection(work.thread ? work.activeRef : null);
+  // Older hosts can still show the link when the first turn is loaded.
+  const detail = useQuietThreadProjection(
+    work.thread && !work.reviewState.activity.has(work.thread.id) ? work.activeRef : null,
+  );
   if (
     !work.thread ||
     work.coordinator ||
@@ -96,9 +99,11 @@ export function ReturnResult({ work }: Props) {
     work.thread.latestRun?.status !== "completed"
   )
     return null;
-  const first = detail?.projection.messages.find((message) => message.role === "user");
+  const initial = detail?.projection.runs.find((run) => run.ordinal === 1);
+  const first =
+    initial && detail?.projection.messages.find((message) => message.id === initial.userMessageId);
   const linked = first?.context?.records.filter((r) => r.kind === "thread" && "threadId" in r);
-  const ref = linked?.length === 1 ? linked[0] : null;
+  const ref = work.reviewState.linkedFrom ?? (linked?.length === 1 ? linked[0] : null);
   const task =
     ref &&
     work.streams.flatMap((row) => row.tasks).find(({ thread }) => matchesThread(thread, ref));

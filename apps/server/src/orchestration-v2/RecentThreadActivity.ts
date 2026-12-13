@@ -1,4 +1,9 @@
-import type { OrchestrationV2RunFileActivity, ThreadId, RunId } from "@t3tools/contracts";
+import type {
+  ScopedThreadRef,
+  OrchestrationV2RunFileActivity,
+  ThreadId,
+  RunId,
+} from "@t3tools/contracts";
 import { extractMarkdownLinkHrefs, parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -41,14 +46,17 @@ function summarizeChanges(events: readonly FileEvent[]) {
   return { changes, declined, incomplete };
 }
 
-export const recentThreadFiles = Effect.fn("ProjectionStore.recentThreadFiles")(function* (
+export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActivity")(function* (
   sql: SqlClient.SqlClient,
   ids: ReadonlyArray<ThreadId>,
 ) {
-  const result = new Map<ThreadId, Activity[]>();
+  const result = new Map<
+    ThreadId,
+    { recentFiles: Activity[]; initialThreadLink?: ScopedThreadRef }
+  >();
   // Use the thread/ordinal index per id, not a window over the run history.
   const selected = ids.slice(0, 16);
-  for (const id of selected) result.set(id, []);
+  for (const id of selected) result.set(id, { recentFiles: [] });
   const runs = yield* sql<{
     readonly thread_id: ThreadId;
     readonly run_id: RunId;
@@ -76,6 +84,36 @@ export const recentThreadFiles = Effect.fn("ProjectionStore.recentThreadFiles")(
     ORDER BY r.ordinal DESC
   `;
   if (!runs.length) return result;
+  // A paged transcript may no longer contain the first user message. Look up its native
+  // link by the first surviving run, independent of any title or subsequent links.
+  const links = yield* sql<{
+    readonly thread_id: ThreadId;
+    readonly host: ScopedThreadRef["environmentId"];
+    readonly target: ThreadId;
+  }>`
+    SELECT t.thread_id,
+      json_extract(c.value, '$.environmentId') AS host,
+      json_extract(c.value, '$.threadId') AS target
+    FROM orchestration_v2_projection_threads t
+    CROSS JOIN orchestration_v2_projection_runs r
+    CROSS JOIN orchestration_v2_projection_messages m
+    CROSS JOIN json_each(m.payload_json, '$.context.records') c
+    WHERE t.thread_id IN ${sql.in(selected)} AND t.deleted_at IS NULL
+      AND r.rowid = (
+        SELECT rowid FROM orchestration_v2_projection_runs
+        WHERE thread_id = t.thread_id AND status <> 'rolled_back' ORDER BY ordinal LIMIT 1
+      )
+      AND m.message_id = json_extract(r.payload_json, '$.userMessageId')
+      AND m.thread_id = t.thread_id AND m.role = 'user'
+      AND json_extract(c.value, '$.kind') = 'thread' AND json_extract(c.value, '$.version') = 1
+    GROUP BY t.thread_id HAVING COUNT(*) = 1
+  `;
+  for (const link of links) {
+    const entry = result.get(link.thread_id);
+    if (entry && link.host && link.target) {
+      entry.initialThreadLink = { environmentId: link.host, threadId: link.target };
+    }
+  }
   const events = yield* sql<FileEvent>`
     SELECT r.run_id, i.type, i.status,
       CASE WHEN a.status = 'resolved' THEN json_extract(a.payload_json, '$.decision') END AS decision,
@@ -106,7 +144,7 @@ export const recentThreadFiles = Effect.fn("ProjectionStore.recentThreadFiles")(
       .slice(0, 6);
     const records = byRun.get(run.run_id) ?? [];
     const summary = summarizeChanges(records);
-    result.get(run.thread_id)?.push({
+    result.get(run.thread_id)?.recentFiles.push({
       runId: run.run_id,
       status: run.status,
       requestedAt: DateTime.makeUnsafe(run.requested_at),

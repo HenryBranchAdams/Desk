@@ -628,7 +628,7 @@ export interface OrchestratorV2Shape {
   /** Titles of the given threads that exist, archived ones included. */
   readonly getThreadLinkMetadata: (
     threadIds: ReadonlyArray<ThreadId>,
-    includeRecentFiles?: boolean,
+    includeRecentActivity?: boolean,
   ) => Effect.Effect<Record<ThreadId, OrchestrationV2ThreadLinkMetadata>, OrchestratorV2Error>;
   readonly getThreadTitles: (
     threadIds: ReadonlyArray<ThreadId>,
@@ -19767,9 +19767,9 @@ const makeOrchestrator = Effect.fn("orchestrationV2.Orchestrator.layer")(functio
         .pipe(Effect.mapError(shellProjectionError));
     }),
     getThreadLinkMetadata: Effect.fn("OrchestratorV2.getThreadLinkMetadata")(
-      function (threadIds, includeRecentFiles) {
+      function (threadIds, includeRecentActivity) {
         return projectionStore
-          .getThreadLinkMetadata(threadIds, includeRecentFiles)
+          .getThreadLinkMetadata(threadIds, includeRecentActivity)
           .pipe(Effect.mapError(shellProjectionError));
       },
     ),

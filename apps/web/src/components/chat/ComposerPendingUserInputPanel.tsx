@@ -382,7 +382,7 @@ const ComposerPendingUserInputCard = memo(function ComposerPendingUserInputCard(
                 const className = cn(
                   questionTextAlign,
                   "group flex w-full items-start gap-2.5 rounded-md bg-transparent py-1.5 ps-2 sm:ps-1.5 outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-primary/25",
-                  "work:min-h-10 work:px-2 work:py-2.5 work-short:min-h-8 work-short:py-1.5 work:focus-visible:ring-2 work:focus-visible:ring-ring motion-reduce:transition-none",
+                  "work:min-h-10 work:px-2 work:py-2.5 work-short:min-h-8 work-short:py-1.5 work:focus-visible:ring-2 work:focus-visible:ring-ring work:motion-reduce:transition-none",
                   isSelected
                     ? "text-foreground work:bg-(--work-selection) work:text-(--work-ink)"
                     : "text-foreground/70 hover:bg-muted/30 work:text-foreground/85 work:hover:bg-muted",

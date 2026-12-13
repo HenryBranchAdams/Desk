@@ -2843,7 +2843,7 @@ code {
     inset-inline-end: var(--chat-lane-inset-end, 0px);
   }
   @media (min-width: 640px) {
-    [data-chat-canvas] {
+    :root {
       --chat-lane-padding: 3rem;
     }
     .chat-composer-lane {

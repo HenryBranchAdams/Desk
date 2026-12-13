@@ -375,6 +375,10 @@ html[data-interface-mode="work"][data-chat-width="comfortable"] {
 
 [data-interface-mode="work"] [data-current-file-crumb="true"] [aria-current="page"] {
   font-size: var(--work-label);
+
+  & > span {
+    max-width: min(13rem, 100cqi);
+  }
 }
 
 /* The canvas probe and both reading lanes share a single inset at desktop widths. */

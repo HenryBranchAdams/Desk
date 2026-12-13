@@ -1,3 +1,4 @@
+import { WorkForm } from "./WorkForm";
 import { AuthFilesystemWriteScope, type FilesystemEntryMetadata } from "@t3tools/contracts";
 import {
   fileBasename,
@@ -16,15 +17,7 @@ import { useAtomCommand } from "~/state/use-atom-command";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
-import {
-  Dialog,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogPanel,
-  DialogPopup,
-  DialogTitle,
-} from "../ui/dialog";
+import { DialogDescription, DialogHeader, DialogPanel, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
 import { Select, SelectItem, SelectPopup, SelectTrigger } from "../ui/select";
 import { WorkLinkFile } from "./WorkLinkFile";
@@ -94,7 +87,6 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
   const [checked, setChecked] = useState(false);
   const [name, setName] = useState(() => gt`Review note`);
   const [problem, setProblem] = useState("");
-  const [discard, setDiscard] = useState(false);
   const [saving, setSaving] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
   const busy = useRef(false);
@@ -192,12 +184,6 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
       readEnvironmentScope(environmentId, AuthFilesystemWriteScope),
   );
   const close = () => work.openNote(null);
-  function dismiss() {
-    if (busy.current) return;
-    if (text || reviewer) setDiscard(true);
-    else close();
-  }
-
   function published(at: number) {
     return (
       new Date(at).toLocaleString(locale, {
@@ -369,245 +355,222 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
       />
     ) : null;
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) dismiss();
-      }}
+    <WorkForm
+      ref={panel}
+      close={close}
+      dirty={!!(text || reviewer || name !== gt`Review note`)}
+      saving={saving}
+      action={
+        canWrite && !existing ? (
+          <Button disabled={!ready} onClick={() => void save()}>
+            {saving ? <T>Saving…</T> : guide ? <T>Save instructions</T> : <T>Save review</T>}
+          </Button>
+        ) : null
+      }
     >
-      <DialogPopup ref={panel} data-work-panel="" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>{guide ? <T>Folder instructions</T> : <T>Record review</T>}</DialogTitle>
-          <DialogDescription className="wrap-anywhere select-text">
-            {host && host.label + " · "}
-            <WorkPath path={folder} />
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <fieldset disabled={saving || discard} className="min-w-0 space-y-4 text-sm">
-            {guide ? (
-              <>
-                {scopes.length > 1 ? (
-                  <div className="space-y-1.5">
-                    <span className="block font-medium">
-                      <T>Applies to this folder and its subfolders</T>
-                    </span>
-                    <Select<string>
-                      value={folder}
-                      disabled={saving || discard}
-                      onValueChange={(value) => {
-                        if (value && scopes.includes(value)) {
-                          setProblem("");
-                          setFolder(value);
-                        }
-                      }}
-                    >
-                      <SelectTrigger aria-label={gt`Destination folder`}>
-                        <span className="min-w-0 truncate">{labelFor(folder)}</span>
-                      </SelectTrigger>
-                      <SelectPopup
-                        data-work-picker=""
-                        alignItemWithTrigger={false}
-                        className="max-w-[var(--available-width)]"
-                      >
-                        {scopes.map((path) => (
-                          <SelectItem value={path} key={path}>
-                            <bdi className="wrap-anywhere">{labelFor(path)}</bdi>
-                          </SelectItem>
-                        ))}
-                      </SelectPopup>
-                    </Select>
-                  </div>
-                ) : null}
-                <FolderInstructions info={instructions} inspect />
-                {existing ? (
-                  <p>
-                    <T>
-                      Instructions.md is already here. Open it in Code or your usual editor to make
-                      changes.
-                    </T>
-                  </p>
-                ) : (
-                  <p className="text-muted-foreground">
-                    <T>
-                      Describe the procedure. Keep figures, exceptions and approvals in the period
-                      they concern.
-                    </T>
-                  </p>
-                )}
-              </>
-            ) : null}
-            {showText ? (
-              <>
-                <label className="block space-y-1.5">
-                  <span className="font-medium">
-                    {guide ? instructionsFile : <T>Review note</T>}
+      <DialogHeader>
+        <DialogTitle>{guide ? <T>Folder instructions</T> : <T>Record review</T>}</DialogTitle>
+        <DialogDescription className="wrap-anywhere select-text">
+          {host && host.label + " · "}
+          <WorkPath path={folder} />
+        </DialogDescription>
+      </DialogHeader>
+      <DialogPanel>
+        <fieldset disabled={saving} className="min-w-0 space-y-4 text-sm">
+          {guide ? (
+            <>
+              {scopes.length > 1 ? (
+                <div className="space-y-1.5">
+                  <span className="block font-medium">
+                    <T>Applies to this folder and its subfolders</T>
                   </span>
-                  <Textarea
-                    rows={guide ? 6 : 3}
-                    value={message}
-                    placeholder={
-                      guide
-                        ? gt`What should someone doing this work know next time?`
-                        : gt`What did you check? What still needs attention?`
-                    }
-                    onChange={(event) => setMessage(event.target.value)}
-                  />
-                </label>
-                {!guide ? (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <label className="space-y-1.5">
-                        <span className="font-medium">
-                          <T>Reviewed by</T>
-                        </span>
-                        <Input
-                          value={author}
-                          maxLength={100}
-                          placeholder={gt`Your name or initials`}
-                          onChange={(event) => setAuthor(event.target.value)}
-                        />
-                      </label>
-                      <label className="space-y-1.5">
-                        <span className="font-medium">
-                          <T>Filename</T>
-                        </span>
-                        <Input
-                          aria-invalid={!!name && !destination}
-                          value={name}
-                          onChange={(event) => {
-                            setName(event.target.value);
-                            setProblem("");
-                          }}
-                        />
-                      </label>
-                    </div>
-                  </>
-                ) : null}
-                {sources.length ? (
-                  <fieldset className="min-w-0 space-y-1.5">
-                    <legend className="mb-2 font-medium">
-                      {guide ? <T>References</T> : <T>Link evidence</T>}
-                    </legend>
-                    {sources.map(({ path }, index) => {
-                      const name = workpaperPath(path, folder) ?? labelFor(path);
-                      const selected = chosen.includes(path);
-                      const version = versions?.[index];
-                      return (
-                        <div key={path}>
-                          <label className="flex gap-2 py-1">
+                  <Select<string>
+                    value={folder}
+                    disabled={saving}
+                    onValueChange={(value) => {
+                      if (value && scopes.includes(value)) {
+                        setProblem("");
+                        setFolder(value);
+                      }
+                    }}
+                  >
+                    <SelectTrigger aria-label={gt`Destination folder`}>
+                      <span className="min-w-0 truncate">{labelFor(folder)}</span>
+                    </SelectTrigger>
+                    <SelectPopup
+                      data-work-picker=""
+                      alignItemWithTrigger={false}
+                      className="max-w-[var(--available-width)]"
+                    >
+                      {scopes.map((path) => (
+                        <SelectItem value={path} key={path}>
+                          <bdi className="wrap-anywhere">{labelFor(path)}</bdi>
+                        </SelectItem>
+                      ))}
+                    </SelectPopup>
+                  </Select>
+                </div>
+              ) : null}
+              <FolderInstructions info={instructions} inspect />
+              {existing ? (
+                <p>
+                  <T>
+                    Instructions.md is already here. Open it in Code or your usual editor to make
+                    changes.
+                  </T>
+                </p>
+              ) : (
+                <p className="text-muted-foreground">
+                  <T>
+                    Describe the procedure. Keep figures, exceptions and approvals in the period
+                    they concern.
+                  </T>
+                </p>
+              )}
+            </>
+          ) : null}
+          {showText ? (
+            <>
+              <label className="block space-y-1.5">
+                <span className="font-medium">{guide ? instructionsFile : <T>Review note</T>}</span>
+                <Textarea
+                  rows={guide ? 6 : 3}
+                  value={message}
+                  placeholder={
+                    guide
+                      ? gt`What should someone doing this work know next time?`
+                      : gt`What did you check? What still needs attention?`
+                  }
+                  onChange={(event) => setMessage(event.target.value)}
+                />
+              </label>
+              {!guide ? (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="space-y-1.5">
+                      <span className="font-medium">
+                        <T>Reviewed by</T>
+                      </span>
+                      <Input
+                        value={author}
+                        maxLength={100}
+                        placeholder={gt`Your name or initials`}
+                        onChange={(event) => setAuthor(event.target.value)}
+                      />
+                    </label>
+                    <label className="space-y-1.5">
+                      <span className="font-medium">
+                        <T>Filename</T>
+                      </span>
+                      <Input
+                        aria-invalid={!!name && !destination}
+                        value={name}
+                        onChange={(event) => {
+                          setName(event.target.value);
+                          setProblem("");
+                        }}
+                      />
+                    </label>
+                  </div>
+                </>
+              ) : null}
+              {sources.length ? (
+                <fieldset className="min-w-0 space-y-1.5">
+                  <legend className="mb-2 font-medium">
+                    {guide ? <T>References</T> : <T>Link evidence</T>}
+                  </legend>
+                  {sources.map(({ path }, index) => {
+                    const name = workpaperPath(path, folder) ?? labelFor(path);
+                    const selected = chosen.includes(path);
+                    const version = versions?.[index];
+                    return (
+                      <div key={path}>
+                        <label className="flex gap-2 py-1">
+                          <Checkbox
+                            className="mt-0.5"
+                            checked={selected}
+                            onCheckedChange={(value) => {
+                              setChecked(false);
+                              setChosen((old) =>
+                                value ? [...old, path] : old.filter((item) => item !== path),
+                              );
+                            }}
+                          />
+                          <span className="min-w-0 leading-5 wrap-anywhere">
+                            <bdi>{name}</bdi>
+                            {selected && !guide ? (
+                              <span className="block text-xs leading-4.5 text-muted-foreground tabular-nums">
+                                {versions === undefined || versions?.length !== sources.length ? (
+                                  <T>Checking…</T>
+                                ) : (
+                                  describe(version)
+                                )}
+                              </span>
+                            ) : null}
+                          </span>
+                        </label>
+                        {!changed && sources[index]?.selected && selected && note.selection ? (
+                          <label className="my-1 ml-5 flex items-start gap-2 rounded-sm bg-muted px-2 py-1.5">
                             <Checkbox
+                              aria-label={gt`Selected text`}
                               className="mt-0.5"
-                              checked={selected}
-                              onCheckedChange={(value) => {
-                                setChecked(false);
-                                setChosen((old) =>
-                                  value ? [...old, path] : old.filter((item) => item !== path),
-                                );
-                              }}
+                              checked={includeQuote}
+                              onCheckedChange={setIncludeQuote}
                             />
-                            <span className="min-w-0 leading-5 wrap-anywhere">
-                              <bdi>{name}</bdi>
-                              {selected && !guide ? (
-                                <span className="block text-xs leading-4.5 text-muted-foreground tabular-nums">
-                                  {versions === undefined || versions?.length !== sources.length ? (
-                                    <T>Checking…</T>
-                                  ) : (
-                                    describe(version)
-                                  )}
-                                </span>
-                              ) : null}
+                            <span className="max-h-24 min-w-0 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere select-text">
+                              {note.selection}
                             </span>
                           </label>
-                          {!changed && sources[index]?.selected && selected && note.selection ? (
-                            <label className="my-1 ml-5 flex items-start gap-2 rounded-sm bg-muted px-2 py-1.5">
-                              <Checkbox
-                                aria-label={gt`Selected text`}
-                                className="mt-0.5"
-                                checked={includeQuote}
-                                onCheckedChange={setIncludeQuote}
-                              />
-                              <span className="max-h-24 min-w-0 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere select-text">
-                                {note.selection}
-                              </span>
-                            </label>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                  </fieldset>
-                ) : null}
-                {picker}
-                {!guide ? (
-                  <div className="space-y-2">
-                    <label className="flex items-center gap-2">
-                      <Checkbox
-                        checked={checked}
-                        disabled={!available}
-                        onCheckedChange={setChecked}
-                      />
-                      <T>I checked the linked evidence</T>
-                    </label>
-                    <p className="text-(length:--work-label) text-muted-foreground">
-                      <span className="font-medium text-foreground">{status}</span> ·{" "}
-                      {gt`This review does not authorize any action.`}
-                    </p>
-                  </div>
-                ) : null}
-                {filename && text && (guide || reviewer) && evidence.every((file) => file.name) ? (
-                  <details>
-                    <summary className="cursor-pointer text-sm font-medium text-(--work-ink) hover:underline">
-                      <T>Preview Markdown</T>
-                    </summary>
-                    <pre
-                      tabIndex={0}
-                      className="my-2 max-h-60 overflow-auto border-y py-3 text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text"
-                    >
-                      {record(filename)}
-                    </pre>
-                  </details>
-                ) : null}
-              </>
-            ) : null}
-          </fieldset>
-          {versions === null || missing ? (
-            <Button variant="outline" size="sm" onClick={() => void checkSources()}>
-              <T>Check again</T>
-            </Button>
-          ) : null}
-          {warning ? (
-            <p role="alert" className="mt-3 text-sm text-warning-foreground">
-              {warning}
-            </p>
-          ) : null}
-        </DialogPanel>
-        <DialogFooter>
-          {discard ? (
-            <>
-              <span role="alert" className="mr-auto text-sm">
-                <T>Discard this note?</T>
-              </span>
-              <Button variant="outline" onClick={() => setDiscard(false)}>
-                <T>Keep writing</T>
-              </Button>
-              <Button variant="destructive" onClick={close}>
-                <T>Discard</T>
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button variant="ghost" disabled={saving} onClick={dismiss}>
-                {!canWrite || existing ? <T>Close</T> : <T>Cancel</T>}
-              </Button>
-              {canWrite && !existing ? (
-                <Button disabled={!ready} onClick={() => void save()}>
-                  {saving ? <T>Saving…</T> : guide ? <T>Save instructions</T> : <T>Save review</T>}
-                </Button>
+                        ) : null}
+                      </div>
+                    );
+                  })}
+                </fieldset>
+              ) : null}
+              {picker}
+              {!guide ? (
+                <div className="space-y-2">
+                  <label className="flex items-center gap-2">
+                    <Checkbox
+                      checked={checked}
+                      disabled={!available}
+                      onCheckedChange={setChecked}
+                    />
+                    <T>I checked the linked evidence</T>
+                  </label>
+                  <p className="text-(length:--work-label) text-muted-foreground">
+                    <span className="font-medium text-foreground">{status}</span> ·{" "}
+                    {gt`This review does not authorize any action.`}
+                  </p>
+                </div>
+              ) : null}
+              {filename && text && (guide || reviewer) && evidence.every((file) => file.name) ? (
+                <details>
+                  <summary className="cursor-pointer text-sm font-medium text-(--work-ink) hover:underline">
+                    <T>Preview Markdown</T>
+                  </summary>
+                  <pre
+                    tabIndex={0}
+                    className="my-2 max-h-60 overflow-auto border-y py-3 text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere select-text"
+                  >
+                    {record(filename)}
+                  </pre>
+                </details>
               ) : null}
             </>
-          )}
-        </DialogFooter>
-      </DialogPopup>
-    </Dialog>
+          ) : null}
+        </fieldset>
+        {versions === null || missing ? (
+          <Button variant="outline" size="sm" onClick={() => void checkSources()}>
+            <T>Check again</T>
+          </Button>
+        ) : null}
+        {warning ? (
+          <p role="alert" className="mt-3 text-sm text-warning-foreground">
+            {warning}
+          </p>
+        ) : null}
+      </DialogPanel>
+    </WorkForm>
   );
 }

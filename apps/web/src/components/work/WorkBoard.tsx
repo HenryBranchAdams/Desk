@@ -1,26 +1,29 @@
 import { T, useGT, useMessages } from "gt-react";
 import {
   ArrowUpRightIcon,
-  CircleCheckIcon,
-  HistoryIcon,
   ChevronDownIcon,
   ChevronRightIcon,
-  CircleDashedIcon,
-  CircleHelpIcon,
   CircleSlashIcon,
-  ShieldQuestionIcon,
-  TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
-import { truncate } from "@t3tools/shared/String";
-import { markdownPlainText } from "../chat/timelineMinimapItems";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { useEffect, useId, useRef } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore, selectThreadRightPanelState } from "~/rightPanelStore";
 import { useQuietThreadProjection, useThreadProjection, useThreadStatus } from "~/state/entities";
-import { hasDeclinedAction, readRecentReply } from "~/state/threads";
+import {
+  sections,
+  icons,
+  tones,
+  useLabels,
+  taskAppearance,
+  TaskDetail,
+  TaskCounts,
+  declinedAction,
+  resultExcerpt,
+} from "./WorkTask";
+import { readRecentReply } from "~/state/threads";
+import { EvidenceWarning } from "./WorkReviewControls";
 import { cn } from "~/lib/utils";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { PreviewPanelShell } from "../preview/PreviewPanelShell";
@@ -39,164 +42,7 @@ import {
   linkedFiles,
   matchesThread,
   type Workstream,
-  type WorkTask,
 } from "./workRollup";
-
-const sections = ["attention", "working", "done"] as const;
-const icons = {
-  attention: CircleHelpIcon,
-  working: CircleDashedIcon,
-  done: CircleCheckIcon,
-  declined: CircleSlashIcon,
-};
-const tones = {
-  attention: "text-warning-foreground",
-  working: "text-info-foreground",
-  done: "text-success-foreground",
-  declined: "text-warning-foreground",
-};
-
-function taskAppearance(
-  thread: WorkTask["thread"],
-  status: NonNullable<WorkTask["status"]>,
-  detail?: Parameters<typeof hasDeclinedAction>[1],
-) {
-  const declined = status.section === "done" && hasDeclinedAction(thread, detail);
-  // A cold shell knows that the run ended, but may have neither a reply nor the decision.
-  if (status.section === "done" && !declined && !readRecentReply(thread)) {
-    return { Icon: HistoryIcon, tone: "text-muted-foreground", declined: false };
-  }
-  const Icon = declined
-    ? CircleSlashIcon
-    : status.reason === "approval"
-      ? ShieldQuestionIcon
-      : status.reason === "failed" || status.reason === "limited" || status.reason === "auth"
-        ? TriangleAlertIcon
-        : icons[status.section];
-  return { Icon, declined, tone: declined ? "text-warning-foreground" : tones[status.section] };
-}
-
-function useLabels() {
-  const gt = useGT();
-  return {
-    attention: gt`Needs you`,
-    working: gt`Working`,
-    done: gt`Done`,
-    finished: gt`Run finished`,
-    approval: gt`Permission needed`,
-    input: gt`Question for you`,
-    request: gt`Guest request`,
-    auth: gt`Sign in again`,
-    plan: gt`Review plan`,
-    limited: gt`Usage limit reached`,
-    failed: gt`Run failed`,
-    waiting: gt`Waiting`,
-    reconnecting: gt`Reconnecting`,
-    connecting: gt`Connecting`,
-    offline: gt`Offline`,
-  };
-}
-
-function resultExcerpt(thread: WorkTask["thread"]) {
-  const reply = readRecentReply(thread);
-  if (!reply) return null;
-  const excerpt = reply.slice(0, splitsSurrogatePair(reply, 480) ? 479 : 480);
-  // Line clamping does not shorten the accessible name. A link cut by the parse
-  // limit can also leave a partial URL in the plain text. Keep just its label.
-  const text = markdownPlainText(excerpt).replace(/\[([^[\]]*)\]\([^)]*$/u, "$1…");
-  const short = truncate(text, 160);
-  return short === text ? short || null : short.replace(/\s+\S{1,20}\.\.\.$/u, "…");
-}
-
-function TaskDetail({
-  task,
-  time,
-  mixed = false,
-}: {
-  task: WorkTask;
-  time?: React.ReactNode;
-  mixed?: boolean;
-}) {
-  const labels = useLabels();
-  const status = task.status;
-  if (!status) return null;
-  const done = status.section === "done";
-  const declined = done && hasDeclinedAction(task.thread);
-  const result = done && !declined ? resultExcerpt(task.thread) : null;
-  if (result) {
-    return (
-      <span className="mt-1 line-clamp-2 text-xs leading-4.5 wrap-anywhere text-muted-foreground">
-        {time ? (
-          <>
-            {time}
-            <span aria-hidden> · </span>
-          </>
-        ) : null}
-        {result}
-      </span>
-    );
-  }
-  const reason = declined ? (
-    <T>Action declined</T>
-  ) : done && mixed ? (
-    labels.finished
-  ) : status.section === status.reason ? null : (
-    labels[status.reason]
-  );
-  if (!reason && !time) return null;
-  return (
-    <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs leading-4.5 text-muted-foreground">
-      {reason ? (
-        <span
-          className={cn((declined || status.section === "attention") && "text-warning-foreground")}
-        >
-          {reason}
-        </span>
-      ) : null}
-      {time && reason ? <span aria-hidden>·</span> : null}
-      {time}
-    </span>
-  );
-}
-
-// Done groups finished runs. A known refusal is a different outcome in a count.
-function TaskCounts({ tasks, secondary = false }: { tasks: WorkTask[]; secondary?: boolean }) {
-  const gt = useGT();
-  const counts = { attention: 0, working: 0, done: 0, declined: 0 };
-  let first: keyof typeof counts | undefined;
-  let missingReply = false;
-  for (const { thread, status } of tasks) {
-    if (!status) continue;
-    const kind =
-      status.section === "done" && hasDeclinedAction(thread) ? "declined" : status.section;
-    if (kind === "done" && !readRecentReply(thread)) missingReply = true;
-    if (first === undefined) first = kind;
-    counts[kind]++;
-  }
-  return ([...sections, "declined"] as const).map((section) => {
-    const count = counts[section];
-    // The lead task is always visible. Don't repeat a single outcome in its header.
-    if (!count || (secondary ? section === first && count === 1 : section === "attention"))
-      return null;
-    const ended = section === "done" && missingReply;
-    const Icon = ended ? HistoryIcon : icons[section];
-    const tone = ended ? "text-muted-foreground" : tones[section];
-    return (
-      <span key={section} className={cn("flex items-center gap-1.5", secondary && tone)}>
-        <Icon className={cn("size-3.5 shrink-0", tone)} />
-        {section === "working"
-          ? gt`${{ count }} working`
-          : section === "done"
-            ? ended
-              ? gt`${{ count }} finished`
-              : gt`${{ count }} done`
-            : section === "declined"
-              ? gt`${{ count }} declined`
-              : gt`${{ count }} tasks need you`}
-      </span>
-    );
-  });
-}
 
 function Row({ work, row }: { work: Work; row: Workstream }) {
   const gt = useGT();
@@ -205,7 +51,7 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
   const describedBy = useId();
   const { project, tasks } = row;
   const key = JSON.stringify([work.home?.environmentId, work.home?.path, project.id]);
-  const open = work.expanded.has(key);
+  const open = work.expanded.get(key);
   const [first, ...rest] = tasks;
   if (!first?.status) return null;
   const label = work.projectLabel(project);
@@ -247,7 +93,7 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
           <span className="mt-1 line-clamp-2 text-(length:--work-label) leading-5 wrap-anywhere text-foreground/85">
             {first.thread.title}
           </span>
-          <TaskDetail task={first} />
+          <TaskDetail work={work} task={first} />
         </button>
       </li>
     );
@@ -269,7 +115,7 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
           id={describedBy}
           className="flex max-w-1/2 flex-wrap justify-end gap-x-2 gap-y-1 text-xs font-medium"
         >
-          <TaskCounts tasks={tasks} secondary />
+          <TaskCounts work={work} tasks={tasks} secondary />
         </span>
         <ChevronRightIcon
           className={cn(
@@ -282,7 +128,7 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
         {(open ? tasks : [first]).map((task) => {
           const { status, thread } = task;
           if (!status) return null;
-          const { Icon, tone, declined } = taskAppearance(thread, status);
+          const { Icon, tone, declined } = taskAppearance(work, thread, status);
           return (
             <li key={thread.id}>
               <button
@@ -303,6 +149,7 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
                     {thread.title}
                   </span>
                   <TaskDetail
+                    work={work}
                     task={task}
                     time={task === first ? updated : null}
                     mixed={status.section !== first.status?.section}
@@ -354,7 +201,7 @@ function Board({ work }: { work: Work }) {
           onClick={() => void work.coordinate(home)}
         >
           <T>Coordinator</T>
-          <TaskDetail task={ownRequest} />
+          <TaskDetail work={work} task={ownRequest} />
         </button>
       ) : null}
       {sections.map((section) => {
@@ -362,7 +209,7 @@ function Board({ work }: { work: Work }) {
         const Icon = icons[section];
         if (!matches.length) return null;
         const key = JSON.stringify([folderKey(home), "collapse", section]);
-        const closed = work.expanded.has(key);
+        const closed = work.expanded.get(key);
         return (
           <section key={section} className="mb-4" data-work-group>
             <h3 className="sticky top-0 z-1 bg-(--work-rail)">
@@ -526,6 +373,24 @@ export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
     return null;
   return (
     <WorkPanelFrame work={work} sheet={sheet}>
+      <div className="flex flex-wrap items-center justify-between border-b bg-(--work-rail) px-4 py-1.5">
+        <Button variant="ghost" size="sm" onClick={() => work.openReport("decisions")}>
+          <T>Decision queue</T>
+          <span className="text-xs text-warning-foreground tabular-nums">
+            {work.reviewState.decisions.length}
+          </span>
+        </Button>
+        <Button variant="ghost" size="sm" onClick={() => work.openReport("files")}>
+          <T>Deliverables</T>
+          <span className="text-xs text-muted-foreground tabular-nums">
+            {work.reviewState.checking
+              ? "…"
+              : work.reviewState.unavailable
+                ? "?"
+                : work.reviewState.files.filter((file) => file.state === "recorded").length}
+          </span>
+        </Button>
+      </div>
       <Board work={work} />
     </WorkPanelFrame>
   );
@@ -588,10 +453,13 @@ function WorkPanelFrame({
 
 export function WorkPostscript({ work }: { work: Work }) {
   const detail = useQuietThreadProjection(work.thread ? work.activeRef : null);
-  if (work.thread && hasDeclinedAction(work.thread, detail?.projection)) {
+  if (work.thread && declinedAction(work, work.thread, detail?.projection)) {
     return (
       <div className="chat-content-lane px-1">
-        <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm font-medium text-warning-foreground">
+        <div
+          aria-live="polite"
+          className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm font-medium text-warning-foreground"
+        >
           <CircleSlashIcon className="size-4 shrink-0" />
           <T>Action declined</T>
           <Button
@@ -606,7 +474,41 @@ export function WorkPostscript({ work }: { work: Work }) {
       </div>
     );
   }
-  return work.view === "home" ? <BriefingUpdates work={work} /> : null;
+  if (work.view === "home") return <BriefingUpdates work={work} />;
+  const files =
+    work.thread &&
+    work.reviewState.files.filter(
+      (file) =>
+        file.state === "recorded" &&
+        matchesThread(file.task.thread, work.activeRef) &&
+        file.run.runId === work.thread?.latestRun?.runId,
+    );
+  return files?.length ? (
+    <div className="chat-content-lane px-1">
+      <div
+        className="flex flex-wrap items-center gap-2 border-t pt-3 text-(length:--work-label) text-muted-foreground"
+        aria-live="polite"
+      >
+        <T>Changed files</T>
+        {files.slice(0, 2).map((file) => (
+          <Button
+            key={file.path}
+            size="sm"
+            variant="outline"
+            aria-description={file.absolute}
+            onClick={() => work.openEvidence(file.path)}
+            className="max-w-full"
+          >
+            <FileGlyph path={file.path} />
+            <span className="truncate">{fileDisplayName(file.path)}</span>
+          </Button>
+        ))}
+        <Button size="xs" variant="ghost" onClick={() => work.openReport("files")}>
+          <T>File activity</T>
+        </Button>
+      </div>
+    </div>
+  ) : null;
 }
 
 /** Keep later events out of the agent's words, even as tasks finish behind the scenes. */
@@ -631,15 +533,25 @@ function BriefingUpdates({ work }: { work: Work }) {
       </h3>
       <ul className="mt-1">
         {updates.map(({ project, thread, status }) => {
-          const { declined, Icon, tone } = taskAppearance(thread, status);
-          const result = !declined && status.section === "done" ? resultExcerpt(thread) : null;
+          const { declined, Icon, tone } = taskAppearance(work, thread, status);
+          const output = work.reviewState.files.find(
+            (file) =>
+              file.state === "recorded" &&
+              file.task.thread.id === thread.id &&
+              file.run.runId === thread.latestRun?.runId,
+          );
+          const result = output
+            ? fileDisplayName(output.path)
+            : !declined && status.section === "done"
+              ? resultExcerpt(thread)
+              : null;
           return (
             <li key={thread.id}>
               <button
                 type="button"
                 className="group flex w-full items-baseline gap-2 rounded-md py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl/work:gap-4 @xl/work:py-2"
-                aria-description={project.workspaceRoot}
-                onClick={() => work.focus(thread)}
+                aria-description={output?.absolute ?? project.workspaceRoot}
+                onClick={() => work.focus(thread, output?.path)}
               >
                 <span className="flex min-w-0 flex-1 items-start gap-2.5">
                   <span className="flex max-w-1/2 min-w-0 items-center gap-2.5 text-(length:--work-label) leading-5 font-medium">
@@ -790,7 +702,7 @@ function WorkQueue({ work }: { work: Work }) {
       ) : null}
       {counts.working || counts.done ? (
         <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-(length:--work-label) text-muted-foreground tabular-nums">
-          <TaskCounts tasks={rows.flatMap((row) => row.tasks)} />
+          <TaskCounts work={work} tasks={rows.flatMap((row) => row.tasks)} />
         </p>
       ) : null}
     </>
@@ -817,7 +729,7 @@ export function WorkSummary({ work }: { work: Work }) {
         ?.tasks.find((entry) => matchesThread(entry.thread, work.activeRef));
   const status = source?.status;
   const appearance =
-    source && status ? taskAppearance(source.thread, status, detail?.projection) : null;
+    source && status ? taskAppearance(work, source.thread, status, detail?.projection) : null;
   // A declined request already has an outcome and activity control below the exchange.
   const Icon = appearance?.declined ? null : appearance?.Icon;
   const title = coordinator ? (decision?.thread.title ?? work.scopeName) : thread?.title;
@@ -859,6 +771,7 @@ export function WorkSummary({ work }: { work: Work }) {
       >
         {title}
       </WorkHeadline>
+      <EvidenceWarning work={work} />
       {coordinator &&
       work.live &&
       !work.partial &&

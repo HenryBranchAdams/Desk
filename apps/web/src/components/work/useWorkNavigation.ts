@@ -120,7 +120,7 @@ export function useWorkNavigation() {
     underParent,
     new Date(Math.max(Date.parse(now), wake)).toISOString(),
   );
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  const [expanded, setExpanded] = useState<ReadonlyMap<string, boolean>>(new Map());
   const narrow = useRightPanelSheetLayout();
   const [openSheet, setOpenSheet] = useState<string | null>(null);
   const [activity, setActivity] = useState(false);
@@ -219,12 +219,7 @@ export function useWorkNavigation() {
   };
 
   const toggle = (key: string, open: boolean) => {
-    setExpanded((current) => {
-      const next = new Set(current);
-      if (open) next.add(key);
-      else next.delete(key);
-      return next;
-    });
+    setExpanded((current) => new Map(current).set(key, open));
   };
 
   const navigationState = (work: WorkLocation) => ({

@@ -59,6 +59,7 @@ import { useSidebar } from "../ui/sidebar";
 import type { PendingApproval } from "../../session-logic";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { ComposerSurface } from "../chat/ComposerSurface";
+import { NextDecision, CatchUp } from "./WorkReviewControls";
 import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkBoard";
 import { useWorkEnvironments } from "./useWorkEnvironments";
@@ -407,6 +408,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
     <div className="space-y-4">
       <WorkSummary work={work} />
       <div className="flex flex-wrap items-center gap-2">
+        <CatchUp work={work} />
         <BriefActions work={work} composer={composer} />
         {pinned.length ? (
           <Menu>
@@ -516,6 +518,7 @@ export function WorkHeader({
   ) : null;
   const actions = thread ? (
     <div className="ml-auto flex shrink-0 items-center">
+      {!coordinator ? <NextDecision work={work} /> : null}
       {toggleActivity}
       <ThreadActions work={work} />
     </div>
@@ -605,6 +608,7 @@ export function WorkHeader({
       </div>
       {showBrief ? (
         <div className="hidden shrink-0 items-center gap-1.5 max-sm:@min-[15.5rem]:flex @min-[19rem]:flex max-sm:[&>button]:px-2 max-sm:[&>button]:text-sm">
+          <CatchUp work={work} compact />
           <BriefActions work={work} composer={composer} header />
         </div>
       ) : null}

@@ -1,0 +1,121 @@
+import { useEffect, useState } from "react";
+import type {
+  OrchestrationV2ThreadLinkMetadata,
+  ThreadId,
+  OrchestrationV2RunFileActivity,
+  FilesystemEntryMetadata,
+} from "@t3tools/contracts";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
+import { orchestrationEnvironment } from "~/state/orchestration";
+import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
+import type { useWorkNavigation } from "./useWorkNavigation";
+import {
+  activityScope,
+  assessFiles,
+  decisions,
+  fileRecords,
+  taskRevision,
+  type Activity,
+  type Stats,
+} from "./workActivity";
+
+type Snapshot = { key: string; activity: Activity; stats: Stats; unavailable: boolean };
+const query = { reportFailure: false, refresh: true };
+
+export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>) {
+  const { home, activeRef, live, filesRevision } = navigation;
+  const environmentId = home?.environmentId ?? null;
+  const read = useAtomQueryRunner(orchestrationEnvironment.threadLinkMetadata, query);
+  const stat = useAtomQueryRunner(filesystemEnvironment.getMetadata, query);
+  const { canReadFiles } = useFilesystemReadAccess(environmentId);
+  const [snapshot, setSnapshot] = useState<Snapshot>();
+  const [revision, setRevision] = useState(0);
+  const tasks = activityScope(navigation);
+  const selected = tasks.slice(0, 48);
+  const key =
+    live && environmentId && selected.length
+      ? JSON.stringify([
+          environmentId,
+          home?.path,
+          activeRef?.threadId,
+          canReadFiles,
+          revision,
+          filesRevision,
+          selected.map((task) => [task.project.workspaceRoot, ...taskRevision(task)]),
+        ])
+      : null;
+
+  const refresh = useStableCallback(() => setRevision((current) => current + 1));
+  const load = useStableCallback(async (key: string, signal: AbortSignal) => {
+    if (!environmentId) return;
+    const activity = new Map<ThreadId, readonly OrchestrationV2RunFileActivity[]>();
+    const stats = new Map<string, FilesystemEntryMetadata | null>();
+    let unavailable = false;
+    for (let i = 0; i < selected.length; i += 16) {
+      const batch = selected.slice(i, i + 16);
+      const threadIds = batch.map(({ thread }) => thread.id);
+      const result = await read(
+        { environmentId, input: { threadIds, includeRecentFiles: true } },
+        { signal },
+      );
+      if (signal.aborted) return;
+      if (result._tag !== "Success") {
+        unavailable = true;
+        break;
+      }
+      const lookup: Readonly<Record<string, OrchestrationV2ThreadLinkMetadata>> = result.value;
+      for (const { thread, project } of batch) {
+        const metadata = lookup[thread.id];
+        if (metadata?.projectId === project.id && metadata.recentFiles) {
+          activity.set(thread.id, metadata.recentFiles);
+        } else {
+          unavailable = true;
+        }
+      }
+      if (unavailable && !activity.size) break;
+    }
+    const records = fileRecords(selected, activity);
+    if (records.length && canReadFiles) {
+      const paths = [...new Set(records.map((file) => file.absolute))].slice(0, 64);
+      const response = await stat({ environmentId, input: { paths, statOnly: true } }, { signal });
+      if (signal.aborted) return;
+      if (response._tag === "Success") {
+        response.value.entries.forEach((entry, index) => {
+          const path = paths[index];
+          if (path) stats.set(path, entry);
+        });
+      } else unavailable = true;
+    }
+    if (!signal.aborted) setSnapshot({ key, activity, stats, unavailable });
+  });
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- cancel outstanding host reads on a scope, connection, permission or run change.
+  useEffect(() => {
+    if (!key) return;
+    const controller = new AbortController();
+    void load(key, controller.signal);
+    window.addEventListener("focus", refresh);
+    return () => {
+      controller.abort();
+      window.removeEventListener("focus", refresh);
+    };
+  }, [key, load, refresh]);
+
+  const current = snapshot?.key === key ? snapshot : null;
+  const activity: Activity = current?.activity ?? new Map();
+  const files = assessFiles(fileRecords(selected, activity), current?.stats ?? new Map());
+  return {
+    files,
+    activity,
+    tasks,
+    refresh,
+    decisions: decisions(navigation),
+    checking: !!key && !current,
+    unavailable: current?.unavailable || !live || !canReadFiles,
+    limited:
+      tasks.length > selected.length ||
+      files.some(
+        (f) => !current?.stats.has(f.absolute) || (f.run.incomplete && f.state === "unconfirmed"),
+      ),
+  };
+}

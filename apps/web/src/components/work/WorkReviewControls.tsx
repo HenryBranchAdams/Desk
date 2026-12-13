@@ -1,0 +1,146 @@
+import { useRightPanelStore } from "~/rightPanelStore";
+import { T, useGT } from "gt-react";
+import {
+  ArrowRightIcon,
+  ArrowUpRightIcon,
+  HistoryIcon,
+  ListChecksIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
+import { fileDisplayName, normalizeProjectPathForComparison } from "@t3tools/shared/path";
+import { Button } from "../ui/button";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import type { Work } from "./WorkContext";
+import { matchesThread, type WorkTask } from "./workRollup";
+import type { AssessedFile } from "./workActivity";
+
+export function openTask(work: Work, task: WorkTask, path?: string) {
+  work.openReport(null);
+  const thread = task.thread;
+  if (matchesThread(thread, work.activeRef)) {
+    if (path) work.openEvidence(path);
+    else work.setSheet(false);
+  } else if (work.home && matchesThread(thread, work.briefing?.ref)) {
+    void work.coordinate(work.home).then((target) => {
+      if (target && path) useRightPanelStore.getState().openFile(target.ref, path);
+    });
+  } else work.focus(thread, path);
+}
+
+export function NextDecision({ work }: { work: Work }) {
+  const gt = useGT();
+  const { decisions } = work.reviewState;
+  const current = decisions.findIndex(({ thread }) => matchesThread(thread, work.activeRef));
+  const next = decisions[(current + 1) % decisions.length];
+  if (!work.live || !next || next === decisions[current]) return null;
+  const label = gt`Next decision`;
+  return (
+    <SharedTooltipTrigger
+      label={next.thread.title}
+      render={
+        <Button
+          size="sm"
+          variant="ghost"
+          aria-label={label}
+          aria-description={next.thread.title}
+          onClick={() => openTask(work, next)}
+        />
+      }
+    >
+      <ListChecksIcon />
+      <span className="hidden @lg:inline">{label}</span>
+      <span className="tabular-nums text-warning-foreground">
+        {decisions.length - (current >= 0 ? 1 : 0)}
+      </span>
+      <ArrowRightIcon className="hidden @lg:inline" />
+    </SharedTooltipTrigger>
+  );
+}
+
+export function CatchUp({ work, compact = false }: { work: Work; compact?: boolean }) {
+  const gt = useGT();
+  if (!work.overview?.total && !work.overview?.ownRequest) return null;
+  return (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-label={gt`Catch me up`}
+      title={gt`Catch me up`}
+      onClick={() => work.openReport("updates")}
+    >
+      <HistoryIcon />
+      <span className={compact ? "hidden @2xl:inline" : undefined}>
+        <T>Catch me up</T>
+      </span>
+    </Button>
+  );
+}
+
+export function needsReview(file: AssessedFile) {
+  return (
+    file.state === "changed" ||
+    file.state === "conflict" ||
+    (!file.change && file.state === "missing")
+  );
+}
+
+export function byLocation(files: readonly AssessedFile[]) {
+  const entries = new Map<string, AssessedFile>();
+  for (const file of files) {
+    const key = normalizeProjectPathForComparison(file.absolute);
+    if (!entries.has(key) || file.state === "conflict") entries.set(key, file);
+  }
+  return [...entries.values()];
+}
+
+export function useFileLabels() {
+  const gt = useGT();
+  return {
+    changed: gt`Changed since the reply`,
+    missing: gt`File unavailable`,
+    unconfirmed: gt`Unverified`,
+    source: gt`Source`,
+    pending: gt`Write requested`,
+    recorded: gt`Change recorded`,
+    stopped: gt`Run stopped`,
+    conflict: gt`Overlapping writes`,
+    declined: gt`Action declined`,
+    failed: gt`Failed`,
+    removed: gt`Removal reported`,
+  };
+}
+
+export function EvidenceWarning({ work }: { work: Work }) {
+  const labels = useFileLabels();
+  const warnings = byLocation(
+    work.reviewState.files.filter(
+      (file) =>
+        needsReview(file) && (work.coordinator || matchesThread(file.task.thread, work.activeRef)),
+    ),
+  );
+  const first = warnings[0];
+  if (!first) return null;
+  return (
+    <div
+      className="mt-3 flex min-w-0 items-start gap-2 text-sm text-warning-foreground"
+      role="status"
+    >
+      <TriangleAlertIcon className="mt-1 size-4 shrink-0" />
+      <button
+        type="button"
+        className="min-w-0 rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        aria-description={first.absolute}
+        onClick={() =>
+          warnings.length === 1 && first.state === "changed"
+            ? openTask(work, first.task, first.path)
+            : work.openReport("files")
+        }
+      >
+        <span>{labels[first.state]} · </span>
+        <span className="wrap-anywhere">{fileDisplayName(first.path)}</span>
+        {warnings.length > 1 ? <span className="tabular-nums"> +{warnings.length - 1}</span> : null}
+        <ArrowUpRightIcon className="ml-1 inline size-3.5" />
+      </button>
+    </div>
+  );
+}

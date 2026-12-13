@@ -170,9 +170,9 @@ function FolderRow({
     path: path ? resolveWorkspaceFilePath(path, root.path) : root.path,
   };
   const key = folderKey(folder);
-  const open = work.expanded.has(key);
   const selected = !!(work.coordinator && work.home && folderKey(work.home) === key);
   const ancestor = !!(work.coordinator && work.home && contains(folder, work.home));
+  const open = work.expanded.get(key) ?? ancestor;
   const activeBranch = ancestor && !open && !selected;
   let activity: "attention" | "working" | null = null;
   if (work.coordinator) {
@@ -459,7 +459,7 @@ function Threads({ work }: { work: Work }) {
         {streams.map(({ project, tasks }) => {
           const compact = streams.length > 8 && project !== work.project;
           const key = JSON.stringify(["threads", project.environmentId, project.id, compact]);
-          const collapsed = work.expanded.has(key) !== compact;
+          const collapsed = !!work.expanded.get(key) !== compact;
           const primary = tasks[0]?.status?.section;
           return (
             <div key={project.id} data-work-group className={cn(!collapsed && "mb-2")}>
@@ -467,7 +467,7 @@ function Threads({ work }: { work: Work }) {
                 data-work-row
                 type="button"
                 aria-expanded={!collapsed}
-                onClick={() => work.toggle(key, !work.expanded.has(key))}
+                onClick={() => work.toggle(key, !work.expanded.get(key))}
                 className="group flex min-h-8 w-full items-center gap-2.5 rounded-md px-2 text-(length:--work-nav) font-medium tracking-(--work-tracking) hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 aria-description={project.workspaceRoot}
               >

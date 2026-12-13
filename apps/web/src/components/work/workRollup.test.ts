@@ -1,3 +1,5 @@
+import type { OrchestrationV2RunFileActivity } from "@t3tools/contracts";
+import { assessFiles, fileRecords, hasNewActivity, type Stats, type Task } from "./workActivity";
 import { isWorkReference } from "./workDraft";
 import * as DateTime from "effect/DateTime";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
@@ -364,5 +366,127 @@ describe("Work updates", () => {
         .rows.slice(-2)
         .map((row) => row.project),
     ).toEqual([data, bank]);
+  });
+});
+
+describe("Work activity", () => {
+  const reply = DateTime.makeUnsafe("2026-05-01T11:30:00Z");
+  const report: OrchestrationV2RunFileActivity = {
+    runId: RunId.make("r1"),
+    status: "completed",
+    requestedAt: DateTime.makeUnsafe(earlier),
+    replyAt: reply,
+    completedAt: DateTime.makeUnsafe(now),
+    references: ["Statement.csv"],
+    changes: [{ path: "Draft.md", status: "completed" }],
+    declined: false,
+    incomplete: false,
+  };
+  const flow = (name: string, changes: Partial<EnvironmentThreadShell> = {}): Task => ({
+    project: owners,
+    thread: task(owners, name, { latestRun: run("completed"), ...changes }),
+    status: { section: "done", reason: "done", when: now, priority: 3 },
+  });
+  const first = flow("review");
+  const second = flow("check");
+  const file = (at: string) => ({ kind: "file" as const, mtimeMs: Date.parse(at) });
+  const stats = new Map([
+    [owners.workspaceRoot + "/Draft.md", file("2026-05-01T11:59:00Z")],
+    [owners.workspaceRoot + "/Statement.csv", file("2026-05-01T11:45:00Z")],
+  ]);
+  const assess = (patch: Partial<OrchestrationV2RunFileActivity>, state: Stats = stats) =>
+    assessFiles(
+      fileRecords([first], new Map([[first.thread.id, [{ ...report, ...patch }]]])),
+      state,
+    ).map((f) => f.state);
+
+  it("dates sources by reply, dates writes by completed run and leaves unavailable facts unknown", () => {
+    expect(assess({})).toEqual(["changed", "recorded"]);
+    expect(assess({ replyAt: null })).toEqual(["unconfirmed", "recorded"]);
+    expect(assess({}, new Map())).toEqual(["unconfirmed", "unconfirmed"]);
+    expect(assess({}, new Map([[owners.workspaceRoot + "/Draft.md", null]]))).toEqual([
+      "unconfirmed",
+      "missing",
+    ]);
+    expect(
+      assess({}, new Map([[owners.workspaceRoot + "/Draft.md", file("2026-05-01T08:00:00Z")]])),
+    ).toEqual(["unconfirmed", "unconfirmed"]);
+    expect(
+      assess({}, new Map([[owners.workspaceRoot + "/Draft.md", file("2026-05-02T08:00:00Z")]])),
+    ).toEqual(["unconfirmed", "changed"]);
+  });
+
+  it("never counts rejected, interrupted, incomplete or reversed edits even if a matching file exists", () => {
+    expect(assess({ declined: true })).toEqual(["changed", "declined"]);
+    expect(assess({ incomplete: true })).toEqual(["changed", "unconfirmed"]);
+    expect(assess({ status: "cancelled" })).toEqual(["changed", "stopped"]);
+    expect(assess({ status: "interrupted" })).toEqual(["changed", "stopped"]);
+    expect(assess({ status: "failed" })).toEqual(["changed", "failed"]);
+    expect(assess({ changes: [{ status: "failed", path: "Draft.md" }] })).toEqual([
+      "changed",
+      "failed",
+    ]);
+    expect(assess({ status: "rolled_back" })).toEqual([]);
+    expect(assess({ status: "waiting", completedAt: null })).toEqual(["changed", "pending"]);
+    expect(
+      assess({ changes: [{ status: "completed", path: "Draft.md", operation: "delete" }] }),
+    ).toEqual(["changed", "removed"]);
+  });
+
+  it("compares concurrent writes by actual checkout, ignoring citations and path escapes", () => {
+    const files = new Map([
+      [first.thread.id, [report]],
+      [
+        second.thread.id,
+        [
+          {
+            ...report,
+            changes: [{ path: owners.workspaceRoot + "/Draft.md", status: "running" as const }],
+            completedAt: null,
+          },
+        ],
+      ],
+    ]);
+    expect(assessFiles(fileRecords([first, second], files), stats).map((f) => f.state)).toEqual([
+      "changed",
+      "conflict",
+      "changed",
+      "conflict",
+    ]);
+    const other = flow("check", { worktreePath: "/copy/owners" });
+    expect(assessFiles(fileRecords([first, other], files), stats).map((f) => f.state)).toEqual([
+      "changed",
+      "recorded",
+      "unconfirmed",
+    ]);
+    files.set(other.thread.id, [
+      { ...report, changes: [{ path: "Draft.md", status: "running" }], completedAt: null },
+    ]);
+    expect(assessFiles(fileRecords([first, other], files), stats).map((f) => f.state)).toEqual([
+      "changed",
+      "recorded",
+      "unconfirmed",
+      "pending",
+    ]);
+    expect(
+      assess({
+        references: [
+          "../Escape.csv",
+          "/Other/file",
+          "//share/x",
+          "\\\\host\\x",
+          "/Team/Close/Owners-old/ledger.md",
+          "a\nb",
+        ],
+        changes: [],
+      }),
+    ).toEqual([]);
+  });
+
+  it("keeps pending decisions visible while only counting unseen, dated work in catch-up", () => {
+    const source = { ...first.thread.source, latestRunCompletedAt: DateTime.makeUnsafe(now) };
+    expect(hasNewActivity(flow("new", { source, lastVisitedAt: earlier }))).toBe(true);
+    expect(hasNewActivity(flow("read", { source, lastVisitedAt: now }))).toBe(false);
+    expect(hasNewActivity(flow("old-host", { lastVisitedAt: earlier }))).toBe(false);
   });
 });

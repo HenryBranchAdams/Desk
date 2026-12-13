@@ -1,0 +1,210 @@
+import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
+import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
+import type {
+  FilesystemEntryMetadata,
+  OrchestrationV2RunFileActivity as Run,
+  ThreadId,
+} from "@t3tools/contracts";
+import {
+  isNetworkPath,
+  normalizeProjectPathForComparison,
+  resolveWorkspaceFilePath,
+} from "@t3tools/shared/path";
+import * as DateTime from "effect/DateTime";
+import { contains, matchesThread, projectFolder, workpaperPath, type WorkTask } from "./workRollup";
+import type { useWorkNavigation } from "./useWorkNavigation";
+
+type Navigation = ReturnType<typeof useWorkNavigation>;
+export type Task = WorkTask & { readonly project: EnvironmentProject };
+export type Activity = ReadonlyMap<ThreadId, readonly Run[]>;
+export type Stats = ReadonlyMap<string, FilesystemEntryMetadata | null>;
+
+export function decisions(work: Navigation) {
+  const { overview, projects, briefing } = work;
+  const rows: Task[] = [];
+  if (overview?.ownRequest?.status?.priority === 0) {
+    const task = overview.ownRequest;
+    const project = projects.find(
+      (p) => p.environmentId === task.thread.environmentId && p.id === task.thread.projectId,
+    );
+    if (project && matchesThread(task.thread, briefing?.ref)) rows.push({ ...task, project });
+  }
+  for (const { project, tasks } of overview?.rows ?? []) {
+    for (const task of tasks) {
+      if (task.status?.priority === 0) rows.push({ ...task, project });
+    }
+  }
+  return rows;
+}
+
+/** The timeline can update several times per second. Only watch changes to the request or run. */
+export function taskRevision({ thread }: Task) {
+  const run = thread.latestRun;
+  return [
+    thread.id,
+    thread.projectId,
+    thread.worktreePath,
+    run?.runId,
+    run?.status,
+    run?.completedAt,
+    thread.source.pendingRuntimeRequest?.id,
+    thread.hasPendingApprovals,
+    thread.hasPendingUserInput,
+  ];
+}
+
+export function activityScope({ home, activeRef, streams }: Navigation) {
+  const selected: Task[] = [];
+  if (home) {
+    for (const { project, tasks } of streams) {
+      if (!contains(home, projectFolder(project))) continue;
+      for (const task of tasks) {
+        if (!task.thread.latestRun) continue;
+        if (
+          task.status ||
+          matchesThread(task.thread, activeRef) ||
+          task.thread.latestRun.status === "cancelled" ||
+          task.thread.latestRun.status === "interrupted"
+        )
+          selected.push({ ...task, project });
+      }
+    }
+  }
+  const rank = (task: Task) =>
+    matchesThread(task.thread, activeRef) ? -1 : (task.status?.priority ?? 4);
+  // Use run time instead of updatedAt to keep a title edit or a streaming tick out of the query key.
+  const started = ({ thread }: Task) =>
+    thread.latestRun?.completedAt ??
+    thread.latestRun?.startedAt ??
+    thread.latestRun?.requestedAt ??
+    "";
+  return selected.sort(
+    (a, b) =>
+      rank(a) - rank(b) ||
+      started(b).localeCompare(started(a)) ||
+      a.thread.id.localeCompare(b.thread.id),
+  );
+}
+
+export function hasNewActivity({ status, thread }: Task) {
+  if (!status || thread.lastVisitedAt === undefined) return false;
+  if (status.section === "done" || status.reason === "failed") {
+    return (
+      !!thread.source.latestRunCompletedAt &&
+      (thread.lastVisitedAt === null || hasUnseenCompletion(thread))
+    );
+  }
+  const request = thread.source.pendingRuntimeRequest;
+  const at =
+    status.section === "working"
+      ? thread.latestRun?.startedAt
+      : request
+        ? DateTime.formatIso(request.createdAt)
+        : thread.pendingUserInputAt;
+  return !!at && (!thread.lastVisitedAt || Date.parse(at) > Date.parse(thread.lastVisitedAt));
+}
+
+type FileRecord = {
+  readonly task: Task;
+  readonly run: Run;
+  readonly path: string;
+  readonly absolute: string;
+  readonly change: Run["changes"][number] | null;
+  readonly observedAt: number | null;
+};
+
+/** A file mention is evidence, never a write. Keep the most recent record of each kind per task. */
+export function fileRecords(tasks: readonly Task[], activity: Activity) {
+  const records: FileRecord[] = [];
+  for (const task of tasks) {
+    const { thread, project } = task;
+    const root = thread.worktreePath ?? project.workspaceRoot;
+    if (isNetworkPath(root)) continue;
+    const seen = new Set<string>();
+    for (const run of activity.get(thread.id) ?? []) {
+      if (run.status === "rolled_back") continue;
+      const latest = thread.latestRun?.runId === run.runId;
+      function add(name: string, change: FileRecord["change"]) {
+        const observed = change ? run.completedAt : run.replyAt;
+        if (isNetworkPath(name) || /[\0-\x1f]/.test(name)) return;
+        const path = workpaperPath(name, root);
+        if (!path) return;
+        const absolute = resolveWorkspaceFilePath(path, root);
+        if (absolute.length > 4096 || isNetworkPath(absolute)) return;
+        const key = (change ? "change" : "reference") + normalizeProjectPathForComparison(absolute);
+        if (seen.has(key)) return;
+        seen.add(key);
+        records.push({
+          task,
+          run,
+          path,
+          absolute,
+          change,
+          observedAt: observed ? DateTime.toEpochMillis(observed) : null,
+        });
+      }
+      if (latest) for (const ref of run.references) add(ref, null);
+      for (const change of run.changes) add(change.path, change);
+    }
+  }
+  return records;
+}
+
+function end(run: Run) {
+  return run.completedAt ? DateTime.toEpochMillis(run.completedAt) : Infinity;
+}
+
+function overlaps(record: FileRecord, other: FileRecord) {
+  return (
+    other.task.thread.id !== record.task.thread.id &&
+    other.change &&
+    !other.run.declined &&
+    other.run.status !== "cancelled" &&
+    other.run.status !== "interrupted" &&
+    other.run.status !== "failed" &&
+    DateTime.toEpochMillis(other.run.requestedAt) <= end(record.run) &&
+    DateTime.toEpochMillis(record.run.requestedAt) <= end(other.run)
+  );
+}
+
+function result(
+  record: FileRecord,
+  stat: FilesystemEntryMetadata | null | undefined,
+  competing: boolean,
+) {
+  const { run, change, observedAt } = record;
+  if (change) {
+    if (run.declined) return "declined";
+    if (run.status === "cancelled" || run.status === "interrupted") return "stopped";
+    if (run.status === "failed" || change.status === "failed") return "failed";
+    if (competing) return "conflict";
+    if (!run.completedAt) return "pending";
+    if (run.incomplete || run.status !== "completed" || change.status !== "completed")
+      return "unconfirmed";
+    if (/^(delete|remove|deleted|removed)$/i.test(change.operation ?? "")) return "removed";
+  }
+  if (stat === null || (stat && stat.kind !== "file")) return "missing";
+  if (stat?.mtimeMs === undefined || observedAt === null) return "unconfirmed";
+  if (stat.mtimeMs > observedAt) return "changed";
+  if (!change) return "source";
+  if (stat.mtimeMs < DateTime.toEpochMillis(run.requestedAt)) return "unconfirmed";
+  return "recorded";
+}
+
+export function assessFiles(records: readonly FileRecord[], stats: Stats) {
+  const byPath = new Map<string, FileRecord[]>();
+  for (const file of records) {
+    const key = normalizeProjectPathForComparison(file.absolute);
+    const list = byPath.get(key);
+    if (list) list.push(file);
+    else byPath.set(key, [file]);
+  }
+  return records.map((file) => {
+    const stat = stats.get(file.absolute);
+    const others = byPath.get(normalizeProjectPathForComparison(file.absolute));
+    const competing = !!file.change && !!others?.some((other) => overlaps(file, other));
+    return { ...file, modifiedAt: stat?.mtimeMs, state: result(file, stat, competing) } as const;
+  });
+}
+
+export type AssessedFile = ReturnType<typeof assessFiles>[number];

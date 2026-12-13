@@ -7,7 +7,7 @@ import {
   HistoryIcon,
   ListChecksIcon,
   TriangleAlertIcon,
-  PlusIcon,
+  ListPlusIcon,
   CornerUpLeftIcon,
 } from "lucide-react";
 import { fileDisplayName, normalizeProjectPathForComparison } from "@t3tools/shared/path";
@@ -46,11 +46,11 @@ export function Delegate({
       size="sm"
       variant={compact || document ? "ghost" : "default"}
       aria-label={document ? gt`Delegate with this file` : gt`Delegate`}
-      title={gt`Delegate`}
+      title={document ? gt`Delegate with this file` : gt`Delegate`}
       onClick={() => work.setHandoff(document ? { document } : {})}
     >
-      <PlusIcon />
-      <span className={compact ? "hidden @2xl:inline" : undefined}>
+      <ListPlusIcon />
+      <span className={compact ? "hidden @2xl:inline" : document ? "max-sm:hidden" : undefined}>
         <T>Delegate</T>
       </span>
     </Button>

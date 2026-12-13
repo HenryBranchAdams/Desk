@@ -162,7 +162,7 @@ export function WorkHeader({
         ) : null}
         <Popover>
           <PopoverTrigger
-            render={<Button size="sm" variant="ghost" className="min-w-0 max-w-full" />}
+            render={<Button size="sm" variant="ghost" className="min-w-0 max-w-full shrink" />}
           >
             <span className="truncate font-semibold tracking-(--work-tracking)">
               {scope?.replaceAll("/", " / ")}

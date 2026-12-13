@@ -83,6 +83,19 @@ const isAvailable = (project: EnvironmentProject) =>
   project.archivedAt == null && !project.isScratch;
 const currentOwner = (folder: Folder) => owningProject(readProjects().filter(isAvailable), folder);
 
+function requestFor(thread: EnvironmentThreadShell | null) {
+  return (
+    thread?.source.pendingRuntimeRequest?.id ??
+    thread?.pendingSubagentRequest ??
+    (thread?.hasPendingApprovals ||
+    thread?.hasPendingUserInput ||
+    thread?.hasActionableProposedPlan ||
+    thread?.pendingGuestMessageCount
+      ? "pending"
+      : null)
+  );
+}
+
 export function useWorkNavigation() {
   const router = useRouter();
 
@@ -160,16 +173,9 @@ export function useWorkNavigation() {
       : location?.briefing;
   const overview = home ? rollup(streams, home, briefing?.ref) : null;
 
-  const request =
-    thread?.source.pendingRuntimeRequest?.id ??
-    thread?.pendingSubagentRequest ??
-    (thread?.hasPendingApprovals ||
-    thread?.hasPendingUserInput ||
-    thread?.hasActionableProposedPlan ||
-    thread?.pendingGuestMessageCount
-      ? "pending"
-      : null);
+  const request = requestFor(thread);
   const sheetKey = JSON.stringify([activeRef?.environmentId, activeRef?.threadId, request]);
+  const openingEvidence = useRef<string | null>(null);
   const threadId = thread?.id;
   const environmentId = thread?.environmentId;
   const foldedPanel = useRef<{ key: string; revision: number } | null>(null);
@@ -210,14 +216,18 @@ export function useWorkNavigation() {
         panel.show(ref);
       foldedPanel.current = null;
     }
-    if (!request) return;
+    // Opening a cited file for an existing question is deliberate. Fold for any
+    // subsequent request, or when entering a task without choosing a file.
+    const showEvidence = openingEvidence.current === sheetKey;
+    openingEvidence.current = null;
+    if (!request || showEvidence) return;
     if (narrow) setOpenMobile(false);
     if (shown?.maximized) panel.setMaximized(ref, false);
     if (shown?.isOpen && narrow) {
       panel.close(ref);
       foldedPanel.current = { key, revision: panel.getUserActionRevision(ref) };
     }
-  }, [request, environmentId, threadId, narrow, setOpenMobile]);
+  }, [request, sheetKey, environmentId, threadId, narrow, setOpenMobile]);
 
   const remember = () => {
     if (home && briefing) {
@@ -358,7 +368,10 @@ export function useWorkNavigation() {
     if (!owner) return false;
     remember();
     const ref = taskRef(next);
-    if (file) useRightPanelStore.getState().openFile(ref, file);
+    if (file) {
+      openingEvidence.current = JSON.stringify([ref.environmentId, ref.threadId, requestFor(next)]);
+      useRightPanelStore.getState().openFile(ref, file);
+    }
     void show({ ref, draftId: null }, { view: "task", home: returnFolder(owner) });
     return true;
   };

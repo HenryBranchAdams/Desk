@@ -7,7 +7,7 @@ import {
   HistoryIcon,
   ListChecksIcon,
   ArrowRightIcon,
-  PlusIcon,
+  ListPlusIcon,
 } from "lucide-react";
 import { updateClientSettings, useClientSettings } from "~/hooks/useSettings";
 import { dispatchMenuAction, hasMenuAction } from "~/shortcuts/dispatcher";
@@ -37,7 +37,7 @@ export function useWorkPaletteItems(): CommandPaletteActionItem[] {
     command("work.catchUp", gt`Catch me up`, HistoryIcon, ["updates", "recent", "summary"]);
     command("work.decisions", gt`Decision queue`, ListChecksIcon, ["approvals", "requests"]);
     command("work.deliverables", gt`Deliverables`, FilesIcon, ["outputs", "changes", "evidence"]);
-    command("work.delegate", gt`Delegate`, PlusIcon, ["assignment", "subagent"]);
+    command("work.delegate", gt`Delegate`, ListPlusIcon, ["assignment", "subagent"]);
     command("work.nextDecision", gt`Next decision`, ArrowRightIcon, ["approval", "question"]);
   }
   items.push({

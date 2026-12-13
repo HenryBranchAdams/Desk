@@ -7,6 +7,7 @@ import type {
   OrchestrationV2RecentRun,
   FilesystemEntryMetadata,
 } from "@t3tools/contracts";
+import { FILESYSTEM_METADATA_BATCH_LIMIT as batchSize } from "@t3tools/contracts";
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
 import type { RightPanelSurface } from "~/rightPanelStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -42,9 +43,12 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   const { canReadFiles } = useFilesystemReadAccess(environmentId);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [revision, setRevision] = useState(0);
-  const tasks = activityScope(navigation);
-  const selected = tasks.slice(0, 48);
+  // Keep the first view small. Explicit review expands only the folder being reviewed.
   const scope = JSON.stringify([environmentId, home?.path, canReadFiles]);
+  const [reviewed, setReviewed] = useState<string>();
+  const expanded = reviewed === scope;
+  const tasks = activityScope(navigation);
+  const selected = tasks.slice(0, expanded ? 96 : 48);
   const key =
     live && environmentId && selected.length
       ? JSON.stringify([
@@ -56,7 +60,11 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
         ])
       : null;
 
-  const refresh = useStableCallback(() => setRevision((current) => current + 1));
+  const onFocus = useStableCallback(() => setRevision((current) => current + 1));
+  const refresh = useStableCallback(() => {
+    setReviewed(scope);
+    onFocus();
+  });
   const load = useStableCallback(async (key: string, signal: AbortSignal) => {
     if (!environmentId) return;
     const links = new Map<ThreadId, ScopedThreadRef>();
@@ -93,15 +101,24 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
     }
     const records = fileRecords(selected, activity);
     if (records.length && canReadFiles) {
-      const paths = [...new Set(records.map((file) => file.absolute))].slice(0, 64);
-      const response = await stat({ environmentId, input: { paths, statOnly: true } }, { signal });
-      if (signal.aborted) return;
-      if (response._tag === "Success") {
+      const locations = [...new Set(records.map((file) => file.absolute))];
+      const limit = Math.min(locations.length, batchSize * (expanded ? 3 : 1));
+      for (let i = 0; i < limit; i += batchSize) {
+        const paths = locations.slice(i, i + batchSize);
+        const response = await stat(
+          { environmentId, input: { paths, statOnly: true } },
+          { signal },
+        );
+        if (signal.aborted) return;
+        if (response._tag !== "Success") {
+          unavailable = true;
+          break;
+        }
         response.value.entries.forEach((entry, index) => {
           const path = paths[index];
           if (path) stats.set(path, entry);
         });
-      } else unavailable = true;
+      }
     }
     if (!signal.aborted) setSnapshot({ key, scope, activity, stats, links, unavailable });
   });
@@ -110,12 +127,12 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
     if (!key) return;
     const controller = new AbortController();
     void load(key, controller.signal);
-    window.addEventListener("focus", refresh);
+    window.addEventListener("focus", onFocus);
     return () => {
       controller.abort();
-      window.removeEventListener("focus", refresh);
+      window.removeEventListener("focus", onFocus);
     };
-  }, [key, load, refresh]);
+  }, [key, load, onFocus]);
 
   const recent = snapshot?.scope === scope ? snapshot : null;
   const current = recent?.key === key ? recent : null;

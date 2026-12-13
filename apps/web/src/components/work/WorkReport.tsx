@@ -1,10 +1,13 @@
 import { T, useGT, useMessages } from "gt-react";
-import { ArrowUpRightIcon, RotateCwIcon } from "lucide-react";
+import { useRef, useState } from "react";
+import { ArrowUpRightIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { useQuietThreadShells } from "~/state/entities";
 import { useClientSettings } from "~/hooks/useSettings";
 import { cn } from "~/lib/utils";
 import { formatDayAwareTimestamp, formatRelativeTimeLabel } from "~/timestampFormat";
+import { fileBreadcrumbParent } from "../files/filePath";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "../ui/input-group";
 import { Button } from "../ui/button";
 import {
   Dialog,
@@ -20,11 +23,11 @@ import { hasNewActivity, type AssessedFile, type Task } from "./workActivity";
 import type { Work } from "./WorkContext";
 import { FileGlyph } from "./WorkFiles";
 import { taskAppearance, useLabels } from "./WorkTask";
-import { byLocation, needsReview, openTask, useFileLabels } from "./WorkReviewControls";
+import { byLocation, needsReview, openTask, useFileLabel } from "./WorkReviewControls";
 
 export type Report = "updates" | "files" | "decisions";
 const rowClass =
-  "group flex w-full items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "group flex w-full scroll-mt-10 items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 function Section({
   title,
   count,
@@ -113,15 +116,20 @@ function Files({
   files: readonly AssessedFile[];
   title: string;
 }) {
-  const labels = useFileLabels();
+  const label = useFileLabel(work.reviewState.checking);
   const format = useClientSettings((s) => s.timestampFormat);
   const gt = useGT();
   return (
     <Section title={title} count={files.length}>
       {files.map((file) => {
         const { task, path, absolute, modifiedAt, state, observedAt } = file;
+        const parent = fileBreadcrumbParent(path);
         const openFile = state === "recorded" || state === "source" || state === "changed";
         const date = modifiedAt === undefined ? null : new Date(modifiedAt).toISOString();
+        const time =
+          observedAt === null || state !== "changed"
+            ? null
+            : formatDayAwareTimestamp(new Date(observedAt).toISOString(), format);
         return (
           <li
             key={JSON.stringify([task.thread.id, absolute, !!file.change])}
@@ -136,7 +144,14 @@ function Files({
               <FileGlyph path={path} />
               <span className="min-w-0 flex-1">
                 <span className="flex flex-wrap items-baseline justify-between gap-x-2">
-                  <span className="font-medium wrap-anywhere">{fileDisplayName(path)}</span>
+                  <span className="min-w-0 font-medium wrap-anywhere">
+                    {parent ? (
+                      <span className="text-muted-foreground">
+                        {parent.normalize("NFC")} / <wbr />
+                      </span>
+                    ) : null}
+                    {fileDisplayName(path)}
+                  </span>
                   <span
                     className={cn(
                       "text-xs text-muted-foreground",
@@ -145,10 +160,10 @@ function Files({
                       file.state === "recorded" && "text-(--work-ink)",
                     )}
                   >
-                    {labels[state]}
+                    {label(file)}
                   </span>
                 </span>
-                <span className="mt-0.5 block truncate text-(length:--work-label) text-muted-foreground">
+                <span className="mt-0.5 line-clamp-2 wrap-anywhere text-(length:--work-label) text-muted-foreground">
                   {work.projectLabel(task.project)} ·{" "}
                   {matchesThread(task.thread, work.briefing?.ref) ? (
                     <T>Coordinator</T>
@@ -159,9 +174,8 @@ function Files({
                 {date && (openFile || state === "unconfirmed") ? (
                   <span className="mt-1 block text-xs text-muted-foreground tabular-nums">
                     {gt`Modified ${{ time: formatDayAwareTimestamp(date, format) }}`}
-                    {observedAt !== null && state === "changed"
-                      ? " · " +
-                        gt`Reply ${{ time: formatDayAwareTimestamp(new Date(observedAt).toISOString(), format) }}`
+                    {time
+                      ? " · " + (file.change ? gt`Run finished ${{ time }}` : gt`Reply ${{ time }}`)
                       : null}
                   </span>
                 ) : null}
@@ -226,9 +240,26 @@ function CatchUp({ work, queue }: { work: Work; queue: boolean }) {
     </>
   );
 }
-function Deliverables({ work }: { work: Work }) {
+function Deliverables({ work, filter }: { work: Work; filter: string }) {
   const gt = useGT();
-  const { files, checking } = work.reviewState;
+  const { files: all, checking } = work.reviewState;
+  const query = filter.trim().normalize("NFC").toLocaleLowerCase();
+  const terms = query.split(/\s+/);
+  const files = query
+    ? all.filter(({ task, path }) => {
+        const text = [path, task.thread.title, work.projectLabel(task.project)]
+          .join(" ")
+          .normalize("NFC")
+          .toLocaleLowerCase();
+        return terms.every((term) => text.includes(term));
+      })
+    : all;
+  if (query && !files.length && !checking)
+    return (
+      <p role="status" className="py-4 text-sm">
+        <T>No matching files.</T>
+      </p>
+    );
   const recorded = files.filter((file) => file.state === "recorded");
   const pending = files.filter(
     (file) => file.change && file.state !== "recorded" && !needsReview(file),
@@ -247,13 +278,13 @@ function Deliverables({ work }: { work: Work }) {
         files={byLocation(files.filter(needsReview), true)}
       />
       <Files work={work} title={gt`Recorded changes`} files={recorded} />
-      {!recorded.length && !checking ? (
+      {!recorded.length && !checking && !query ? (
         <p className="mb-3 py-3 text-sm">
           <T>No recent file changes could be verified.</T>
         </p>
       ) : null}
       <Files work={work} title={gt`Other file activity`} files={pending} />
-      {sources.length && (recorded.length || pending.length) ? (
+      {!query && sources.length && (recorded.length || pending.length) ? (
         <details className="border-t">
           <summary className="cursor-pointer py-2 text-sm font-medium text-muted-foreground">
             <T>Referenced files</T> · {byLocation(sources).length}
@@ -271,6 +302,8 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
   const gt = useGT();
   const { checking, refresh, limited, unavailable } = work.reviewState;
   const files = view === "files";
+  const [filter, setFilter] = useState("");
+  const search = useRef<HTMLInputElement>(null);
   const queue = view === "decisions";
   return (
     <Dialog
@@ -302,9 +335,43 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
               </T>
             )}
           </DialogDescription>
+          {files && (filter || work.reviewState.files.length > 8) ? (
+            <InputGroup className="mt-1">
+              <InputGroupInput
+                ref={search}
+                type="search"
+                value={filter}
+                aria-label={gt`Find a file, task or project`}
+                placeholder={gt`Find a file, task or project`}
+                onChange={(event) => setFilter(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape" && filter && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                    setFilter("");
+                  }
+                }}
+              />
+              {filter ? (
+                <InputGroupAddon align="inline-end">
+                  <Button
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={gt`Clear search`}
+                    onClick={() => {
+                      setFilter("");
+                      search.current?.focus();
+                    }}
+                  >
+                    <XIcon />
+                  </Button>
+                </InputGroupAddon>
+              ) : null}
+            </InputGroup>
+          ) : null}
         </DialogHeader>
         <DialogPanel>
-          <div role="status" className="space-y-1 text-xs text-muted-foreground">
+          <div role="status" className="space-y-1 text-xs text-muted-foreground empty:hidden">
             {!work.live ? (
               <p className="text-warning-foreground">
                 <T>Last known updates</T>
@@ -318,13 +385,17 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
                 <T>File checks are unavailable on this connection.</T>
               </p>
             ) : null}
-            {work.partial || limited ? (
+            {work.partial || (!queue && limited) ? (
               <p>
                 <T>Only part of this folder could be checked.</T>
               </p>
             ) : null}
           </div>
-          {files ? <Deliverables work={work} /> : <CatchUp work={work} queue={queue} />}
+          {files ? (
+            <Deliverables work={work} filter={filter} />
+          ) : (
+            <CatchUp work={work} queue={queue} />
+          )}
         </DialogPanel>
         <DialogFooter>
           <Button
@@ -340,7 +411,10 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => work.openReport(view === "updates" ? "files" : "updates")}
+            onClick={() => {
+              setFilter("");
+              work.openReport(view === "updates" ? "files" : "updates");
+            }}
           >
             {view === "updates" ? <T>Deliverables</T> : <T>Catch me up</T>}
           </Button>

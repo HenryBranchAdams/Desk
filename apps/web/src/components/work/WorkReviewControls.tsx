@@ -167,12 +167,12 @@ export function byLocation(files: readonly AssessedFile[], perTask = false) {
   return [...entries.values()];
 }
 
-export function useFileLabels() {
+export function useFileLabel(checking: boolean) {
   const gt = useGT();
-  return {
+  const labels = {
     changed: gt`Changed since the reply`,
     missing: gt`File unavailable`,
-    unconfirmed: gt`Unverified`,
+    unconfirmed: checking ? gt`Checking…` : gt`Unverified`,
     source: gt`Source`,
     pending: gt`Write requested`,
     recorded: gt`Change recorded`,
@@ -182,10 +182,18 @@ export function useFileLabels() {
     failed: gt`Failed`,
     removed: gt`Removal reported`,
   };
+  return ({ state, change }: AssessedFile) => {
+    if (state === "changed" && change) return gt`Changed after the run`;
+    if (state === "recorded") {
+      if (/^(add|create)$/i.test(change?.operation ?? "")) return gt`File added`;
+      if (/^(edit|modify|update)$/i.test(change?.operation ?? "")) return gt`File edited`;
+    }
+    return labels[state];
+  };
 }
 
 export function EvidenceWarning({ work, compact = false }: { work: Work; compact?: boolean }) {
-  const labels = useFileLabels();
+  const label = useFileLabel(work.reviewState.checking);
   const warnings = byLocation(
     work.reviewState.files.filter(
       (file) =>
@@ -215,7 +223,7 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
             : work.openReport("files")
         }
       >
-        <span>{labels[first.state]} · </span>
+        <span>{label(first)} · </span>
         <span
           className={compact ? "inline-block max-w-[65%] truncate align-bottom" : "wrap-anywhere"}
         >

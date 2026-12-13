@@ -36,6 +36,59 @@ import { folderKey, projectFolder } from "./workRollup";
 import { toastManager } from "../ui/toast";
 import type { Work } from "./WorkContext";
 
+export function WorkMark() {
+  return (
+    <>
+      <path d="M1 6.8 6.5 4 11 18.2 5.6 21Z" opacity=".48" />
+      <path d="M9 5.6 15 3l-.2 16L9 21Z" opacity=".76" />
+      <path d="M17.8 5 23 3l-4.7 16-5.4 2Z" />
+    </>
+  );
+}
+
+function Welcome({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex w-full max-w-md flex-col items-center px-3 py-8">
+      <svg aria-hidden="true" viewBox="0 0 152 112" className="mb-5 w-32 text-(--work-ink)">
+        <g transform="rotate(-5 76 56)" fill="currentColor">
+          <path opacity=".32" d="M18 26a6 6 0 0 1 6-6h30c7 0 8 9 16 9h54a6 6 0 0 1 6 6v56H18Z" />
+          <g transform="rotate(12 74 60)">
+            <rect
+              x="36"
+              y="16"
+              width="86"
+              height="70"
+              rx="4"
+              fill="var(--card)"
+              stroke="var(--input)"
+            />
+            <path
+              stroke="currentColor"
+              strokeLinecap="round"
+              strokeWidth="2.5"
+              strokeOpacity=".4"
+              d="M46 29h32m-32 8h63m-63 8h53"
+            />
+          </g>
+          <path d="M25 50a6 6 0 0 1 6-6h100c4 0 6 3 5 7l-5 39a7 7 0 0 1-7 6H24c-4 0-7-3-6-7Z" />
+          <g transform="translate(65 57) scale(1.05)" fill="var(--background)">
+            <WorkMark />
+          </g>
+        </g>
+      </svg>
+      <h1 className="text-center font-(family-name:--work-display) text-4xl leading-tight font-medium tracking-(--work-tight)">
+        <T>Start with a folder</T>
+      </h1>
+      <p className="mt-2 mb-6 max-w-sm text-center text-(length:--work-text) leading-6 text-pretty text-muted-foreground">
+        <T>
+          Browse your files, ask for a briefing or assign a task. Your files stay where they are.
+        </T>
+      </p>
+      {children}
+    </div>
+  );
+}
+
 /** Registration is explicit. Browsing or referring to a path never creates a project. */
 export function WorkInFolder({
   work,
@@ -129,10 +182,12 @@ export function WorkInFolder({
   };
   if (from === "empty")
     return (
-      <Button size="sm" onClick={begin} disabled={pending}>
-        <FolderPlusIcon />
-        <T>Open folder</T>
-      </Button>
+      <Welcome>
+        <Button size="lg" onClick={begin} disabled={pending} aria-busy={pending}>
+          <FolderPlusIcon />
+          <T>Open folder</T>
+        </Button>
+      </Welcome>
     );
   if (from === "sidebar") {
     const label = gt`Open folder`;

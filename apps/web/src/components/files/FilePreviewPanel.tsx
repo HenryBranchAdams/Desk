@@ -136,6 +136,7 @@ import {
   FILE_LINK_REVEAL_ATTRIBUTE,
   FILE_LINK_REVEAL_UNSAFE_CSS,
   FILE_SURFACE_SUBHEADER_CLASS,
+  FileActionsMenu,
   FileSurfaceAction,
   FileSurfaceFailure,
   FileSurfaceLoading,
@@ -1913,7 +1914,14 @@ function FilePreviewPanelContent({
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background">
       {showsHeader ? (
-        <div className={FILE_SURFACE_SUBHEADER_CLASS} data-surface-subheader>
+        <div
+          className={
+            work
+              ? "flex h-11 shrink-0 items-center gap-1 border-b px-3"
+              : FILE_SURFACE_SUBHEADER_CLASS
+          }
+          data-surface-subheader={work ? undefined : true}
+        >
           <ScrollArea
             radius="none"
             ref={breadcrumbRef}
@@ -1955,83 +1963,85 @@ function FilePreviewPanelContent({
               <RefreshCwIcon className="size-3.5" />
             </FileSurfaceAction>
           ) : null}
-          {showsRawText ? (
-            <FileSurfaceAction
-              label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
-              pressed={wordWrap}
-              onPress={() => setWordWrapOverride(!wordWrap)}
-            >
-              <WrapTextIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {canToggleRendered && renderedMode ? (
-            <FileSurfaceAction
-              label={renderedToggleLabel(renderedMode, rendered, m)}
-              pressed={rendered}
-              onPress={() => {
-                const pressed = !rendered;
-                setRenderedPreferred(pressed);
-                setHandledReveal(
-                  pressed && relativePath !== null
-                    ? { path: relativePath, requestId: revealRequestId }
-                    : null,
-                );
-              }}
-            >
-              {rendered ? (
-                <Code2Icon className="size-3.5" />
-              ) : renderedMode === "table" ? (
-                <Table2Icon className="size-3.5" />
-              ) : (
-                <EyeIcon className="size-3.5" />
-              )}
-            </FileSurfaceAction>
-          ) : null}
-          {copyableContents !== null && previewPath !== null ? (
-            <FileSurfaceAction
-              label={isCopied ? gt`Copied` : gt`Copy contents`}
-              onPress={() => copyToClipboard(copyableContents, previewPath)}
-            >
-              {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-            </FileSurfaceAction>
-          ) : null}
-          {showsLargeText && absolutePath && relativePath ? (
-            <LargeFileActions
-              environmentId={environmentId}
-              threadRef={threadRef}
-              absolutePath={absolutePath}
-              draftCwd={draft ? cwd : null}
-              name={relativePath}
-              copyContents={copyLargeText}
-            />
-          ) : null}
-          {canOpenInBrowser ? (
-            <FileSurfaceAction
-              label={gt`Open file in preview browser`}
-              onPress={handleOpenInBrowser}
-            >
-              <Globe2 className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
-          {handleSave ? (
-            <FileSurfaceAction
-              label={work ? gt`Download file` : gt`Save file`}
-              onPress={handleSave}
-            >
-              <DownloadIcon className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
+          <FileActionsMenu enabled={work && !!previewPath && !attachment && !isHostFile}>
+            {showsRawText ? (
+              <FileSurfaceAction
+                label={wordWrap ? gt`Disable word wrap` : gt`Enable word wrap`}
+                pressed={wordWrap}
+                onPress={() => setWordWrapOverride(!wordWrap)}
+              >
+                <WrapTextIcon className="size-3.5" />
+              </FileSurfaceAction>
+            ) : null}
+            {canToggleRendered && renderedMode ? (
+              <FileSurfaceAction
+                label={renderedToggleLabel(renderedMode, rendered, m)}
+                pressed={rendered}
+                onPress={() => {
+                  const pressed = !rendered;
+                  setRenderedPreferred(pressed);
+                  setHandledReveal(
+                    pressed && relativePath !== null
+                      ? { path: relativePath, requestId: revealRequestId }
+                      : null,
+                  );
+                }}
+              >
+                {rendered ? (
+                  <Code2Icon className="size-3.5" />
+                ) : renderedMode === "table" ? (
+                  <Table2Icon className="size-3.5" />
+                ) : (
+                  <EyeIcon className="size-3.5" />
+                )}
+              </FileSurfaceAction>
+            ) : null}
+            {copyableContents !== null && previewPath !== null ? (
+              <FileSurfaceAction
+                label={isCopied ? gt`Copied` : gt`Copy contents`}
+                onPress={() => copyToClipboard(copyableContents, previewPath)}
+              >
+                {isCopied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+              </FileSurfaceAction>
+            ) : null}
+            {showsLargeText && absolutePath && relativePath ? (
+              <LargeFileActions
+                environmentId={environmentId}
+                threadRef={threadRef}
+                absolutePath={absolutePath}
+                draftCwd={draft ? cwd : null}
+                name={relativePath}
+                copyContents={copyLargeText}
+              />
+            ) : null}
+            {canOpenInBrowser ? (
+              <FileSurfaceAction
+                label={gt`Open file in preview browser`}
+                onPress={handleOpenInBrowser}
+              >
+                <Globe2 className="size-3.5" />
+              </FileSurfaceAction>
+            ) : null}
+            {handleSave ? (
+              <FileSurfaceAction
+                label={work ? gt`Download file` : gt`Save file`}
+                onPress={handleSave}
+              >
+                <DownloadIcon className="size-3.5" />
+              </FileSurfaceAction>
+            ) : null}
+            {!isHostFile && previewPath !== null ? (
+              <FileSurfaceAction
+                label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
+                pressed={explorerOpen}
+                onPress={toggleExplorer}
+              >
+                <FolderTree className="size-3.5" />
+              </FileSurfaceAction>
+            ) : null}
+          </FileActionsMenu>
           {/* Document previews render their actions here instead of a second header row. */}
           <div ref={setDocumentActionsSlot} className="contents" />
-          {!isHostFile && previewPath !== null ? (
-            <FileSurfaceAction
-              label={explorerOpen ? gt`Hide file explorer` : gt`Show file explorer`}
-              pressed={explorerOpen}
-              onPress={toggleExplorer}
-            >
-              <FolderTree className="size-3.5" />
-            </FileSurfaceAction>
-          ) : null}
         </div>
       ) : null}
       {work && showsRawText && canWriteFiles && !isHostFile ? (

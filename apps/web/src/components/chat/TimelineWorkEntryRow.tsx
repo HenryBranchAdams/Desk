@@ -775,7 +775,7 @@ function WorkEntryLogRow(props: WorkEntryRowProps) {
             {answerPreview ? (
               <span
                 className={cn(
-                  "min-w-0 truncate",
+                  "min-w-0 truncate work:max-w-3/5 work:shrink-0 work:font-medium",
                   !expanded &&
                     workEntry.questionAnswer &&
                     hasQuestionAnswer(workEntry.questionAnswer)

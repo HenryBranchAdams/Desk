@@ -37,6 +37,51 @@ import {
 } from "./MessagesTimeline.logic";
 
 describe("deriveMessagesTimelineRows", () => {
+  it("describes unsuccessful edits in Work without changing successful or Code labels", () => {
+    const { visibleTurnItems } = makeStreamingTimelineFixture();
+    const source = visibleTurnItems[0]!;
+    const common = source.item;
+    if (common.type !== "user_message" || !common.runId) throw new Error("Missing prior turn");
+    const runId = common.runId;
+    const rows = (failed: boolean, grouped: boolean, workMode: boolean) =>
+      deriveMessagesTimelineRows({
+        timelineEntries: deriveTimelineEntriesFromVisibleTurnItems({
+          visibleTurnItems: ["first", "second"].slice(0, grouped ? 2 : 1).map((name, position) => {
+            const id = TurnItemId.make(name);
+            return {
+              ...source,
+              position,
+              sourceItemId: id,
+              item: {
+                ...common,
+                type: "file_change",
+                id,
+                fileName: name,
+                status: failed && position === 0 ? "failed" : "completed",
+              },
+            };
+          }),
+          optimisticMessages: [],
+        }),
+        isWorking: false,
+        turnDiffSummaries: [],
+        supportsConversationRollback: false,
+        workMode,
+        toolCallVisibility: "showAll",
+        expandedRunIds: new Set([runId]),
+      });
+    expect(rows(true, false, true)).toContainEqual(
+      expect.objectContaining({ displayLabel: "File change unsuccessful" }),
+    );
+    expect(rows(true, true, true)).toContainEqual(
+      expect.objectContaining({ summary: "Activity includes a failed file change" }),
+    );
+    expect(rows(false, false, true)).toEqual(rows(false, false, false));
+    expect(rows(true, false, false)).toContainEqual(
+      expect.objectContaining({ displayLabel: "Changed 1 file" }),
+    );
+  });
+
   it.each(["waiting"] as const)(
     "groups approval and user-input requests with commands without expanding them when %s",
     (status) => {

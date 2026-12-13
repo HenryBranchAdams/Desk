@@ -275,6 +275,7 @@ export function ChunkedMarkdown(props: {
   }
   const containerRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<LegendListRef | null>(null);
+  const work = useClientSettings((s) => s.interfaceMode === "work");
   const math = useClientSettings((settings) => settings.mathRenderingEnabled);
   const positionKey = previewPositionKey(
     props.threadRef.environmentId,
@@ -460,7 +461,7 @@ export function ChunkedMarkdown(props: {
   };
 
   // Rows re-render only when this changes; a new workspace revision re-mints their images.
-  const extraData = `${props.workspaceMutationId ?? ""}\0${
+  const extraData = `${work}\0${props.workspaceMutationId ?? ""}\0${
     props.footnotes
       ? `${props.definitions}\0${props.footnotes.stubs}\0${props.footnotes.definitions}\0${props.footnotes.chunkRefs.map((refs) => refs.join(",")).join("|")}`
       : props.definitions
@@ -471,7 +472,7 @@ export function ChunkedMarkdown(props: {
       ref={containerRef}
       // Clicking the text focuses the preview, so Select All stays inside it.
       tabIndex={-1}
-      className="flex min-h-0 flex-1 flex-col outline-none"
+      className="flex min-h-0 flex-1 flex-col outline-none work:bg-(--work-rail)"
       onClickCapture={handleFragmentClickCapture}
       onKeyDown={selectRenderedContentOnSelectAll}
       onCopy={(event) => {
@@ -523,9 +524,15 @@ export function ChunkedMarkdown(props: {
         contentContainerClassName="py-5"
         ListFooterComponent={props.loading ? spinner : null}
         renderItem={({ item }) => {
+          const frame = work
+            ? {
+                "data-work-paper": "",
+                "data-paper-end": item.index === items.length - 1 && !props.loading,
+              }
+            : {};
           if (item.kind === "footnotes") {
             return (
-              <div className="pb-5" data-markdown-find-row={item.index}>
+              <div className="pb-5" data-markdown-find-row={item.index} {...frame}>
                 <FileMarkdownPreview
                   text={item.section.text}
                   cwd={props.cwd}
@@ -549,7 +556,7 @@ export function ChunkedMarkdown(props: {
           }
           if (item.chunk.text.length > LARGE_MARKDOWN_CHUNK_MAX_CHARS) {
             return (
-              <div className="pb-5" data-markdown-find-row={item.index}>
+              <div className="pb-5" data-markdown-find-row={item.index} {...frame}>
                 {/* One block this long (a huge fence or HTML block) is too slow to parse. */}
                 <pre className="mx-auto max-w-4xl overflow-x-auto px-6 font-mono text-xs whitespace-pre">
                   {item.chunk.text}
@@ -564,7 +571,7 @@ export function ChunkedMarkdown(props: {
             props.footnotes,
           );
           return (
-            <div className="pb-5" data-markdown-find-row={item.index}>
+            <div className="pb-5" data-markdown-find-row={item.index} {...frame}>
               <FileMarkdownPreview
                 text={prepared.text}
                 cwd={props.cwd}

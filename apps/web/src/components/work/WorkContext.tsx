@@ -69,6 +69,7 @@ declare module "@tanstack/react-router" {
 }
 
 interface Conversation {
+  readonly assigned?: ScopedThreadRef;
   readonly ref: ScopedThreadRef;
   readonly draftId: DraftId | null;
 }
@@ -142,7 +143,10 @@ function useWorkNavigation(enabled: boolean) {
       ? "task"
       : (location?.view ?? (draft && !draft.worktreePath && !draft.group ? "home" : "task"));
   const coordinator = !home || view === "home" || view === "delegate";
-  const briefing = view === "home" && activeRef ? { ref: activeRef, draftId } : location?.briefing;
+  const briefing =
+    view === "home" && activeRef
+      ? { ref: activeRef, draftId, ...(location?.assigned ? { assigned: location.assigned } : {}) }
+      : location?.briefing;
   const overview = home ? rollup(streams, home, briefing?.ref) : null;
 
   const request =
@@ -158,14 +162,29 @@ function useWorkNavigation(enabled: boolean) {
   const setSheet = (open: boolean) => setOpenSheet(open ? sheetKey : null);
   const threadId = thread?.id;
   const environmentId = thread?.environmentId;
-  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- a new request must be visible above native panels, without discarding the reader's tabs.
+  const foldedPanel = useRef<{ key: string; revision: number } | null>(null);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep real requests above the sheet and restore the reader on widening unless someone changed it.
   useEffect(() => {
-    if (!request || !environmentId || !threadId) return;
+    if (!environmentId || !threadId) return;
     const ref = scopeThreadRef(environmentId, threadId);
+    const key = scopedThreadKey(ref);
     const panel = useRightPanelStore.getState();
-    const shown = panel.byThreadKey[scopedThreadKey(ref)];
+    const shown = panel.byThreadKey[key];
+    if (!narrow && foldedPanel.current?.key === key) {
+      if (
+        shown?.surfaces.length &&
+        foldedPanel.current.revision === panel.getUserActionRevision(ref)
+      )
+        panel.show(ref);
+      foldedPanel.current = null;
+    }
+    if (!request) return;
     if (narrow) setOpenMobile(false);
-    if (shown?.isOpen && (narrow || shown.maximized)) panel.close(ref);
+    if (shown?.maximized) panel.setMaximized(ref, false);
+    if (shown?.isOpen && narrow) {
+      panel.close(ref);
+      foldedPanel.current = { key, revision: panel.getUserActionRevision(ref) };
+    }
   }, [request, environmentId, threadId, narrow, setOpenMobile]);
 
   const remember = () => {
@@ -272,7 +291,7 @@ function useWorkNavigation(enabled: boolean) {
         existing.projectId === owner.id &&
         existing.environmentId === owner.environmentId
       ) {
-        await show(saved, work, replace);
+        await show(saved, saved.assigned ? { ...work, assigned: saved.assigned } : work, replace);
         return saved;
       }
     }

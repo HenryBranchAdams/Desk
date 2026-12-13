@@ -1,4 +1,5 @@
 import { msg, T, useGT, useMessages } from "gt-react";
+import { useClientSettings } from "~/hooks/useSettings";
 import { contextMenuSourceOf } from "../contextMenuSource";
 import {
   preloadPullRequestDetailPanel,
@@ -1074,6 +1075,7 @@ function RightPanelTab(
   props: RightPanelTabHandlers & {
     surface: RightPanelSurface;
     dragDisabled: boolean;
+    asEvidence: boolean;
     active: boolean;
     selected: boolean;
     tabListRef: RefObject<HTMLDivElement | null>;
@@ -1227,9 +1229,11 @@ function RightPanelTab(
               className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
               aria-pressed={props.active || props.selected}
               aria-label={
-                tabActivityState === null
-                  ? undefined
-                  : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[tabActivityState]) }}`
+                props.asEvidence
+                  ? gt`Evidence, ${{ title }}`
+                  : tabActivityState === null
+                    ? undefined
+                    : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[tabActivityState]) }}`
               }
               onPointerEnter={
                 props.active ? undefined : () => preloadRightPanelSurface(surface.kind)
@@ -1241,7 +1245,7 @@ function RightPanelTab(
                 className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
                 dir={sideChatShell === null ? undefined : textDirection(title)}
               >
-                {title}
+                {props.asEvidence ? <T>Evidence</T> : title}
               </span>
             </button>
           }
@@ -1276,10 +1280,14 @@ function RightPanelTab(
       style={{ transform: translation, transition }}
       className={cn(
         "cursor-pointer group/tab relative isolate flex h-6 max-w-36 shrink-0 items-center gap-0.5 rounded-md pr-2 pl-1.5 text-xs",
+        "work:h-8 work:max-w-48 work:px-2 work:text-(length:--work-label)",
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
+        props.asEvidence &&
+          !props.selected &&
+          "bg-transparent text-sm font-semibold hover:bg-accent",
         props.selected &&
           "bg-primary/15 text-foreground ring-1 ring-inset ring-primary/50 hover:bg-primary/20",
         props.selected &&
@@ -1296,6 +1304,7 @@ function RightPanelTab(
 export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const gt = useGT();
   const messages = useMessages();
+  const work = useClientSettings((settings) => settings.interfaceMode === "work");
   const focusedSurface = props.surfaces.find((surface) => surface.id === props.activeSurfaceId);
   const ownsDesktopTitleBar = isElectron && props.mode === "inline";
   const browserProfiles = useBrowserDefaults().profiles;
@@ -1752,6 +1761,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       <div
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
+          "work:border-b work:bg-(--work-rail) work:pl-3",
           props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
@@ -1795,6 +1805,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                     <RightPanelTab
                       key={surface.id}
                       surface={surface}
+                      asEvidence={
+                        work &&
+                        props.surfaces.length === 1 &&
+                        surface.kind === "file" &&
+                        surface.attachment === undefined &&
+                        !isPreviewFileSurface(surface)
+                      }
                       dragDisabled={!props.onMoveSurfaces || renamingDevice === surface.id}
                       active={surface.id === props.activeSurfaceId}
                       selected={selectedIds.includes(surface.id)}

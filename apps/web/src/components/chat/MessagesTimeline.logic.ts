@@ -1901,6 +1901,7 @@ export function deriveMessagesTimelineRows(
     availableRevertTurnCounts?: ReadonlyMap<RunId | null, number> | undefined;
     worktreeSetup?: WorktreeSetupSnapshot | null;
     toolCallVisibility?: ToolCallVisibility;
+    workMode?: boolean;
     revealedMessageId?: MessageId | null;
   },
   resolve: MessageResolver = m,
@@ -2502,6 +2503,13 @@ export function deriveMessagesTimelineRows(
         ),
       );
       if (visibleGroupedEntries.length > 0) {
+        // A rejected file permission can end a successful run without changing the file.
+        const failedEdit =
+          input.workMode &&
+          visibleGroupedEntries.some(
+            (entry) =>
+              toolGroupAction(entry) === "edit" && workEntryDisplayIndicatesToolFailure(entry),
+          );
         const activeInProgressToolEntries = visibleGroupedEntries.filter(workEntryIsInActiveRun);
         if (activeInProgressToolEntries.length > 0) {
           const groupId = workGroupId(timelineEntry.id);
@@ -2528,8 +2536,9 @@ export function deriveMessagesTimelineRows(
           workLogEntryIsToolLike(visibleGroupedEntries[0]!)
         ) {
           const singleEntry = visibleGroupedEntries[0]!;
-          const displayLabel =
-            toolGroupAction(singleEntry) === "edit"
+          const displayLabel = failedEdit
+            ? resolve(msg("File change unsuccessful"))
+            : toolGroupAction(singleEntry) === "edit"
               ? summarizeToolGroup(visibleGroupedEntries, resolve, input.locale).summary
               : singleToolCallLabel(singleEntry, resolve);
           nextRows.push({
@@ -2572,8 +2581,9 @@ export function deriveMessagesTimelineRows(
             groupId,
             hiddenCount: visibleGroupedEntries.length,
             expanded,
-            summary:
-              singleEntry !== null && !workLogEntryIsToolLike(singleEntry)
+            summary: failedEdit
+              ? resolve(msg("Activity includes a failed file change"))
+              : singleEntry !== null && !workLogEntryIsToolLike(singleEntry)
                 ? singleEntry.label
                 : summarizeToolGroup(visibleGroupedEntries, resolve, input.locale).summary,
             summaryKind,

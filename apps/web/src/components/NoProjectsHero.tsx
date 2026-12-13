@@ -11,7 +11,7 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
 import { WorkspacePageHeader } from "./WorkspacePageHeader";
 
-export function NoProjectsHero({ openFolder }: { openFolder?: React.ReactNode }) {
+export function NoProjectsHero({ children }: { children?: React.ReactNode }) {
   const gt = useGT();
   const contentArea = workspaceAreaProps("home", 1, gt`Home`);
   const primaryEnvironmentId = usePrimaryEnvironmentId();
@@ -28,38 +28,36 @@ export function NoProjectsHero({ openFolder }: { openFolder?: React.ReactNode })
         {/* The desktop window only moves where CSS opts in, so keep a titlebar strip. */}
         {isElectron ? <WorkspacePageHeader electron /> : null}
         <Empty size="hero" className="flex-1">
-          <div className="w-full max-w-lg px-8 py-12">
-            <EmptyHeader className="max-w-none">
-              <EmptyTitle>
-                <T>What should we work on?</T>
-              </EmptyTitle>
-              <EmptyDescription>
-                {openFolder
-                  ? gt`Choose a folder to see its files and start working.`
-                  : scratchTargetEnvironmentId === null
+          {children ?? (
+            <div className="w-full max-w-lg px-8 py-12">
+              <EmptyHeader className="max-w-none">
+                <EmptyTitle>
+                  <T>What should we work on?</T>
+                </EmptyTitle>
+                <EmptyDescription>
+                  {scratchTargetEnvironmentId === null
                     ? gt`Add a project to start your first thread.`
                     : gt`Add a project, or start without one.`}
-              </EmptyDescription>
-              <div className="mt-6 flex justify-center gap-2">
-                {openFolder ?? (
+                </EmptyDescription>
+                <div className="mt-6 flex justify-center gap-2">
                   <Button size="sm" onClick={() => openCommandPalette({ open: "add-project" })}>
                     <PlusIcon className="size-4" />
                     <T>Add project</T>
                   </Button>
-                )}
-                {openFolder || scratchTargetEnvironmentId === null ? null : (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => void startScratchThread(scratchTargetEnvironmentId)}
-                  >
-                    <MessageSquareDashedIcon className="size-4" />
-                    <T>Start without a project</T>
-                  </Button>
-                )}
-              </div>
-            </EmptyHeader>
-          </div>
+                  {scratchTargetEnvironmentId === null ? null : (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => void startScratchThread(scratchTargetEnvironmentId)}
+                    >
+                      <MessageSquareDashedIcon className="size-4" />
+                      <T>Start without a project</T>
+                    </Button>
+                  )}
+                </div>
+              </EmptyHeader>
+            </div>
+          )}
         </Empty>
       </div>
     </SidebarInset>

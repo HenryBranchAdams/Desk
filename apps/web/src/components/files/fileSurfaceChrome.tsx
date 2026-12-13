@@ -1,4 +1,6 @@
 import {
+  createContext,
+  useContext,
   useEffect,
   useState,
   type KeyboardEvent as ReactKeyboardEvent,
@@ -9,6 +11,8 @@ import { formatAttachmentSize } from "@t3tools/client-runtime/state/attachments"
 
 import { T, useGT, useMessages } from "gt-react";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
+import { EllipsisIcon } from "lucide-react";
+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { Spinner } from "~/components/ui/spinner";
 import { Button } from "~/components/ui/button";
 import { Toggle } from "~/components/ui/toggle";
@@ -67,6 +71,29 @@ export const FILE_LINK_REVEAL_UNSAFE_CSS = `
   }
 `;
 
+const InActionsMenu = createContext(false);
+
+export function FileActionsMenu({ enabled, children }: { enabled: boolean; children: ReactNode }) {
+  const gt = useGT();
+  if (!enabled) return children;
+  const label = gt`File actions`;
+  return (
+    <Menu>
+      <SharedTooltipTrigger
+        label={label}
+        render={
+          <MenuTrigger render={<Button size="icon-sm" variant="ghost" aria-label={label} />} />
+        }
+      >
+        <EllipsisIcon />
+      </SharedTooltipTrigger>
+      <MenuPopup align="end">
+        <InActionsMenu value={true}>{children}</InActionsMenu>
+      </MenuPopup>
+    </Menu>
+  );
+}
+
 export function FileSurfaceAction(props: {
   readonly label: string;
   readonly pressed?: boolean;
@@ -79,6 +106,14 @@ export function FileSurfaceAction(props: {
   const pressed = props.pressed;
   const disabled = props.disabled ?? false;
   const focusable = disabled && props.focusableWhenDisabled === true;
+  if (useContext(InActionsMenu)) {
+    return (
+      <MenuItem disabled={disabled} onClick={props.onPress}>
+        {props.children}
+        {props.label}
+      </MenuItem>
+    );
+  }
   return (
     <SharedTooltipTrigger
       render={

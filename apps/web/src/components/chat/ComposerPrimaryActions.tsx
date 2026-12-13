@@ -167,7 +167,8 @@ function StopGenerationButton({
           type="button"
           className={cn(
             "flex shrink-0 cursor-pointer items-center justify-center rounded-full bg-destructive/90 text-white shadow-xs shadow-destructive/24 inset-shadow-control-highlight transition-colors duration-150 hover:bg-destructive active:inset-shadow-control-pressed active:shadow-none disabled:cursor-default disabled:opacity-64 disabled:hover:bg-destructive/90 [&_svg]:pointer-events-none",
-            insidePendingAction ? "size-8 sm:size-7" : "size-8 sm:h-8 sm:w-8",
+            "work:border work:border-input work:bg-transparent work:text-muted-foreground work:shadow-none work:inset-shadow-none work:hover:border-error work:hover:bg-error-surface work:hover:text-error-foreground work:focus-visible:ring-2 work:focus-visible:ring-inset work:focus-visible:ring-ring",
+            insidePendingAction ? "size-8 sm:size-7 work:rounded-md" : "size-8 sm:h-8 sm:w-8",
           )}
           onPointerDown={preserveComposerFocusOnPointerDown ? preventPointerFocus : undefined}
           disabled={!canOperateThread || isStopDisabled}
@@ -355,7 +356,11 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
         {children}
         <button
           type="submit"
-          className={cn(messageActionPillClassName, "h-8 sm:h-7", compact ? "px-3" : "px-4")}
+          className={cn(
+            messageActionPillClassName,
+            "h-8 sm:h-7 work:h-8 work:rounded-md work:shadow-none in-data-work-direct-choice:hidden work:disabled:bg-muted work:disabled:text-muted-foreground work:disabled:opacity-100",
+            compact ? "px-3" : "px-4",
+          )}
           {...pointerFocusProps}
           onClick={(event) => {
             if (stopPhase === "landed") event.preventDefault();
@@ -456,6 +461,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       type={showResume ? "button" : "submit"}
       className={cn(
         "relative isolate flex h-9 w-9 items-center justify-center overflow-hidden rounded-full shadow-xs transition-all duration-150 enabled:cursor-pointer enabled:inset-shadow-control-highlight hover:scale-105 active:inset-shadow-control-pressed active:shadow-none disabled:pointer-events-none disabled:shadow-none disabled:hover:scale-100 sm:h-8 sm:w-8 [&_svg]:pointer-events-none",
+        "work:enabled:bg-message-action work:enabled:text-message-action-foreground work:enabled:hover:bg-message-action-hover work:enabled:shadow-none work:disabled:bg-muted work:disabled:text-muted-foreground work:disabled:opacity-100 motion-reduce:transition-none",
         stageBackdropVariant
           ? "bg-transparent text-white enabled:shadow-black/24 enabled:hover:brightness-110 disabled:opacity-64"
           : "bg-message-action text-message-action-foreground enabled:shadow-message-action/24 hover:bg-message-action-hover disabled:bg-foreground/12 disabled:text-muted-foreground",
@@ -479,7 +485,7 @@ export const ComposerPrimaryActions = memo(function ComposerPrimaryActions({
       aria-busy={isBusyOrHeld || undefined}
     >
       {stageBackdropVariant ? (
-        <span className="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+        <span className="pointer-events-none absolute inset-0 -z-10 work:hidden" aria-hidden="true">
           <StageBackdropButtonArt variant={stageBackdropVariant} />
         </span>
       ) : null}

@@ -6,6 +6,9 @@ import { observeResize } from "../lib/observeResize";
 export interface PreviewPanelInlineSize {
   readonly width: number;
   readonly handlers: ResizableWidthHandlers;
+  readonly setWidth: (width: number) => void;
+  readonly minWidth: number;
+  readonly maxWidth: number;
   /** Ref-callback body for the panel host: measures the row the panel shares. */
   readonly observeRow: (host: HTMLElement) => () => void;
 }
@@ -22,6 +25,7 @@ export function usePreviewPanelInlineSize(
     readonly enabled?: boolean | undefined;
     readonly widthStorageKey?: string | undefined;
     readonly defaultWidth?: number | undefined;
+    readonly defaultWidthFraction?: number | undefined;
     readonly container?: HTMLElement | null | undefined;
   } = {},
 ): PreviewPanelInlineSize {
@@ -30,9 +34,10 @@ export function usePreviewPanelInlineSize(
   const [maxWidth, setMaxWidth] = useState(() =>
     getPreviewPanelMaxWidth(typeof window === "undefined" ? 1280 : window.innerWidth),
   );
-  const { width, handlers } = useResizableWidth({
+  const [preferredWidth, setPreferredWidth] = useState<number>();
+  const { width, handlers, setWidth } = useResizableWidth({
     storageKey: options.widthStorageKey ?? PREVIEW_PANEL_WIDTH_STORAGE_KEY,
-    defaultWidth: options.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH,
+    defaultWidth: preferredWidth ?? options.defaultWidth ?? PREVIEW_PANEL_DEFAULT_WIDTH,
     minWidth: PREVIEW_PANEL_MIN_WIDTH,
     maxWidth,
     edge: "left",
@@ -42,10 +47,19 @@ export function usePreviewPanelInlineSize(
     // The panel's own window: a thread pop-out has its own width.
     const view = host.ownerDocument.defaultView ?? window;
     // Ref callbacks run before paint, so the width is clamped without an over-wide
-    // flash on mount. Only the derived cap is stored: the row resizes every frame
-    // of a sidebar drag, but an unchanged cap skips re-rendering the owner.
+    // flash on mount. A fixed-width pane only needs the derived cap. A proportional
+    // default also tracks the available space as the sidebar moves.
     const measure = () => {
       setMaxWidth(getPreviewPanelMaxWidth(view.innerWidth, row?.clientWidth));
+      // Share the measured row until a person chooses a width by hand.
+      setPreferredWidth(
+        row && options.defaultWidthFraction
+          ? Math.max(
+              options.defaultWidth ?? 0,
+              Math.round(row.clientWidth * options.defaultWidthFraction),
+            )
+          : undefined,
+      );
     };
     measure();
     let frame = 0;
@@ -64,7 +78,7 @@ export function usePreviewPanelInlineSize(
       stopObserving?.();
     };
   };
-  return { width, handlers, observeRow };
+  return { width, handlers, setWidth, minWidth: PREVIEW_PANEL_MIN_WIDTH, maxWidth, observeRow };
 }
 
 function getPreviewPanelMaxWidth(viewportWidth: number, containerWidth?: number): number {

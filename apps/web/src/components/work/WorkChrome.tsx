@@ -1,5 +1,4 @@
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
-import * as DateTime from "effect/DateTime";
 import { AuthProvidersManageScope } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useEnvironmentScope } from "~/state/session";
@@ -14,10 +13,10 @@ import {
 } from "~/rightPanelStore";
 import { formatDayAwareTimestamp } from "~/timestampFormat";
 import { useClientSettings } from "~/hooks/useSettings";
-import { useQuietThreadProjection } from "~/state/entities";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import {
   fileBasename,
+  fileDisplayName,
   resolveWorkspaceFilePath,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
@@ -30,13 +29,17 @@ import {
   ArrowLeftIcon,
   ArrowUpRightIcon,
   ChevronDownIcon,
+  CircleSlashIcon,
+  ChevronRightIcon,
   CornerDownRightIcon,
   EllipsisIcon,
+  XIcon,
+  ListChecksIcon,
   FileTextIcon,
   FolderIcon,
   MessageCircleIcon,
   NotebookTextIcon,
-  UsersIcon,
+  PlusIcon,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { Button } from "../ui/button";
@@ -52,10 +55,11 @@ import {
 } from "../ui/combobox";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { useSidebar } from "../ui/sidebar";
+import type { PendingApproval } from "../../session-logic";
 import type { ChatComposerHandle } from "../chat/ChatComposer";
 import { ComposerSurface } from "../chat/ComposerSurface";
 import { WorkInFolder } from "./WorkInFolder";
-import { WorkSummary } from "./WorkBoard";
+import { WorkSummary, WorkHeadline } from "./WorkBoard";
 import { useWorkEnvironments, type Work } from "./WorkContext";
 import {
   briefingTasks,
@@ -64,6 +68,7 @@ import {
   linkedFiles,
   projectFolder,
   taskRef,
+  workspaceRootFor,
 } from "./workRollup";
 
 interface WorkProps {
@@ -75,7 +80,12 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
   const gt = useGT();
   const { home, overview } = work;
   if (work.view !== "home" || !home || !overview || work.readOnly) return null;
-  const destinations = work.projects.filter((p) => contains(home, projectFolder(p)));
+  const destinations = work.projects
+    .filter((p) => contains(home, projectFolder(p)))
+    .sort(
+      (a, b) =>
+        Number(b === work.project) - Number(a === work.project) || a.title.localeCompare(b.title),
+    );
   const brief = () => {
     const editor = composer.current;
     if (!editor || editor.getSendContext().answeringPendingUserInput) return;
@@ -131,7 +141,8 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
       <Button
         size="sm"
         variant="outline"
-        className={header ? "hidden @2xl:inline-flex" : undefined}
+        aria-label={gt`Brief me`}
+        title={gt`Add an editable briefing request`}
         onClick={brief}
         disabled={
           !work.live || (!!overview.ownRequest && overview.ownRequest.status?.priority === 0)
@@ -139,7 +150,9 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
         aria-description={gt`Add an editable briefing request`}
       >
         <NotebookTextIcon />
-        <T>Brief me</T>
+        <span className={header ? "hidden @xl:inline" : undefined}>
+          <T>Brief me</T>
+        </span>
       </Button>
       {!header && !destinations.includes(work.project!) ? <WorkInFolder work={work} /> : null}
       {destinations.length > 0 ? (
@@ -152,15 +165,12 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
             if (project) work.delegate(project);
           }}
         >
-          <ComboboxTrigger
-            aria-label={gt`Delegate`}
-            render={<Button size={header ? "xs" : "sm"} variant="outline" />}
-          >
-            <UsersIcon className={header ? "max-sm:hidden" : undefined} />
+          <ComboboxTrigger aria-label={gt`Delegate`} render={<Button size="sm" />}>
+            <PlusIcon className={header ? "hidden @md:block" : undefined} />
             <T>Delegate</T>
-            <ChevronDownIcon className={header ? "max-sm:hidden" : undefined} />
+            <ChevronDownIcon className={header ? "hidden @md:block" : undefined} />
           </ComboboxTrigger>
-          <ComboboxPopup align="start" className="w-80">
+          <ComboboxPopup align="start" className="w-84 max-w-full">
             <p className="px-3 pt-2 text-xs font-medium text-muted-foreground">
               <T>Start an independent task in</T>
             </p>
@@ -172,17 +182,41 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
               <T>No matching projects.</T>
             </ComboboxEmpty>
             <ComboboxList scrollAreaClassName="max-h-72">
-              {(project: EnvironmentProject) => (
-                <ComboboxItem key={project.id} value={project} hideIndicator>
-                  <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-                  <span className="min-w-0 flex-1">
-                    {project.title}
-                    <span className="block break-all text-xs text-muted-foreground">
-                      {project.workspaceRoot}
+              {(project: EnvironmentProject) => {
+                const relative = workspaceRelativeFilePath(project.workspaceRoot, home.path);
+                const parent = relative ? fileBreadcrumbParent(relative) : null;
+                const directory =
+                  relative === "."
+                    ? gt`Current folder`
+                    : [
+                        work.scopeName,
+                        parent?.replaceAll("/", " / "),
+                        relative && fileBasename(relative) !== project.title
+                          ? fileBasename(relative)
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(" / ");
+                return (
+                  <ComboboxItem
+                    key={project.id}
+                    value={project}
+                    hideIndicator
+                    aria-description={project.workspaceRoot}
+                    title={project.workspaceRoot}
+                  >
+                    <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium wrap-anywhere">
+                        {project.title}
+                      </span>
+                      <span className="block text-xs leading-5 wrap-anywhere text-muted-foreground">
+                        {directory}
+                      </span>
                     </span>
-                  </span>
-                </ComboboxItem>
-              )}
+                  </ComboboxItem>
+                );
+              }}
             </ComboboxList>
           </ComboboxPopup>
         </Combobox>
@@ -192,6 +226,7 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
 }
 
 export function WorkIntro({ work, composer }: WorkProps) {
+  const gt = useGT();
   const { home, project, assigned, file } = work;
   const selected = useRightPanelStore((state) =>
     selectActiveRightPanelSurface(state.byThreadKey, work.activeRef),
@@ -207,13 +242,14 @@ export function WorkIntro({ work, composer }: WorkProps) {
       : [];
   if (work.view === "review" && file)
     return (
-      <div className="space-y-3">
-        <h1 className="truncate text-2xl font-semibold tracking-tight">{fileBasename(file)}</h1>
-        <p className="text-sm wrap-anywhere text-muted-foreground">
+      <div className="@container space-y-4">
+        <p className="flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground">
+          <FolderIcon className="mt-0.5 size-4 shrink-0" />
           {[work.projectLabel(project), fileBreadcrumbParent(file)?.replaceAll("/", " / ")]
             .filter(Boolean)
             .join(" / ")}
         </p>
+        <WorkHeadline>{fileBasename(file)}</WorkHeadline>
         <div className="flex flex-wrap gap-2">
           {selected?.kind === "file" && selected.relativePath === file ? null : (
             <Button size="sm" variant="outline" onClick={() => work.openEvidence(file)}>
@@ -247,19 +283,22 @@ export function WorkIntro({ work, composer }: WorkProps) {
     );
   if (work.view === "delegate")
     return (
-      <div className="space-y-3">
+      <div className="@container space-y-4">
         <Button variant="ghost-muted" size="xs" onClick={() => void work.coordinate(home)}>
           <ArrowLeftIcon />
           <T>Back to briefing</T>
         </Button>
-        <h1 className="truncate text-2xl font-semibold tracking-tight">
-          <T>New task</T> · {work.projectLabel(project)}
-        </h1>
-        <p className="text-sm wrap-anywhere text-muted-foreground">{project.workspaceRoot}</p>
-        <p className="text-sm text-foreground/80">
+        <div className="space-y-2">
+          <WorkHeadline>{gt`New task in ${{ folder: work.projectLabel(project) }}`}</WorkHeadline>
+          <p className="flex items-start gap-2 text-(length:--work-label) leading-5 wrap-anywhere text-muted-foreground">
+            <FolderIcon className="mt-0.5 size-4 shrink-0" />
+            {project.workspaceRoot}
+          </p>
+        </div>
+        <p className="max-w-prose text-(length:--work-text) leading-6 text-pretty">
           <T>
-            Name the sources, a separate output file and the decision to bring back. Sending starts
-            a new thread.
+            Describe the outcome, name the sources and say what needs your review. Sending starts a
+            separate task in this folder.
           </T>
         </p>
         <Button
@@ -350,13 +389,13 @@ export function WorkHeader({
   sheet,
   readerOpen,
   compact,
-  onClose,
-}: WorkProps & { sheet: boolean; readerOpen: boolean; compact: boolean; onClose: () => void }) {
+}: WorkProps & { sheet: boolean; readerOpen: boolean; compact: boolean }) {
   const gt = useGT();
   const timeFormat = useClientSettings((s) => s.timestampFormat);
   const { isMobile, toggleSidebar, open } = useSidebar();
   const { home, project, thread, coordinator } = work;
   if (!home || !project) return null;
+  const attention = work.overview?.counts.attention ?? 0;
   const activity = work.activity ? gt`Hide activity` : gt`Show activity`;
   const toggleActivity = thread ? (
     <SharedTooltipTrigger
@@ -376,6 +415,12 @@ export function WorkHeader({
   ) : null;
   const path = coordinator ? home.path : work.fileRoot;
   const scope = coordinator ? work.scopeName : work.projectLabel(project);
+  const root = workspaceRootFor(work.projects, project);
+  const relative = path && workspaceRelativeFilePath(path, root.workspaceRoot);
+  const parent = relative && relative !== "." ? fileBreadcrumbParent(relative) : null;
+  const parentPath = parent
+    ? resolveWorkspaceFilePath(parent, root.workspaceRoot)
+    : root.workspaceRoot;
   const completed = coordinator ? thread?.latestRun?.completedAt : null;
   const time = completed ? (
     <time className="shrink-0 text-xs text-muted-foreground" dateTime={completed}>
@@ -393,7 +438,7 @@ export function WorkHeader({
       {isMobile ? (
         <button
           type="button"
-          className="min-w-0 truncate rounded-md py-1 text-sm font-medium"
+          className="min-w-0 truncate rounded-md py-1 pr-2 text-sm font-medium text-muted-foreground hover:text-foreground"
           onClick={toggleSidebar}
         >
           {coordinator ? <T>Workspace</T> : <T>Threads</T>}
@@ -401,32 +446,42 @@ export function WorkHeader({
       ) : null}
       {!coordinator && (!open || isMobile) ? (
         <Button variant="ghost" size="xs" onClick={() => void work.coordinate(home)}>
-          <ArrowLeftIcon className="max-sm:hidden" />
+          <ArrowLeftIcon />
           <T>Home</T>
         </Button>
       ) : null}
-      <div className="flex min-w-0 flex-1 items-center gap-2 max-sm:order-last max-sm:basis-full">
-        {coordinator && !isMobile ? (
-          <span
+      <div className="flex min-w-0 flex-1 items-center gap-0.5 max-sm:order-last max-sm:basis-full">
+        {parent !== null && !scope?.includes("/") ? (
+          <div
             className={cn(
-              "hidden shrink-0 text-muted-foreground",
-              thread ? "@3xl:inline" : "@md:inline",
+              "hidden min-w-0 max-w-[36%] items-center",
+              coordinator && thread ? "@2xl:flex" : "@md:flex",
+              isMobile && coordinator && "max-sm:@min-[19rem]:flex",
             )}
           >
-            <T>Coordinator</T> /
-          </span>
+            <Button
+              size="sm"
+              variant="ghost-muted"
+              className="min-w-0 max-w-full flex-1"
+              aria-description={parentPath}
+              onClick={() =>
+                void work.coordinate({ environmentId: root.environmentId, path: parentPath })
+              }
+            >
+              <span className="truncate">
+                {parent ? fileDisplayName(parent) : work.projectLabel(root)}
+              </span>
+            </Button>
+            <ChevronRightIcon className="size-3.5 shrink-0 text-muted-foreground/75" />
+          </div>
         ) : null}
         <Popover>
           <PopoverTrigger
-            render={
-              <Button
-                size="sm"
-                variant="ghost"
-                className={cn("min-w-0 max-w-full", !coordinator && "max-sm:max-w-[50%]")}
-              />
-            }
+            render={<Button size="sm" variant="ghost" className="min-w-0 max-w-full" />}
           >
-            <span className="truncate">{scope}</span>
+            <span className="truncate font-semibold tracking-(--work-tracking)">
+              {scope?.replaceAll("/", " / ")}
+            </span>
             <ChevronDownIcon className="size-3.5 shrink-0 text-muted-foreground" />
           </PopoverTrigger>
           <PopoverPopup width="sm">
@@ -454,20 +509,16 @@ export function WorkHeader({
             </div>
           </PopoverPopup>
         </Popover>
-        {!coordinator ? (
-          <>
-            <span className="hidden text-muted-foreground @sm:inline max-sm:inline">/</span>
-            <span className="hidden min-w-0 flex-1 truncate @sm:inline max-sm:inline">
-              {thread?.title ?? (work.file && fileBasename(work.file))}
-            </span>
-          </>
+        {!work.live ? (
+          <span role="status" className="shrink-0 px-2 text-xs font-medium text-warning-foreground">
+            <T>Last known</T>
+          </span>
         ) : null}
         {compact ? actions : null}
       </div>
       {compact ? <span className="flex-1" /> : null}
-      {coordinator && thread ? (
-        <div className="hidden shrink-0 items-center gap-2 @sm:flex max-sm:flex">
-          <span className="hidden @lg:contents">{time}</span>
+      {coordinator && thread && work.live ? (
+        <div className="hidden shrink-0 items-center gap-1.5 @min-[19rem]:flex">
           <BriefActions work={work} composer={composer} header />
         </div>
       ) : null}
@@ -477,27 +528,75 @@ export function WorkHeader({
           data-right-panel-toggle
           size="xs"
           variant="ghost"
+          aria-description={
+            coordinator && work.live && attention
+              ? attention === 1
+                ? gt`One task needs you`
+                : gt`${{ count: attention }} tasks need you`
+              : undefined
+          }
           onClick={() => work.setSheet(true)}
         >
           {coordinator ? <T>Updates</T> : <T>Evidence</T>}
-        </Button>
-      ) : null}
-      {readerOpen && !sheet ? (
-        <Button size="xs" variant="ghost" onClick={onClose}>
-          {coordinator ? <T>Updates</T> : <T>Close file</T>}
+          {coordinator && work.live && attention ? (
+            <span aria-hidden="true" className="text-warning-foreground tabular-nums">
+              {attention}
+            </span>
+          ) : null}
         </Button>
       ) : null}
     </div>
   );
 }
 
-export function WorkReaderControls({ work, onClose }: { work: Work; onClose: () => void }) {
+export function WorkReaderControls({
+  work,
+  onClose,
+  inline,
+}: {
+  work: Work;
+  onClose: () => void;
+  inline?: boolean;
+}) {
+  const gt = useGT();
   const pending = work.pending;
+  if (inline) {
+    const label = work.coordinator ? gt`Updates` : gt`Close file`;
+    return (
+      <SharedTooltipTrigger
+        label={label}
+        render={<Button size="icon-sm" variant="ghost" aria-label={label} onClick={onClose} />}
+      >
+        {work.coordinator ? <ListChecksIcon /> : <XIcon />}
+      </SharedTooltipTrigger>
+    );
+  }
   return (
     <Button size="xs" variant={pending ? "outline" : "ghost"} onClick={onClose}>
       <ArrowLeftIcon />
       {pending ? <T>Back to request</T> : <T>Close</T>}
     </Button>
+  );
+}
+
+// The editor placeholder vanishes on the first keystroke. Keep the effect of sending
+// visible for exactly the requests the native typing guard has revealed.
+export function WorkReplyNotice({ approvals }: { approvals: readonly PendingApproval[] }) {
+  const gt = useGT();
+  const first = approvals[0];
+  const targets = first?.supportsFeedback ? [first] : approvals;
+  const count = targets.filter((item) => item.responseCapability === "live").length;
+  if (!count) return null;
+  return (
+    <div
+      role="status"
+      className="flex items-start gap-1.5 px-4 pt-3 text-(length:--work-label) font-medium text-warning-foreground work-short:pt-1.5 work-short:text-xs"
+    >
+      <CircleSlashIcon aria-hidden className="mt-0.5 size-3.5 shrink-0" />
+      {count === 1
+        ? gt`Sending this reply declines the request.`
+        : gt`Sending this reply declines ${{ count }} requests.`}
+    </div>
   );
 }
 
@@ -512,27 +611,19 @@ export function WorkDestination({
 }) {
   const gt = useGT();
   const environments = useWorkEnvironments();
-  const detail = useQuietThreadProjection(work.thread ? work.activeRef : null);
   const navigate = useNavigate();
   const failed = work.thread?.latestRun?.status === "failed" ? work.thread : null;
   const canManageProviders = useEnvironmentScope(
     failed?.environmentId ?? null,
     AuthProvidersManageScope,
   );
-  const runStart = work.thread?.latestRun?.requestedAt;
-  const declined =
-    runStart &&
-    detail?.projection.runtimeRequests.some(
-      (request) =>
-        request.decision === "decline" && DateTime.formatIso(request.createdAt) >= runStart,
-    );
   const env = environments.find((e) => e.environmentId === work.project?.environmentId);
   const relative =
     work.view === "home" && work.home
       ? workspaceRelativeFilePath(work.home.path, work.fileRoot)
       : null;
   return (
-    <ComposerSurface.ContextStrip className="gap-2 text-xs">
+    <ComposerSurface.ContextStrip className="gap-2 text-xs work-short:pt-0.5">
       {work.readOnly ? (
         <span
           className="shrink-0 font-medium text-warning-foreground"
@@ -540,10 +631,6 @@ export function WorkDestination({
         >
           {gt`Read-only`}
         </span>
-      ) : declined ? (
-        <Button size="xs" variant="ghost-warning" onClick={() => work.setActivity(true)}>
-          <T>Action declined</T>
-        </Button>
       ) : (
         <FolderIcon className="ml-1 size-3.5 shrink-0" />
       )}
@@ -577,10 +664,14 @@ export function WorkDestination({
         <Button
           variant="ghost"
           size="xs"
+          aria-label={gt`Open assignment`}
+          title={work.assigned.title}
           onClick={() => work.assigned && work.focus(work.assigned)}
         >
           <ArrowUpRightIcon />
-          <T>Open assignment</T>
+          <span className="hidden @lg/work:inline">
+            <T>Open assignment</T>
+          </span>
         </Button>
       ) : null}
       <span

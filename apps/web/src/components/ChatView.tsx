@@ -3969,7 +3969,11 @@ export default function ChatView(props: ChatViewProps) {
       onToggleMaximized={toggleRightPanelMaximizedStable}
       maximizeShortcutLabel={rightPanelMaximizeShortcutLabel}
     >
-      {panelToggleControls}
+      {work ? (
+        <WorkReaderControls work={work} inline onClose={closePreviewPanelStable} />
+      ) : (
+        panelToggleControls
+      )}
     </WorkspaceTitlebarControls>
   );
   const workspaceFileDropHandlers = makeWorkspaceFileDropHandlers({
@@ -4012,7 +4016,7 @@ export default function ChatView(props: ChatViewProps) {
       {embedded ? null : (
         <DeviceSetupDialogHost threadKey={activeThreadKey} threadRef={activeThreadRef} />
       )}
-      {rightPanelControlsAtRoot && !embedded && (!work || rightPanelMaximized)
+      {rightPanelControlsAtRoot && !embedded && (!work || rightPanelOpen)
         ? panelLayoutControls
         : null}
       <div
@@ -4051,7 +4055,7 @@ export default function ChatView(props: ChatViewProps) {
                   )
                 : "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center pl-(--workspace-gutter-start) pr-(--workspace-gutter-end)",
               COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,
-              work && "max-sm:h-20",
+              work && "border-b max-sm:h-20",
             )}
           >
             {isElectron && rightPanelControlsAtRoot ? (
@@ -4071,7 +4075,6 @@ export default function ChatView(props: ChatViewProps) {
                 composer={composerRef}
                 sheet={shouldUsePlanSidebarSheet}
                 readerOpen={rightPanelOpen}
-                onClose={closePreviewPanelStable}
               />
             ) : (
               <ChatHeader
@@ -4621,7 +4624,7 @@ export default function ChatView(props: ChatViewProps) {
                     </div>
                     <div
                       aria-hidden
-                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)]"
+                      className="h-[calc(env(safe-area-inset-bottom)+1rem)] sm:h-[calc(env(safe-area-inset-bottom)+1.25rem)] work-short:h-[calc(env(safe-area-inset-bottom)+0.25rem)]"
                     />
                   </div>
                 </div>
@@ -4764,6 +4767,9 @@ export default function ChatView(props: ChatViewProps) {
           ref={rightPanelTabsRef}
           sheet={shouldUsePlanSidebarSheet}
           workspaceLayoutElement={workspaceLayoutElement}
+          {...(work
+            ? { defaultWidth: 400, defaultWidthFraction: work.view === "review" ? 0.57 : 0.47 }
+            : {})}
           widthStorageKey={`t3code:preview-panel-width:${activeThreadKey}`}
           sheetAnimationDurationMs={panelAnimationsActive ? panelAnimationDurationMs : 0}
           onCloseSheet={closePreviewPanelStable}

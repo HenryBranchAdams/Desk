@@ -1,3 +1,4 @@
+import { useThreadWork } from "../work/WorkContext";
 import { ReadAloudButton, toastReadAloudError } from "./ReadAloudButton";
 import {
   clearReadAloudHover,
@@ -35,6 +36,8 @@ import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" }> }) {
   const ctx = use(TimelineRowCtx);
   const gt = useGT();
+  const work = useThreadWork(ctx.threadRef);
+  const messages = useMessages();
   // The timeline holds a streaming message's row while only its text grows.
   const liveText = useAssistantMessageText(
     row.message.streaming ? ctx.threadRef : null,
@@ -51,6 +54,24 @@ export function AssistantTimelineRow({ row }: { row: Extract<TimelineRow, { kind
     <>
       <div className="relative min-w-0 px-1 py-0.5">
         <MessageAuthorHeading>T3 Code</MessageAuthorHeading>
+        {work?.coordinator ? (
+          <div className="mb-3 flex items-baseline gap-2 text-xs text-muted-foreground">
+            <span className="shrink-0 font-semibold">
+              <T>Project briefing</T>
+            </span>
+            <span className="truncate">{work.scopeName}</span>
+            <span aria-hidden>·</span>
+            <time className="shrink-0 tabular-nums" dateTime={row.message.updatedAt}>
+              {formatDayAwareTimestamp(
+                row.message.updatedAt,
+                ctx.timestampFormat,
+                undefined,
+                undefined,
+                messages,
+              )}
+            </time>
+          </div>
+        ) : null}
         <div
           data-thread-find-text="true"
           ref={readAloudHighlightRoot(readAloudId)}

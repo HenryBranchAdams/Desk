@@ -28,13 +28,18 @@ export default function VirtualTablePreview(props: {
   readonly revealLine?: number | null;
   readonly revealRequestId?: number;
 }) {
+  const minimum = useClientSettings((settings) => (settings.interfaceMode === "work" ? 96 : 128));
   const ref = useRef<HTMLDivElement>(null);
   const [left, setLeft] = useState(0);
   const [size, setSize] = useState({ width: 0, height: 600 });
   const { width } = size;
-  const widthRef = useRef(0);
   const measureRef = useRef<HTMLTableElement>(null);
-  const [measured, setMeasured] = useState<number[] | null>(null);
+  const [layout, setLayout] = useState<{
+    width: number;
+    minimum: number;
+    columns: number[];
+  } | null>(null);
+  const measured = layout?.width === width && layout.minimum === minimum ? layout.columns : null;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Measure the viewport before paint and observe container resizes to invalidate column measurements.
   useLayoutEffect(() => {
     const node = ref.current;
@@ -43,10 +48,6 @@ export default function VirtualTablePreview(props: {
       const width = node.clientWidth;
       const height = node.clientHeight;
       setSize((old) => (old.width === width && old.height === height ? old : { width, height }));
-      if (widthRef.current !== width) {
-        widthRef.current = width;
-        setMeasured(null);
-      }
     };
     update();
     return observeResize(node, update);
@@ -57,11 +58,11 @@ export default function VirtualTablePreview(props: {
     const widths = [...measureRef.current.querySelectorAll("thead th")].map(
       (cell) => cell.getBoundingClientRect().width,
     );
-    if (widths.length) setMeasured(widths);
-  }, [measured, width, props.header]);
+    if (widths.length) setLayout({ width, minimum, columns: widths });
+  }, [measured, width, minimum, props.header]);
   const columnWidth = props.source
     ? 0
-    : Math.max(128, Math.min(320, (width - 56) / Math.min(props.columns, 6)));
+    : Math.max(minimum, Math.min(320, (width - 56) / Math.min(props.columns, 6)));
   const rowHeader = 56;
   const sizes = Array.from(
     { length: props.columns },
@@ -101,15 +102,15 @@ export default function VirtualTablePreview(props: {
         <table
           ref={measureRef}
           aria-hidden="true"
-          className="invisible absolute top-0 border-separate border-spacing-0 text-xs"
-          style={{ width: Math.max(width - rowHeader, props.columns * 128) }}
+          className="invisible absolute top-0 border-separate border-spacing-0 text-xs work:text-(length:--work-label) work:leading-4"
+          style={{ width: Math.max(width - rowHeader, props.columns * minimum) }}
         >
           <thead>
             <tr>
               {props.header.map((cell, i) => (
                 <th
                   key={i}
-                  className="min-w-32 max-w-80 border-b px-3 py-1.5 text-left font-medium whitespace-nowrap"
+                  className="min-w-32 max-w-80 border-b px-3 py-1.5 text-left font-medium whitespace-nowrap work:min-w-24"
                 >
                   {cell}
                 </th>
@@ -141,7 +142,7 @@ export default function VirtualTablePreview(props: {
           aria-label={props.name}
           aria-rowcount={props.count}
           aria-colcount={props.source ? undefined : props.columns}
-          className="flex h-full min-h-0 flex-col text-xs"
+          className="flex h-full min-h-0 flex-col text-xs work:[&[role=table]]:text-(length:--work-label) work:leading-4"
           style={{ width: tableWidth }}
           onKeyDown={selectRenderedContentOnSelectAll}
           onCopy={
@@ -244,7 +245,7 @@ function RowPage(
             className={
               props.source
                 ? `flex min-h-[29px] font-mono ${props.revealLine != null && Math.min(props.count, Math.max(1, props.revealLine)) === index + 1 ? "bg-primary/10" : ""}`
-                : `flex min-h-[29px] border-b border-border/60 ${(index - (props.header ? 1 : 0)) % 2 ? "bg-muted/30" : ""}`
+                : `flex min-h-[29px] border-b border-border/60 work:hover:bg-primary/6 ${(index - (props.header ? 1 : 0)) % 2 ? "bg-muted/30" : ""}`
             }
             style={rowMinHeight ? { minHeight: rowMinHeight } : undefined}
             data-preview-reveal={

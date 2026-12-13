@@ -102,7 +102,7 @@ function IndexDraftLanding() {
   }
   // A pending environment cannot prove the workspace is empty.
   return bootstrapped ? (
-    <NoProjectsHero openFolder={work ? <WorkInFolder work={work} from="empty" /> : null} />
+    <NoProjectsHero>{work ? <WorkInFolder work={work} from="empty" /> : null}</NoProjectsHero>
   ) : null;
 }
 

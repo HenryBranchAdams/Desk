@@ -16,6 +16,7 @@ import { RESIZABLE_WIDTH_PROPERTY } from "~/hooks/useResizableWidth";
 import { canReturnFocusTo, workspaceAreaProps } from "../../lib/workspaceFocus";
 import { cn } from "~/lib/utils";
 
+import { useClientSettings } from "~/hooks/useSettings";
 import { RightPanelResizeHandle } from "./RightPanelResizeHandle";
 
 export type PreviewPanelMode = "inline" | "sheet" | "sidebar" | "embedded";
@@ -93,7 +94,8 @@ function PreviewPanelShellFrame(
   const focusOrigin = useRef<HTMLElement | null>(null);
   const lastBlurred = useRef<EventTarget | null>(null);
   const pressedToggle = useRef<HTMLElement | null>(null);
-  const { width, handlers, observeRow } = props.inlineSize;
+  const { width, handlers, observeRow, minWidth, maxWidth, setWidth } = props.inlineSize;
+  const work = useClientSettings((s) => s.interfaceMode === "work");
   // Width animates only for an open or close. Any other width change disables
   // the transition in the same commit that changes the width, so the browser
   // never starts one; the next open or close re-enables it in its own commit,
@@ -216,7 +218,43 @@ function PreviewPanelShellFrame(
       data-preview-panel-mode={props.mode}
       data-preview-panel-maximized={maximized ? "true" : "false"}
     >
-      {isInline && !maximized ? <RightPanelResizeHandle handlers={handlers} /> : null}
+      {isInline && !maximized ? (
+        <RightPanelResizeHandle
+          handlers={handlers}
+          {...(work && open && minWidth < maxWidth
+            ? {
+                tabIndex: 0,
+                label: gt`Resize panel`,
+                "aria-valuemin": minWidth,
+                "aria-valuemax": maxWidth,
+                "aria-valuenow": width,
+                onKeyDown: (event) => {
+                  if (event.altKey || event.ctrlKey || event.metaKey || event.defaultPrevented)
+                    return;
+                  const step = event.shiftKey ? 64 : 16;
+                  switch (event.key) {
+                    case "ArrowLeft":
+                      setWidth(width + step);
+                      break;
+                    case "ArrowRight":
+                      setWidth(width - step);
+                      break;
+                    case "Home":
+                      setWidth(minWidth);
+                      break;
+                    case "End":
+                      setWidth(maxWidth);
+                      break;
+                    default:
+                      return;
+                  }
+                  event.preventDefault();
+                  event.stopPropagation();
+                },
+              }
+            : {})}
+        />
+      ) : null}
       {/* Content stays pinned to the right edge, so closing uncovers the chat
           instead of sliding the tab bar under the title bar controls. The width
           is passed through explicitly because the property does not inherit. */}

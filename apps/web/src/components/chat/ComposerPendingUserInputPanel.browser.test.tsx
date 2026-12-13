@@ -27,9 +27,10 @@ const prompt: PendingUserInput = {
   ],
 };
 
-function panel(onToggleOption: (questionId: string, optionValue: string) => boolean) {
+function panel(onToggleOption: (questionId: string, optionValue: string) => boolean, work = false) {
   return (
     <ComposerPendingUserInputPanel
+      work={work}
       pendingUserInputs={[prompt]}
       cwd={undefined}
       threadRef={threadRef}
@@ -43,7 +44,13 @@ function panel(onToggleOption: (questionId: string, optionValue: string) => bool
   );
 }
 
-it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
+it.each<{ focus: string; control: ReactNode; toggles: boolean; work?: boolean }>([
+  {
+    focus: "a workpaper outside a pending question",
+    control: <button type="button" aria-label="Focused" />,
+    toggles: false,
+    work: true,
+  },
   { focus: "a page button", control: <button type="button" aria-label="Focused" />, toggles: true },
   {
     focus: "a dialog",
@@ -56,12 +63,12 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
   },
 ])(
   "digit shortcut with focus in $focus toggles an option: $toggles",
-  async ({ control, toggles }) => {
+  async ({ control, toggles, work }) => {
     const onToggleOption = vi.fn(() => true);
     await using screen = await render(
       <>
         {control}
-        {panel(onToggleOption)}
+        {panel(onToggleOption, work)}
       </>,
     );
     await expect.element(screen.getByText("Incremental")).toBeVisible();
@@ -70,6 +77,14 @@ it.each<{ focus: string; control: ReactNode; toggles: boolean }>([
     await userEvent.keyboard("1");
 
     expect(onToggleOption.mock.calls).toEqual(toggles ? [["question", "Incremental"]] : []);
+    if (work) {
+      screen
+        .getByRole("button", { name: /Incremental/ })
+        .element()
+        .focus();
+      await userEvent.keyboard("1");
+      expect(onToggleOption.mock.calls).toEqual([["question", "Incremental"]]);
+    }
   },
 );
 

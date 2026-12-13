@@ -1,6 +1,7 @@
 /* Clerk injects its component styles into the clerk layer (clerkAppearance.cssLayerName). */
 @layer theme, base, clerk, components, utilities;
 @import "tailwindcss";
+@import "./components/work/work.css";
 
 /* Resizing changes this value every frame. Only width consumers opt into inheriting it. */
 @property --resizable-width {
@@ -2195,42 +2196,6 @@ code {
 
 .chat-markdown a {
   text-decoration: none;
-}
-
-/* Keep neighboring references and reader controls individually reachable. */
-[data-interface-mode="work"] .composer-tiptap [data-node-view-wrapper] :is(a, button),
-[data-interface-mode="work"] :is([data-file-crumb], [data-active-tab]) > button {
-  min-width: 1.5rem;
-  min-height: 1.5rem;
-}
-
-/* Let a briefing show its request and the list of sources together when space permits. */
-@media (min-width: 60rem) and (min-height: 45rem) {
-  [data-work-draft] .composer-tiptap:has(.node-composer-context-reference) {
-    max-height: min(26rem, 44dvh);
-  }
-}
-
-@media (max-width: 28rem) {
-  [data-interface-mode="work"] [data-slot="sheet-popup"]:has(> [data-preview-panel-mode="sheet"]) {
-    width: 100%;
-  }
-}
-
-/* Agent attribution shares the message’s tinted background. */
-[data-interface-mode="work"] [data-user-message-bubble] .text-muted-foreground {
-  color: color-mix(in srgb, var(--contrast-muted-foreground) 80%, var(--foreground));
-}
-
-/* Keep prose links discoverable without relying on color or hover. */
-[data-interface-mode="work"]
-  .chat-markdown
-  a:not([data-markdown-image-link], :has([data-slot="context-chip-label"])) {
-  text-decoration: underline;
-  text-underline-offset: 0.16em;
-  text-decoration-thickness: 1px;
-  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
-  background-image: none;
 }
 
 /* Triple-click selection stops at block-level boxes, flex items included, so file chips in

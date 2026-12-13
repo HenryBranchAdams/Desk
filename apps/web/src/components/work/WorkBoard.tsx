@@ -1,29 +1,45 @@
 import { T, useGT, useMessages } from "gt-react";
 import {
   ArrowUpRightIcon,
-  CheckCheckIcon,
+  CircleCheckIcon,
+  ChevronDownIcon,
   ChevronRightIcon,
   CircleDashedIcon,
   CircleHelpIcon,
-  FileTextIcon,
+  CircleSlashIcon,
+  ShieldQuestionIcon,
+  TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
+import { markdownPlainText } from "../chat/timelineMinimapItems";
+import { fileDisplayName } from "@t3tools/shared/path";
+import { useEffect, useId, useRef } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore, selectThreadRightPanelState } from "~/rightPanelStore";
-import { useThreadProjection, useThreadStatus } from "~/state/entities";
-import { readRecentReply } from "~/state/threads";
+import { useQuietThreadProjection, useThreadProjection, useThreadStatus } from "~/state/entities";
+import { hasDeclinedAction, readRecentReply } from "~/state/threads";
 import { cn } from "~/lib/utils";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
 import { PreviewPanelShell } from "../preview/PreviewPanelShell";
 import { RightPanelSheet } from "../RightPanelSheet";
 import { Button } from "../ui/button";
 import type { Work } from "./WorkContext";
-import { FolderContents } from "./WorkSidebar";
-import { folderKey, linkedFiles, type Workstream, type WorkTask } from "./workRollup";
+import { fileBreadcrumbParent } from "../files/filePath";
+import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { FileGlyph, FolderContents, navigateRows } from "./WorkSidebar";
+import {
+  briefingTasks,
+  sinceBriefing,
+  folderKey,
+  linkedFiles,
+  matchesThread,
+  type Workstream,
+  type WorkTask,
+} from "./workRollup";
 
 const sections = ["attention", "working", "done"] as const;
-const icons = { attention: CircleHelpIcon, working: CircleDashedIcon, done: CheckCheckIcon };
+const icons = { attention: CircleHelpIcon, working: CircleDashedIcon, done: CircleCheckIcon };
 const tones = {
   attention: "text-warning-foreground",
   working: "text-info-foreground",
@@ -50,21 +66,30 @@ function useLabels() {
   };
 }
 
+function resultExcerpt(thread: WorkTask["thread"]) {
+  const reply = readRecentReply(thread);
+  if (!reply) return null;
+  const excerpt = reply.slice(0, splitsSurrogatePair(reply, 480) ? 479 : 480);
+  return markdownPlainText(excerpt) || null;
+}
+
 function TaskDetail({ task, primary = false }: { task: WorkTask; primary?: boolean }) {
   const labels = useLabels();
   const status = task.status;
   if (!status) return null;
-  const reply = status.section === "done" ? readRecentReply(task.thread) : null;
-  const excerpt = reply
-    ?.slice(0, 480)
-    .replace(/\[([^\]\n]+)\]\([^)\n]+\)/g, "$1")
-    .replace(/\*\*|`/g, "")
-    .trim();
+  if (status.section === "done" && hasDeclinedAction(task.thread)) {
+    return (
+      <span className="mt-1 block text-xs text-warning-foreground">
+        <T>Action declined</T>
+      </span>
+    );
+  }
+  const excerpt = status.section === "done" ? resultExcerpt(task.thread) : null;
   if (primary && !excerpt && status.section === status.reason) return null;
   return (
     <span
       className={cn(
-        "mt-0.5 line-clamp-2 break-words text-xs leading-5",
+        "mt-1 line-clamp-2 text-xs leading-4.5 wrap-anywhere",
         status.section === "attention" ? "text-warning-foreground" : "text-muted-foreground",
       )}
     >
@@ -76,6 +101,8 @@ function TaskDetail({ task, primary = false }: { task: WorkTask; primary?: boole
 function Row({ work, row }: { work: Work; row: Workstream }) {
   const gt = useGT();
   const messages = useMessages();
+  const labels = useLabels();
+  const describedBy = useId();
   const { project, tasks } = row;
   const key = JSON.stringify([work.home?.environmentId, work.home?.path, project.id]);
   const open = work.expanded.has(key);
@@ -83,75 +110,94 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
   const [first, ...rest] = tasks;
   if (!first?.status) return null;
   const label = work.projectLabel(project);
-  const { when } = first.status;
+  const { when, section, reason } = first.status;
+  const groupedReason = rest.length > 0 && reason !== section;
   return (
-    <li className="mb-1">
-      <div className="flex items-start rounded-lg hover:bg-muted/70">
+    <li className="py-1.5">
+      <div className="rounded-md hover:bg-foreground/4">
         <button
           type="button"
           onClick={() => work.focus(first.thread)}
-          className="min-w-0 flex-1 rounded-lg px-3 py-2 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          aria-description={project.workspaceRoot}
+          className="block w-full rounded-md px-3 pt-2 pb-1.5 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          aria-description={
+            groupedReason ? labels[reason] + " · " + project.workspaceRoot : project.workspaceRoot
+          }
         >
-          <span className="flex items-baseline gap-2">
-            <span className="min-w-0 flex-1 truncate text-sm font-medium">{label}</span>
-            <time dateTime={when} className="shrink-0 text-xs text-muted-foreground">
+          <span className="flex items-baseline gap-3">
+            <SharedTooltipTrigger
+              label={project.workspaceRoot}
+              className="max-w-sm break-all"
+              render={
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold tracking-(--work-tracking)" />
+              }
+            >
+              {label}
+            </SharedTooltipTrigger>
+            <time dateTime={when} className="shrink-0 text-xs text-muted-foreground tabular-nums">
               {formatRelativeTimeLabel(when, undefined, messages)}
             </time>
           </span>
-          <span className="mt-0.5 line-clamp-2 break-words text-sm leading-5 text-foreground/85">
+          <span className="mt-1 line-clamp-2 text-(length:--work-label) leading-5 wrap-anywhere text-foreground/80">
             {first.thread.title}
           </span>
-          <TaskDetail task={first} primary />
+          {groupedReason ? null : <TaskDetail task={first} primary />}
         </button>
         {rest.length > 0 ? (
-          <Button
-            size="icon-xs"
-            variant="ghost"
-            className="mt-1 mr-1"
+          <button
+            type="button"
             aria-expanded={open}
             aria-label={gt`Tasks in ${{ label }}`}
+            aria-describedby={describedBy}
             onClick={toggle}
+            className="flex min-h-7 w-full items-center gap-x-2 rounded-md px-3 pb-1 text-xs font-medium hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
-            <ChevronRightIcon className={cn(open && "rotate-90")} />
-          </Button>
+            <span
+              id={describedBy}
+              className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-left"
+            >
+              {groupedReason ? <span className={tones[section]}>{labels[reason]}</span> : null}
+              {sections.map((section) => {
+                const count = rest.filter((task) => task.status?.section === section).length;
+                if (!count) return null;
+                const Icon = icons[section];
+                return (
+                  <span key={section} className={cn("flex items-center gap-1.5", tones[section])}>
+                    <Icon className="size-3.5" />
+                    {section === "working"
+                      ? gt`${{ count }} working`
+                      : section === "done"
+                        ? gt`${{ count }} done`
+                        : count === 1
+                          ? gt`1 more needs you`
+                          : gt`${{ count }} more need you`}
+                  </span>
+                );
+              })}
+            </span>
+            <ChevronRightIcon
+              className={cn(
+                "ml-auto size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform",
+                open && "rotate-90",
+              )}
+            />
+          </button>
         ) : null}
       </div>
-      {rest.length > 0 ? (
-        <button
-          type="button"
-          aria-expanded={open}
-          onClick={toggle}
-          className="ml-3 flex flex-wrap gap-2 rounded-sm pb-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-        >
-          {sections.map((section) => {
-            const count = rest.filter((task) => task.status?.section === section).length;
-            if (!count) return null;
-            return (
-              <span key={section} className={cn(section !== "done" && tones[section])}>
-                {section === "working"
-                  ? gt`${{ count }} working`
-                  : section === "done"
-                    ? gt`${{ count }} done`
-                    : count === 1
-                      ? gt`1 more needs you`
-                      : gt`${{ count }} more need you`}
-              </span>
-            );
-          })}
-        </button>
-      ) : null}
       {open ? (
-        <ul className="mb-3 ml-3 border-l pl-1">
+        <ul className="mt-0.5 ml-3 border-l border-foreground/15 pl-1">
           {rest.map((task) => (
             <li key={task.thread.id}>
               <button
                 type="button"
                 onClick={() => work.focus(task.thread)}
-                className="w-full rounded-md px-3 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                className="flex w-full items-start gap-2 rounded-md px-2 py-1 text-left hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
               >
-                <span className="line-clamp-2 text-sm wrap-anywhere">{task.thread.title}</span>
-                <TaskDetail task={task} />
+                <span className="min-w-0 flex-1">
+                  <span className="line-clamp-3 text-(length:--work-label) leading-5 text-pretty wrap-anywhere text-foreground/85">
+                    {task.thread.title}
+                  </span>
+                  <TaskDetail task={task} primary={rest.length === 1} />
+                </span>
               </button>
             </li>
           ))}
@@ -163,32 +209,32 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
 
 function Board({ work }: { work: Work }) {
   const labels = useLabels();
-  const gt = useGT();
   const { home, overview } = work;
   if (!overview || !home) return null;
-  const { rows, total, ownRequest } = overview;
+  const { rows, ownRequest } = overview;
   return (
     <div
-      className="min-h-0 flex-1 overflow-y-auto px-3 pb-5"
+      className="min-h-0 flex-1 scroll-pt-10 overflow-y-auto overscroll-contain bg-(--work-rail) px-3 pt-4 pb-5"
       ref={work.restoreScroll(folderKey(home))}
     >
-      <div className="px-3 pb-5 text-xs text-muted-foreground" role="status">
-        {work.live ? null : (
-          <strong className="mb-1 block text-warning-foreground">
-            <T>Last known</T>
-          </strong>
-        )}
-        {work.partial ? (
-          <strong className="mb-1 block text-warning-foreground">
-            <T>Older tasks are unavailable</T>
-          </strong>
-        ) : null}
-        {rows.length === 1 ? gt`1 workstream` : gt`${{ count: rows.length }} workstreams`} ·{" "}
-        {total === 1 ? gt`1 task` : gt`${{ count: total }} tasks`}
-      </div>
+      {!work.live || work.partial ? (
+        <div className="px-3 pb-2 text-xs font-medium text-warning-foreground" role="status">
+          {!work.live ? (
+            <p>
+              <T>Last known</T>
+            </p>
+          ) : null}
+          {work.partial ? (
+            <p>
+              <T>Older tasks are unavailable</T>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {ownRequest ? (
         <button
           type="button"
+          data-workspace-focus-default
           className="mb-4 w-full rounded-md px-3 py-2 text-left text-sm hover:bg-muted"
           onClick={() => void work.coordinate(home)}
         >
@@ -200,20 +246,38 @@ function Board({ work }: { work: Work }) {
         const matches = rows.filter((row) => row.tasks[0]?.status?.section === section);
         const Icon = icons[section];
         if (!matches.length) return null;
+        const key = JSON.stringify([folderKey(home), "collapse", section]);
+        const closed = work.expanded.has(key);
         return (
-          <section key={section} className="mb-5">
-            <h3 className="mb-1 flex items-center gap-2 px-3 text-sm font-semibold">
-              <Icon className={cn("size-4", tones[section])} />
-              {labels[section]}
-              <span className="text-xs font-normal text-muted-foreground">
-                {matches.length}
-                <span className="sr-only">
-                  {" "}
-                  {matches.length === 1 ? <T>workstream</T> : <T>workstreams</T>}
+          <section key={section} className="mb-4">
+            <h3 className="sticky top-0 z-1 bg-(--work-rail)">
+              <button
+                type="button"
+                className="relative flex h-9 w-full items-center gap-2 rounded-md px-3 text-(length:--work-label) font-semibold hover:bg-foreground/4 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring after:absolute after:inset-x-3 after:bottom-0 after:border-b after:border-border"
+                data-workspace-focus-default={(!ownRequest && matches[0] === rows[0]) || undefined}
+                aria-expanded={!closed}
+                onClick={() => work.toggle(key, !closed)}
+              >
+                <Icon className={cn("size-4", tones[section])} />
+                <span className={tones[section]}>{labels[section]}</span>
+                <span
+                  className={cn(
+                    "truncate text-xs font-normal text-muted-foreground tabular-nums",
+                    !closed && matches.length === 1 && "sr-only",
+                  )}
+                >
+                  {matches.length}
+                  <span> {matches.length === 1 ? <T>workstream</T> : <T>workstreams</T>}</span>
                 </span>
-              </span>
+                <ChevronDownIcon
+                  className={cn(
+                    "ml-auto size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform",
+                    closed && "-rotate-90",
+                  )}
+                />
+              </button>
             </h3>
-            <ul>
+            <ul hidden={closed} className="divide-y divide-border/65">
               {matches.map((row) => (
                 <Row key={row.project.id} work={work} row={row} />
               ))}
@@ -244,8 +308,17 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
   const latest = messages?.findLast(
     (message) => message.role !== "system" && message.runId === thread?.latestRun?.runId,
   );
-  const linked = latest && fileRoot ? linkedFiles(latest.text, fileRoot) : [];
-  const firstLink = linked.length === 1 && !latest?.streaming ? linked[0] : null;
+  const direct = latest && fileRoot ? linkedFiles(latest.text, fileRoot) : [];
+  const firstLink = direct.length === 1 && !latest?.streaming ? direct[0] : null;
+  // A short reply can leave the useful sources one turn back. Keep earlier references
+  // reachable, but never treat one as an instruction to open or change a tab.
+  const linked = new Set(direct);
+  if (fileRoot && messages) {
+    for (const message of messages.slice(-8).reverse()) {
+      if (message === latest || message.role === "system" || message.streaming) continue;
+      for (const path of linkedFiles(message.text, fileRoot)) linked.add(path);
+    }
+  }
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- on the initial synchronized visit, offer the task's one linked workpaper in T3's native file reader.
   useEffect(() => {
     if (!ref || status !== "live") return;
@@ -258,7 +331,11 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
   }, [ref, sheet, firstLink, status, chosen]);
   if (!project || !fileRoot) return null;
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-6">
+    <div
+      role="group"
+      onKeyDown={navigateRows}
+      className="min-h-0 flex-1 overflow-y-auto bg-(--work-rail) px-4 pt-4 pb-6"
+    >
       {prior.surfaces.length && activeRef ? (
         <Button
           size="sm"
@@ -272,26 +349,49 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
           <T>Reopen tabs</T>
         </Button>
       ) : null}
-      {linked.length > 0 ? (
+      {linked.size > 0 ? (
         <div className="mb-4">
           <h3 className="mb-2 px-2 text-xs font-medium text-muted-foreground">
             <T>Linked in the conversation</T>
           </h3>
-          {linked.map((path) => (
+          {[...linked].map((path) => (
             <button
               key={path}
+              data-work-row
               type="button"
               onClick={() => work.openEvidence(path)}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm hover:bg-muted"
+              aria-description={path}
+              className="group flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              <FileTextIcon className="size-4" />
-              <span className="min-w-0 flex-1 truncate">{path}</span>
-              <ArrowUpRightIcon className="size-3.5" />
+              <FileGlyph path={path} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium wrap-anywhere group-hover:text-(--work-ink)">
+                  {fileDisplayName(path)}
+                </span>
+                {fileBreadcrumbParent(path) ? (
+                  <span className="block text-xs leading-5 wrap-anywhere text-muted-foreground">
+                    {fileBreadcrumbParent(path)?.replaceAll("/", " / ")}
+                  </span>
+                ) : null}
+              </span>
+              <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
             </button>
           ))}
         </div>
       ) : null}
-      <h3 className="mb-2 px-2 text-xs font-medium break-all text-muted-foreground">{fileRoot}</h3>
+      <h3
+        className="mb-2 px-2 text-xs font-semibold text-muted-foreground"
+        aria-description={fileRoot}
+      >
+        <T>Files</T>{" "}
+        <SharedTooltipTrigger
+          label={fileRoot}
+          className="max-w-sm break-all"
+          render={<span className="ml-1.5 font-normal wrap-anywhere" />}
+        >
+          {fileDisplayName(fileRoot)}
+        </SharedTooltipTrigger>
+      </h3>
       <FolderContents work={work} root={{ environmentId: project.environmentId, path: fileRoot }} />
     </div>
   );
@@ -300,6 +400,7 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
 export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
   const gt = useGT();
   const label = work.coordinator ? gt`Updates` : gt`Evidence`;
+  const overview = work.coordinator ? work.overview : null;
   const close = () => work.setSheet(false);
   if (sheet && !work.sheet) return null;
   const panel = (
@@ -310,8 +411,16 @@ export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
       widthStorageKey={work.coordinator ? "t3code:work:updates" : "t3code:work:evidence"}
       defaultWidth={work.coordinator ? 360 : 480}
     >
-      <div className="drag-region flex h-[var(--workspace-topbar-height)] shrink-0 items-center justify-between gap-2 px-6 wco:pr-(--workspace-native-controls-inset)">
+      <div className="drag-region flex h-[var(--workspace-topbar-height)] shrink-0 items-center justify-between gap-2 border-b bg-(--work-rail) px-6 wco:pr-(--workspace-native-controls-inset)">
         <h2 className="truncate text-sm font-semibold">{label}</h2>
+        {overview ? (
+          <span className="text-right text-xs text-muted-foreground tabular-nums" role="status">
+            {overview.rows.length === 1
+              ? gt`1 workstream`
+              : gt`${{ count: overview.rows.length }} workstreams`}{" "}
+            · {overview.total === 1 ? gt`1 task` : gt`${{ count: overview.total }} tasks`}
+          </span>
+        ) : null}
         {sheet ? (
           work.pending ? (
             <Button variant="outline" size="xs" onClick={close}>
@@ -336,56 +445,255 @@ export function WorkPanel({ work, sheet }: { work: Work; sheet: boolean }) {
   );
 }
 
+export function WorkPostscript({ work }: { work: Work }) {
+  const detail = useQuietThreadProjection(work.thread ? work.activeRef : null);
+  if (work.thread && detail && hasDeclinedAction(work.thread, detail.projection)) {
+    return (
+      <div className="chat-content-lane px-1">
+        <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm font-medium text-warning-foreground">
+          <CircleSlashIcon className="size-4 shrink-0" />
+          <T>Action declined</T>
+          <Button
+            size="xs"
+            variant="outline"
+            aria-pressed={work.activity}
+            onClick={() => work.setActivity(!work.activity)}
+          >
+            {work.activity ? <T>Hide activity</T> : <T>Show activity</T>}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  return work.view === "home" ? <BriefingUpdates work={work} /> : null;
+}
+
+/** Keep later events out of the agent's words, even as tasks finish behind the scenes. */
+function BriefingUpdates({ work }: { work: Work }) {
+  const labels = useLabels();
+  const run = work.thread?.latestRun;
+  if (
+    !work.live ||
+    !work.overview ||
+    run?.status !== "completed" ||
+    !run.completedAt ||
+    !work.thread ||
+    !readRecentReply(work.thread)
+  )
+    return null;
+  const updates = sinceBriefing(work.overview.rows, run.completedAt);
+  if (!updates.length) return null;
+  return (
+    <div className="chat-content-lane px-1 @xl/work:pt-3">
+      <h3 className="border-t pt-2 text-xs font-semibold text-muted-foreground @xl/work:pt-4">
+        <T>Since this briefing</T>
+      </h3>
+      <ul className="mt-1">
+        {updates.map(({ project, thread, status }) => {
+          const declined = status.section === "done" && hasDeclinedAction(thread);
+          const result = !declined && status.section === "done" ? resultExcerpt(thread) : null;
+          const Icon = declined ? CircleSlashIcon : icons[status.section];
+          return (
+            <li key={thread.id}>
+              <button
+                type="button"
+                className="group flex w-full items-baseline gap-2 rounded-md py-1 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring @xl/work:gap-4 @xl/work:py-2"
+                aria-description={project.workspaceRoot}
+                onClick={() => work.focus(thread)}
+              >
+                <span className="flex min-w-0 flex-1 items-start gap-2.5">
+                  <span className="flex max-w-1/2 min-w-0 items-center gap-2.5 text-(length:--work-label) leading-5 font-medium">
+                    <span
+                      className={cn(
+                        "flex min-w-0 items-center gap-1.5",
+                        declined ? "text-warning-foreground" : tones[status.section],
+                      )}
+                    >
+                      <Icon className="size-3.5 shrink-0" />
+                      <span className="truncate">
+                        {declined ? <T>Action declined</T> : labels[status.reason]}
+                      </span>
+                    </span>
+                    <span className="truncate text-muted-foreground @max-xl/work:sr-only">
+                      {work.projectLabel(project)}
+                    </span>
+                  </span>
+                  <span className="min-w-0 flex-1 text-sm">
+                    <span
+                      className={cn(
+                        "block truncate",
+                        result && "text-(length:--work-label) font-medium text-muted-foreground",
+                      )}
+                    >
+                      {thread.title}
+                    </span>
+                    {result ? (
+                      <span className="mt-0.5 line-clamp-2 leading-5 wrap-anywhere">{result}</span>
+                    ) : null}
+                  </span>
+                </span>
+                <ArrowUpRightIcon className="mt-0.5 size-4 shrink-0 self-start text-muted-foreground group-hover:text-(--work-ink)" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+export function WorkHeadline({ children }: { children: React.ReactNode }) {
+  return (
+    <h1 className="font-(family-name:--work-display) font-medium text-(length:--work-title) leading-(--work-leading) tracking-(--work-tight) text-balance wrap-anywhere">
+      {children}
+    </h1>
+  );
+}
+
+function WorkQueue({ work }: { work: Work }) {
+  const gt = useGT();
+  if (!work.overview) return null;
+  const { counts, rows } = work.overview;
+  const remaining = briefingTasks(rows)
+    .slice(1)
+    .filter((task) => task.status?.section === "attention")
+    .slice(0, 2);
+  return (
+    <>
+      {remaining.length ? (
+        <ul className="mt-4 mb-5 divide-y border-y *:flex *:flex-col">
+          {remaining.map(({ project, thread }) => (
+            <li key={thread.id}>
+              <button
+                type="button"
+                onClick={() => work.focus(thread)}
+                className="group -mx-2 flex items-center gap-4 rounded-md px-2 py-3 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              >
+                <span className="flex min-w-0 flex-1 flex-col gap-1 @md:flex-row @md:items-baseline @md:gap-4">
+                  <span className="truncate text-(length:--work-label) font-medium text-muted-foreground @md:w-1/4">
+                    {work.projectLabel(project)}
+                  </span>
+                  <span className="line-clamp-2 min-w-0 flex-1 text-(length:--work-text) font-medium tracking-(--work-tracking) wrap-anywhere">
+                    {thread.title}
+                  </span>
+                </span>
+                <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground group-hover:text-(--work-ink)" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {counts.working || counts.done ? (
+        <p className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-(length:--work-label) text-muted-foreground tabular-nums">
+          {counts.working ? (
+            <span className="flex items-center gap-1.5">
+              <CircleDashedIcon className="size-3.5 text-info-foreground" />
+              {gt`${{ count: counts.working }} working`}
+            </span>
+          ) : null}
+          {counts.done ? (
+            <span className="flex items-center gap-1.5">
+              <CircleCheckIcon className="size-3.5 text-success-foreground" />
+              {gt`${{ count: counts.done }} done`}
+            </span>
+          ) : null}
+        </p>
+      ) : null}
+    </>
+  );
+}
+
 export function WorkSummary({ work }: { work: Work }) {
   const gt = useGT();
   const labels = useLabels();
-  const overview = work.overview;
+  const { overview, thread, coordinator } = work;
   if (!overview) return null;
-  const count = overview.counts.attention;
-  const title = !work.live
-    ? gt`Last known updates`
-    : count > 1
-      ? gt`${{ count }} tasks need you`
-      : count === 1
-        ? gt`One task needs you`
-        : work.scopeName;
+  const { counts, rows, ownRequest } = overview;
+  const first = rows[0];
+  const lead = first?.tasks[0];
+  const decision =
+    coordinator && lead?.status?.section === "attention" && !ownRequest ? lead : null;
+  const source = coordinator
+    ? (ownRequest ?? decision)
+    : work.streams
+        .find((entry) => entry.project === work.project)
+        ?.tasks.find((entry) => matchesThread(entry.thread, work.activeRef));
+  const status = source?.status;
+  const Icon =
+    status?.reason === "approval"
+      ? ShieldQuestionIcon
+      : status?.reason === "failed"
+        ? TriangleAlertIcon
+        : status && icons[status.section];
+  const title = coordinator ? (decision?.thread.title ?? work.scopeName) : thread?.title;
+  const total = counts.attention + (ownRequest ? 1 : 0);
   return (
-    <div className="@container pb-1">
-      <h1 className="truncate text-2xl font-semibold tracking-tight">{title}</h1>
-      {overview.rows.length ? (
-        <div className="mt-3 space-y-1">
-          {sections.map((section) => {
-            const row = overview.rows.find((entry) => entry.tasks[0]?.status?.section === section);
-            const task = row?.tasks[0];
-            if (!task?.status || !row) return null;
-            const Icon = icons[section];
-            return (
-              <button
-                type="button"
-                key={section}
-                onClick={() => work.focus(task.thread)}
-                className="group -mx-1 flex min-h-7 w-full items-center gap-2 rounded-md px-1 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <Icon className={cn("size-4 shrink-0", tones[section])} />
-                <span className="min-w-0 truncate">
-                  <span className="mr-2 hidden font-medium @lg:inline">
-                    {work.projectLabel(row.project)}
-                  </span>
-                  {task.thread.title}
-                </span>
-                <span className="shrink-0 text-xs text-muted-foreground">
-                  {labels[task.status.reason]}
-                </span>
-                <ArrowUpRightIcon className="size-3.5 shrink-0 text-muted-foreground group-hover:text-foreground" />
-              </button>
-            );
-          })}
+    <div
+      className={cn(
+        "@container",
+        thread && "chat-content-lane px-1 pb-3.5 @xl/work:pt-5 @xl/work:pb-7",
+      )}
+    >
+      {!work.live || (status && Icon) ? (
+        <div className="mb-2 flex items-center gap-2 text-(length:--work-label) font-medium text-muted-foreground">
+          {!work.live ? (
+            <span className="text-warning-foreground">
+              <T>Last known updates</T>
+            </span>
+          ) : status && Icon ? (
+            <span className={cn("flex shrink-0 items-center gap-1.5", tones[status.section])}>
+              <Icon className="size-4" />
+              {coordinator && total > 1
+                ? gt`${{ count: total }} tasks need you`
+                : status.section === "done"
+                  ? gt`Run finished`
+                  : labels[coordinator ? status.section : status.reason]}
+            </span>
+          ) : null}
+          {decision && first ? (
+            <>
+              <span aria-hidden>·</span>
+              <span className="truncate">{work.projectLabel(first.project)}</span>
+            </>
+          ) : null}
         </div>
-      ) : (
-        <p className="mt-2 text-sm text-muted-foreground">
+      ) : null}
+      <WorkHeadline>
+        {decision ? (
+          <button
+            type="button"
+            className="group block max-w-full rounded-sm text-left hover:text-(--work-ink) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onClick={() => work.focus(decision.thread)}
+            aria-description={decision.status ? labels[decision.status.reason] : undefined}
+          >
+            <span className="line-clamp-3">
+              {title}
+              <span className="whitespace-nowrap">
+                {"\u00a0"}
+                <ArrowUpRightIcon
+                  className="inline size-[0.68em] -translate-y-[0.08em] text-(--work-ink) motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5 motion-safe:group-hover:-translate-y-1"
+                  strokeWidth={1.6}
+                />
+              </span>
+            </span>
+          </button>
+        ) : (
+          <span className="line-clamp-3 text-pretty">{title}</span>
+        )}
+      </WorkHeadline>
+      {coordinator &&
+      work.live &&
+      !work.partial &&
+      (!thread || (!decision && !ownRequest)) &&
+      rows.length ? (
+        <WorkQueue work={work} />
+      ) : null}
+      {thread && coordinator ? <div className="mt-7 hidden border-b @xl/work:block" /> : null}
+      {!thread && !rows.length ? (
+        <p className="mt-3 text-sm text-muted-foreground">
           <T>Open a file, ask a question or delegate a task.</T>
         </p>
-      )}
+      ) : null}
     </div>
   );
 }

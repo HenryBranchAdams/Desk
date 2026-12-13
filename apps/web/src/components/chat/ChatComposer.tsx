@@ -109,6 +109,7 @@ import {
   extendReplacementRangeForTrailingSpace,
   replaceTextRange,
 } from "../../composer-logic";
+import { WorkReplyNotice } from "../work/WorkChrome";
 import { useThreadWork } from "../work/WorkContext";
 import { DEFAULT_COMPOSER_PLACEHOLDER } from "../../composerPlaceholder";
 import { deriveComposerSendState, getAntigravitySendBlockReason } from "../ChatView.logic";
@@ -691,8 +692,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     ? work.view === "delegate"
       ? gt`Describe the result you want…`
       : work.coordinator
-        ? gt`Ask or delegate…`
-        : gt`Ask here…`
+        ? gt`Ask about this folder…`
+        : work.view === "review"
+          ? gt`Ask about this file…`
+          : gt`Reply to this task…`
     : null;
   const m = useMessages();
   const {
@@ -1504,6 +1507,15 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
   const activePendingUserInput = pendingUserInputs[0] ?? null;
   const isChoiceOnlyPendingQuestion =
     activePendingProgress?.activeQuestion?.allowCustomAnswer === false;
+  const choiceOnly = work && isChoiceOnlyPendingQuestion;
+  // A choice-only single selection advances through T3 without a Submit click.
+  // Keep the fallback action available if an answer is restored or needs resubmission.
+  const directChoice =
+    choiceOnly &&
+    !activePendingProgress?.activeQuestion?.multiSelect &&
+    activePendingProgress?.isLastQuestion &&
+    !activePendingResolvedAnswers &&
+    !activePendingIsResponding;
   const showComposerTopDrawer = pendingUserInputs.length > 0;
   const showCollapsedMobilePromptRow = isComposerCollapsedMobile;
   const showComposerAttachAction =
@@ -1569,7 +1581,7 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         ? gt`Open composer to compact and send`
         : gt`Send message`;
   const showMobilePendingAnswerActions =
-    isMobileViewport && !isComposerCollapsedMobile && activePendingProgress !== null;
+    isMobileViewport && !isComposerCollapsedMobile && activePendingProgress !== null && !choiceOnly;
 
   const setPrompt = (nextPrompt: string) => {
     setComposerDraftPrompt(composerDraftTarget, nextPrompt);
@@ -4457,6 +4469,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
     : shortcutLabelForCommand(keybindings, "thread.stop", {
         context: { composerEmpty: true, turnRunning: true },
       });
+  const question =
+    pendingUserInputs.length > 0 ? (
+      <ComposerPendingUserInputPanel
+        work={!!work}
+        pendingUserInputs={pendingUserInputs}
+        cwd={gitCwd ?? undefined}
+        threadRef={routeThreadRef}
+        disabled={!canOperateThread}
+        respondingRequestIds={
+          activePendingIsResponding && activePendingUserInput
+            ? [...respondingRequestIds, activePendingUserInput.requestId]
+            : respondingRequestIds
+        }
+        answers={activePendingDraftAnswers}
+        questionIndex={activePendingQuestionIndex}
+        onToggleOption={onSelectActivePendingUserInputOption}
+        onAdvance={onAdvanceActivePendingUserInput}
+        onDismiss={onDismissActivePendingUserInput}
+      />
+    ) : null;
   const composerForm = (
     <form
       ref={composerFormRef}
@@ -4532,27 +4564,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
         <ComposerBanner.Column>
           <ComposerBannerStack items={shelfItems} />
           <ReadAloudBar />
-          {showComposerTopDrawer ? (
+          {showComposerTopDrawer && !work ? (
             <ComposerBanner.Attachment>
               <ComposerBanner.Root data-chat-composer-top-drawer="true" variant="info">
-                {pendingUserInputs.length > 0 ? (
-                  <ComposerPendingUserInputPanel
-                    pendingUserInputs={pendingUserInputs}
-                    cwd={gitCwd ?? undefined}
-                    threadRef={routeThreadRef}
-                    disabled={!canOperateThread}
-                    respondingRequestIds={
-                      activePendingIsResponding && activePendingUserInput
-                        ? [...respondingRequestIds, activePendingUserInput.requestId]
-                        : respondingRequestIds
-                    }
-                    answers={activePendingDraftAnswers}
-                    questionIndex={activePendingQuestionIndex}
-                    onToggleOption={onSelectActivePendingUserInputOption}
-                    onAdvance={onAdvanceActivePendingUserInput}
-                    onDismiss={onDismissActivePendingUserInput}
-                  />
-                ) : null}
+                {question}
               </ComposerBanner.Root>
             </ComposerBanner.Attachment>
           ) : null}
@@ -4582,13 +4597,26 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             data-chat-composer-surface="true"
             data-chat-composer-mobile-collapsed={isComposerCollapsedMobile ? "true" : "false"}
             className={cn(
-              "rounded-2xl transition-[background-color] duration-200",
+              "rounded-2xl transition-[background-color] duration-200 work:rounded-xl",
               "in-data-[thread-context-over]:bg-accent/45 in-data-[thread-context-over]:ring-1 in-data-[thread-context-over]:ring-inset in-data-[thread-context-over]:ring-primary/70",
               isDragOverComposer ? "bg-accent/45 ring-1 ring-inset ring-primary/70" : null,
               projectSelectionRequired ? "opacity-75" : null,
               composerProviderState.composerSurfaceClassName,
             )}
           >
+            {work && hasMessageToSend && !activePendingProgress && pendingApprovals.length ? (
+              <WorkReplyNotice
+                approvals={pendingApprovals.filter((item) => !heldRequestIds.has(item.requestId))}
+              />
+            ) : null}
+            {work && question ? (
+              <div
+                className="px-1 pt-2 pb-1 text-xs work-short:pt-1 work-short:pb-0"
+                data-chat-composer-top-drawer="true"
+              >
+                {question}
+              </div>
+            ) : null}
             {showCollapsedMobilePromptRow ? (
               <div className="flex items-center justify-between gap-2 px-3 py-2">
                 <button
@@ -4684,8 +4712,8 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
               data-chat-composer-body="true"
               className={cn(
                 "relative px-4 pb-2",
-                "pt-3.5 sm:pt-4",
-                isComposerCollapsedMobile && "hidden",
+                "pt-3.5 sm:pt-4 work-short:py-1.5",
+                (isComposerCollapsedMobile || choiceOnly) && "hidden",
               )}
             >
               {isStashMenuOpen && !composerMenuOpen && (
@@ -4911,9 +4939,11 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
             !speechInput.setup.open ? null : (
               <div
                 data-chat-composer-footer="true"
+                data-work-direct-choice={directChoice || undefined}
                 className={cn(
                   "flex min-w-0 flex-nowrap items-center overflow-visible px-2 pb-2",
                   pendingUserInputs.length > 0 && "pt-2",
+                  choiceOnly && "mx-4 items-center border-t px-0 py-2.5 work-short:py-1",
                   showMobilePendingAnswerActions &&
                     speechInput.state.phase === "idle" &&
                     "hidden sm:flex",
@@ -4932,7 +4962,10 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     ref={attachExpandedComposerControls}
                     data-chat-composer-controls="footer"
                     data-chat-composer-footer-controls="true"
-                    className={cn("relative flex min-w-0 flex-1 items-center justify-end gap-0.5")}
+                    className={cn(
+                      "relative flex min-w-0 flex-1 items-center gap-0.5",
+                      choiceOnly ? "justify-start" : "justify-end",
+                    )}
                   >
                     {composerControls}
                   </div>
@@ -4968,7 +5001,12 @@ export const ChatComposer = memo(function ChatComposer(props: ChatComposerProps)
                     keepFullHistory={props.keepFullHistory}
                     onToggleKeepFullHistory={props.onToggleKeepFullHistory}
                   >
-                    {speechControls}
+                    {work &&
+                    (isComposerApprovalState || choiceOnly) &&
+                    speechInput.state.phase === "idle" &&
+                    !speechDownload
+                      ? null
+                      : speechControls}
                     <VoiceInputSetup
                       environmentId={speechInput.transcriptionEnvironmentId}
                       open={speechInput.setup.open}

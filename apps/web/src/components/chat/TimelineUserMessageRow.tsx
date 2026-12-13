@@ -1,3 +1,4 @@
+import { useThreadWork } from "../work/WorkContext";
 import { copySnapshot as copySnapshotToClipboard } from "./copySnapshot";
 import { InlineAudioPreview } from "../files/InlineAudioPreview";
 import { filePreviewKind } from "@t3tools/shared/filePreview";
@@ -39,6 +40,7 @@ import {
 import ChatMarkdown from "../ChatMarkdown";
 import {
   ArrowRightIcon,
+  CornerDownRightIcon,
   CalendarClockIcon,
   ChevronDownIcon,
   DownloadIcon,
@@ -91,6 +93,7 @@ import { markdownProseDirection } from "~/textDirection";
 import { useMediaQuery } from "~/hooks/useMediaQuery";
 import { formatChatTimestampTooltip, formatDayAwareTimestamp } from "../../timestampFormat";
 import { WorkflowOpeningBlock } from "./WorkflowOpeningBlock";
+import { markdownPlainText } from "./timelineMinimapItems";
 import { useTallEnoughToFold } from "./useTallEnoughToFold";
 import { TimelineRowCtx, TimelineRowActivityCtx, type TimelineRow } from "./timelineRowContext";
 import {
@@ -513,6 +516,7 @@ export function FoldedMessageHeader(props: {
   label: string;
   /** A generic label (not a thread title) never truncates, whatever its length in the UI language. */
   fitLabel?: boolean;
+  quiet?: boolean;
   summary: string;
   expanded: boolean;
   onToggle: () => void;
@@ -524,22 +528,29 @@ export function FoldedMessageHeader(props: {
       aria-expanded={props.expanded}
       data-scroll-anchor-ignore
       onClick={props.onToggle}
-      className="flex w-full min-w-0 items-center gap-1.5 rounded-2xl px-3 py-2 text-left text-sm focus-visible:outline-2 focus-visible:outline-ring"
+      className={cn(
+        "flex w-full min-w-0 items-center gap-1.5 text-left focus-visible:outline-2 focus-visible:outline-ring",
+        props.quiet
+          ? "rounded-md px-1 py-1.5 text-(length:--work-label) text-muted-foreground hover:bg-muted hover:text-foreground"
+          : "rounded-2xl px-3 py-2 text-sm",
+      )}
     >
       <Icon className="size-4 shrink-0 stroke-2 text-muted-foreground" />
       <span
         className={cn(
           "shrink-0 text-muted-foreground",
+          props.quiet && "font-medium",
           props.fitLabel !== true && "max-w-1/2 truncate",
         )}
       >
         {props.label}
       </span>
+      {props.quiet && props.summary ? <span aria-hidden>·</span> : null}
       {/* Mentioned macOS paths can be NFD; compose them like the chips in the body. */}
       <span className="min-w-0 flex-1 truncate">{props.summary.normalize("NFC")}</span>
       <ChevronDownIcon
         className={cn(
-          "size-3.5 shrink-0 text-muted-foreground transition-transform",
+          "size-3.5 shrink-0 text-muted-foreground motion-safe:transition-transform",
           props.expanded && "rotate-180",
         )}
       />
@@ -602,14 +613,23 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
     (attachment) => !isImageAttachment(attachment) && !isFileAttachment(attachment),
   );
   const userMessage = resolveUserMessagePresentation(row.message);
-  // Messages from other agents fold to one line so the user's own messages stay easy to find.
-  const folded = userMessage.attribution === "agent";
+  const work = useThreadWork(ctx.threadRef);
+  const latest = work?.thread?.latestRun;
+  const priorPrompt =
+    work &&
+    !work.activity &&
+    userMessage.attribution === null &&
+    !row.message.attachments?.length &&
+    (userMessage.text.length > 96 || userMessage.text.includes("\n")) &&
+    (work.pending || latest?.status === "completed" || row.message.runId !== latest?.runId);
+  const folded = userMessage.attribution === "agent" || !!priorPrompt;
   const [expanded, setExpanded] = useState(false);
   const revealFoldRef = findRevealRef(() => setExpanded(true));
   const senderShell = useQuietThreadShell(folded ? senderRef : null);
   const senderTitle = senderShell?.title.trim() || row.message.linkedSender?.title.trim();
-  const senderLabel =
-    senderTitle || gt({ context: "sender of a message from another agent" })`Agent`;
+  const senderLabel = priorPrompt
+    ? gt({ context: "author of the user's own message" })`You`
+    : senderTitle || gt({ context: "sender of a message from another agent" })`Agent`;
   // Only an environment this client is connected to can open the sender's thread there.
   const linkedSenderEnvironment = useEnvironment(row.message.linkedSender?.environmentId ?? null);
   const canOpenSender =
@@ -1034,7 +1054,7 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
   return (
     <div
       className="group @container flex flex-col items-end gap-1"
-      data-user-message-attribution={folded ? "agent" : undefined}
+      data-user-message-attribution={userMessage.attribution === "agent" ? "agent" : undefined}
     >
       {userMessage.attribution === "t3code" ? (
         <p
@@ -1095,6 +1115,8 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
             : !mediaOnly && !fileCardsOnly && !audioOnly && "bg-message",
           !folded && !mediaOnly && !fileCardsOnly && !audioOnly && "p-3",
           folded && expanded && "w-full",
+          folded && work && "w-full max-w-full rounded-lg",
+          folded && work && !expanded && "bg-transparent",
         )}
         data-user-message-bubble=""
       >
@@ -1110,10 +1132,18 @@ function UserTimelineRow({ row }: { row: Extract<TimelineRow, { kind: "message" 
         )}
         {folded ? (
           <FoldedMessageHeader
-            icon={MessagesSquareIcon}
+            icon={priorPrompt ? CornerDownRightIcon : MessagesSquareIcon}
+            quiet={!!work}
             label={senderLabel}
             fitLabel={!senderTitle}
-            summary={foldSummary}
+            summary={
+              work && foldSummary
+                ? markdownPlainText(foldSummary.slice(0, 1500), {
+                    escapeHtml: true,
+                    singleTilde: false,
+                  }) || foldSummary
+                : foldSummary
+            }
             expanded={expanded}
             onToggle={() => setExpanded((value) => !value)}
           />

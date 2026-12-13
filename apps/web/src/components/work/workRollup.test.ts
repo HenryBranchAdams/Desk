@@ -1,3 +1,4 @@
+import * as DateTime from "effect/DateTime";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type {
   EnvironmentProject,
@@ -10,6 +11,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { makeThreadFixture } from "~/test-fixtures";
 import {
   briefingTasks,
+  sinceBriefing,
   contains,
   linkedFiles,
   owningProject,
@@ -165,6 +167,45 @@ describe("Work updates", () => {
     expect(rollup(rows, projectFolder(owners)).total).toBe(2);
     expect(rollup(rows, projectFolder(root)).total).toBe(5);
     expect(rollup(rows, projectFolder(away)).rows[0]?.tasks[0]?.status?.reason).toBe("approval");
+  });
+
+  it("surfaces only recent, dated changes to a written briefing in the current scope", () => {
+    const request = task(owners, "question", {
+      hasPendingUserInput: true,
+      pendingUserInputAt: now,
+    });
+    const completedAt = "2026-05-01T11:58:00.000Z";
+    const oldHost = task(bank, "old-host", { latestRun: run("completed", now) });
+    const complete = task(bank, "done", {
+      latestRun: run("completed", completedAt),
+      source: {
+        ...task(bank, "done").source,
+        latestRunCompletedAt: DateTime.makeUnsafe(completedAt),
+      },
+    });
+    const started = task(owners, "draft", {
+      latestRun: { ...run("running", null), startedAt: "2026-05-01T11:45:00.000Z" },
+    });
+    const rows = rollup(
+      streams([
+        oldHost,
+        task(owners, "renamed", { hasPendingApprovals: true }),
+        task(owners, "old", { latestRun: run("completed", earlier) }),
+        task(bank, "still-running", { runtime: runtime("running") }),
+        task(away, "elsewhere", { latestRun: run("completed") }),
+        complete,
+        request,
+        started,
+      ]),
+      projectFolder(close),
+    ).rows;
+    expect(sinceBriefing(rows, earlier).map((entry) => entry.thread.id)).toEqual([
+      request.id,
+      complete.id,
+    ]);
+    expect(sinceBriefing(rows, now)).toEqual([]);
+    const active = rollup(streams([started]), projectFolder(close)).rows;
+    expect(sinceBriefing(active, earlier)[0]?.thread.id).toBe(started.id);
   });
 
   it("bounds briefing references and puts questions from other workstreams before finished work", () => {

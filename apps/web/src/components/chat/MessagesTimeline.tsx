@@ -1,3 +1,4 @@
+import { WorkPostscript, WorkSummary } from "../work/WorkBoard";
 import { useThreadWork } from "../work/WorkContext";
 import { readAloudController } from "../../speech/readAloud";
 import { setReadAloudRevealer } from "../../speech/readAloudHighlight";
@@ -755,6 +756,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
     subagentRequests,
     expandedAttemptIds: visibleExpandedAttemptIds,
     expandedWorkGroupIds: paintedExpandedWorkGroupIds,
+    workMode: !!work,
     // Show the reply behind a decision instead of Zen's in-progress excerpt and timer.
     isWorking: isWorking && !(work && awaitingUser && !work.activity),
     runlessWorkActive,
@@ -1472,6 +1474,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
   const listHeader = (
     <>
       {parentThreadLink === null ? listHeaderLeadingContent : null}
+      {work ? <WorkSummary work={work} /> : null}
       {historyControls ? <TimelineHistoryControl {...historyControls} /> : null}
       {parentThreadLink !== null ? listHeaderLeadingContent : null}
     </>
@@ -1677,6 +1680,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
       status={footerStatus}
     >
       {gapControls(null)}
+      {work ? <WorkPostscript work={work} /> : null}
       {footer}
       {unmatchedPendingApprovals.length > 0 ? (
         <TimelineRowCtx value={sharedState}>

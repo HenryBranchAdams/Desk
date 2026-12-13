@@ -220,6 +220,35 @@ export function briefingTasks(rows: readonly Workstream[]) {
     .slice(0, 8);
 }
 
+/** A briefing is a snapshot. Only surface subsequent events with their own timestamp.
+ * Renames, reads and thread updates are not evidence of a new request or run. */
+export function sinceBriefing(rows: readonly Workstream[], completedAt: string) {
+  const after = Date.parse(completedAt);
+  return rows
+    .flatMap(({ project, tasks }) =>
+      tasks.flatMap(({ thread, status }) => {
+        if (!status) return [];
+        const run = thread.latestRun;
+        const request = thread.source.pendingRuntimeRequest;
+        // Older hosts may substitute the last thread edit for a missing completion time.
+        const completed = thread.source.latestRunCompletedAt;
+        let time = Number.NaN;
+        if (status.section === "done" || status.reason === "failed") {
+          if (completed) time = DateTime.toEpochMillis(completed);
+        } else if (status.section === "working") {
+          if (run?.startedAt) time = Date.parse(run.startedAt);
+        } else if (request) {
+          time = DateTime.toEpochMillis(request.createdAt);
+        } else if (status.reason === "input" && thread.pendingUserInputAt) {
+          time = Date.parse(thread.pendingUserInputAt);
+        }
+        return time > after ? [{ project, thread, status, time }] : [];
+      }),
+    )
+    .sort((a, b) => b.time - a.time)
+    .slice(0, 2);
+}
+
 /** Join by physical project id before any folder filtering. A nested project has one owner. */
 export function workstreams(
   projects: readonly EnvironmentProject[],

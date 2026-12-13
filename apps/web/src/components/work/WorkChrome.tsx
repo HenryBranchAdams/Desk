@@ -4,7 +4,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { useThreadActionMenu } from "~/hooks/useThreadActionMenu";
 import { contextMenuSourceOf } from "~/contextMenuSource";
 import { fileBreadcrumbParent } from "../files/filePath";
-import { readRecentReply } from "~/state/threads";
+import { latestActivity } from "./WorkTask";
 import {
   selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
@@ -57,7 +57,6 @@ import {
   briefingTasks,
   contains,
   folderKey,
-  linkedFiles,
   projectFolder,
   taskRef,
   workpaperPath,
@@ -83,16 +82,13 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
     const editor = composer.current;
     if (!editor || editor.getSendContext().answeringPendingUserInput) return;
     const tasks = briefingTasks(overview.rows).map(({ project, thread }) => {
-      const files = linkedFiles(
-        readRecentReply(thread)?.slice(0, 4000) ?? "",
-        thread.worktreePath ?? project.workspaceRoot,
-      )
-        .slice(0, 2)
-        .map((path) =>
-          serializeComposerFileLink(
-            resolveWorkspaceFilePath(path, thread.worktreePath ?? project.workspaceRoot),
-          ),
-        );
+      const files = (latestActivity(work, thread)?.references ?? [])
+        .flatMap((file) => {
+          const root = thread.worktreePath ?? project.workspaceRoot;
+          const path = workpaperPath(file, root);
+          return path ? [serializeComposerFileLink(resolveWorkspaceFilePath(path, root))] : [];
+        })
+        .slice(0, 2);
       const folder = workspaceRelativeFilePath(project.workspaceRoot, home.path);
       return [
         folder === "." ? project.title : folder,

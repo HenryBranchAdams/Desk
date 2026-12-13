@@ -1,5 +1,12 @@
-import type { OrchestrationV2RunFileActivity } from "@t3tools/contracts";
-import { assessFiles, fileRecords, hasNewActivity, type Stats, type Task } from "./workActivity";
+import type { OrchestrationV2RecentRun } from "@t3tools/contracts";
+import {
+  assessFiles,
+  reviewOutcome,
+  fileRecords,
+  hasNewActivity,
+  type Stats,
+  type Task,
+} from "./workActivity";
 import { isWorkReference } from "./workDraft";
 import * as DateTime from "effect/DateTime";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
@@ -371,7 +378,7 @@ describe("Work updates", () => {
 
 describe("Work activity", () => {
   const reply = DateTime.makeUnsafe("2026-05-01T11:30:00Z");
-  const report: OrchestrationV2RunFileActivity = {
+  const report: OrchestrationV2RecentRun = {
     runId: RunId.make("r1"),
     status: "completed",
     requestedAt: DateTime.makeUnsafe(earlier),
@@ -394,7 +401,7 @@ describe("Work activity", () => {
     [owners.workspaceRoot + "/Draft.md", file("2026-05-01T11:59:00Z")],
     [owners.workspaceRoot + "/Statement.csv", file("2026-05-01T11:45:00Z")],
   ]);
-  const assess = (patch: Partial<OrchestrationV2RunFileActivity>, state: Stats = stats) =>
+  const assess = (patch: Partial<OrchestrationV2RecentRun>, state: Stats = stats) =>
     assessFiles(
       fileRecords([first], new Map([[first.thread.id, [{ ...report, ...patch }]]])),
       state,
@@ -414,6 +421,24 @@ describe("Work activity", () => {
     expect(
       assess({}, new Map([[owners.workspaceRoot + "/Draft.md", file("2026-05-02T08:00:00Z")]])),
     ).toEqual(["unconfirmed", "changed"]);
+  });
+
+  it("puts stale evidence and failed writes ahead of an optimistic reply", () => {
+    const current = { ...report, replyExcerpt: "Everything is ready." };
+    const records = fileRecords([first], new Map([[first.thread.id, [current]]]));
+    const files = assessFiles(records, stats);
+    expect(reviewOutcome(current, files)).toBe("changed");
+    expect(reviewOutcome({ ...current, declined: true }, files)).toBe("declined");
+    expect(
+      reviewOutcome({ ...current, changes: [{ path: "Draft.md", status: "failed" }] }, files),
+    ).toBe("writeFailed");
+    expect(reviewOutcome(current, assessFiles(records, new Map()))).toBe("unconfirmed");
+    expect(
+      reviewOutcome(
+        current,
+        files.filter((file) => file.change),
+      ),
+    ).toBeNull();
   });
 
   it("keeps a citation available during follow-up, using the most recent reply for that file", () => {

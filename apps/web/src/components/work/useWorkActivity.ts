@@ -1,9 +1,10 @@
+import { groupBy } from "effect/Array";
 import { useEffect, useState } from "react";
 import type {
   OrchestrationV2ThreadLinkMetadata,
   ThreadId,
   ScopedThreadRef,
-  OrchestrationV2RunFileActivity,
+  OrchestrationV2RecentRun,
   FilesystemEntryMetadata,
 } from "@t3tools/contracts";
 import { resolveWorkspaceFilePath } from "@t3tools/shared/path";
@@ -59,7 +60,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   const load = useStableCallback(async (key: string, signal: AbortSignal) => {
     if (!environmentId) return;
     const links = new Map<ThreadId, ScopedThreadRef>();
-    const activity = new Map<ThreadId, readonly OrchestrationV2RunFileActivity[]>();
+    const activity = new Map<ThreadId, readonly OrchestrationV2RecentRun[]>();
     const stats = new Map<string, FilesystemEntryMetadata | null>();
     let unavailable = false;
     for (let i = 0; i < selected.length; i += 16) {
@@ -77,8 +78,8 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
       const lookup: Readonly<Record<string, OrchestrationV2ThreadLinkMetadata>> = result.value;
       for (const { thread, project } of batch) {
         const metadata = lookup[thread.id];
-        if (metadata?.projectId === project.id && metadata.recentFiles) {
-          activity.set(thread.id, metadata.recentFiles);
+        if (metadata?.projectId === project.id && metadata.recentRuns) {
+          activity.set(thread.id, metadata.recentRuns);
           if (
             metadata.initialThreadLink?.environmentId === environmentId &&
             metadata.initialThreadLink.threadId !== thread.id
@@ -133,6 +134,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   }
   return {
     files,
+    byThread: groupBy(files, (file) => file.task.thread.id),
     readerRevision,
     linkedFrom: activeRef && recent?.links.get(activeRef.threadId),
     linkedTasks: activeRef

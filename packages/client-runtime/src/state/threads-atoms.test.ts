@@ -1,8 +1,6 @@
 import {
   EnvironmentId,
   EventId,
-  MessageId,
-  RunId,
   ORCHESTRATION_V2_WS_METHODS,
   TurnItemId,
   type OrchestrationV2ThreadHistoryPage,
@@ -272,27 +270,7 @@ describe("createEnvironmentThreadStateAtoms", () => {
 
   it.effect("keeps warm data and resumes a completed cursor without loading another snapshot", () =>
     Effect.gen(function* () {
-      const message = {
-        id: MessageId.make("reply"),
-        threadId: THREAD_ID,
-        runId: RunId.make("last-run"),
-        nodeId: null,
-        role: "assistant",
-        text: "Draft is ready",
-        attachments: [],
-        streaming: false,
-        createdBy: "agent",
-        creationSource: "provider",
-        createdAt: THREAD.updatedAt,
-        updatedAt: THREAD.updatedAt,
-      } as const;
-      const h = yield* makeHarness({
-        snapshot: { ...SNAPSHOT, projection: { ...THREAD, messages: [message] } },
-      });
-      const peek = () => h.rawAtoms.peekProjection(h.registry, TARGET.environmentId, THREAD_ID);
-      const beforePeek = h.registry.getNodes().size;
-      expect(peek()).toBeNull();
-      expect(h.registry.getNodes().size).toBe(beforePeek);
+      const h = yield* makeHarness();
       const unmount = h.registry.mount(h.stateAtom);
       const first = yield* Queue.take(h.subscriptions);
       yield* Queue.offer(first.events, {
@@ -311,8 +289,6 @@ describe("createEnvironmentThreadStateAtoms", () => {
       const before = currentThread(h.registry, h.stateAtom);
       unmount();
       yield* Deferred.await(first.closed);
-      expect(peek()?.messages).toEqual([message]);
-      expect(h.counts()).toEqual({ httpLoads: 0, diskLoads: 1, opened: 1, active: 0 });
       const remount = h.registry.mount(h.stateAtom);
       expect(currentThread(h.registry, h.stateAtom)).toBe(before);
       const next = yield* Queue.take(h.subscriptions);

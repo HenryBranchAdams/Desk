@@ -1,9 +1,10 @@
 import type {
   ScopedThreadRef,
-  OrchestrationV2RunFileActivity,
+  OrchestrationV2RecentRun,
   ThreadId,
   RunId,
 } from "@t3tools/contracts";
+import { truncate } from "@t3tools/shared/String";
 import { extractMarkdownLinkHrefs, parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
@@ -12,7 +13,7 @@ import type * as SqlClient from "effect/sql/SqlClient";
 const MAX_CHANGES = 12;
 const MAX_PATH = 1024;
 
-type Activity = OrchestrationV2RunFileActivity;
+type Activity = OrchestrationV2RecentRun;
 type FileEvent = {
   readonly run_id: RunId;
   readonly type: "approval_request" | "file_change";
@@ -52,11 +53,11 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
 ) {
   const result = new Map<
     ThreadId,
-    { recentFiles: Activity[]; initialThreadLink?: ScopedThreadRef }
+    { recentRuns: Activity[]; initialThreadLink?: ScopedThreadRef }
   >();
   // Use the thread/ordinal index per id, not a window over the run history.
   const selected = ids.slice(0, 16);
-  for (const id of selected) result.set(id, { recentFiles: [] });
+  for (const id of selected) result.set(id, { recentRuns: [] });
   const runs = yield* sql<{
     readonly thread_id: ThreadId;
     readonly run_id: RunId;
@@ -144,7 +145,20 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       .slice(0, 6);
     const records = byRun.get(run.run_id) ?? [];
     const summary = summarizeChanges(records);
-    result.get(run.thread_id)?.recentFiles.push({
+    const row = result.get(run.thread_id);
+    const incomplete = summary.incomplete || records.length >= 25;
+    const excerpt =
+      !row?.recentRuns.length &&
+      run.status === "completed" &&
+      run.completed_at &&
+      run.reply &&
+      !incomplete &&
+      !summary.declined &&
+      summary.changes.every((change) => change.status === "completed")
+        ? truncate(run.reply, 360)
+        : undefined;
+    row?.recentRuns.push({
+      ...(excerpt ? { replyExcerpt: excerpt } : {}),
       runId: run.run_id,
       status: run.status,
       requestedAt: DateTime.makeUnsafe(run.requested_at),
@@ -152,7 +166,7 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
       replyAt: run.reply_at ? DateTime.makeUnsafe(run.reply_at) : null,
       references,
       ...summary,
-      incomplete: summary.incomplete || records.length >= 25,
+      incomplete,
     });
   }
   return result;

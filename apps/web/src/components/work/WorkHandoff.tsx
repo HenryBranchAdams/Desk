@@ -188,7 +188,16 @@ export function WorkHandoff({
 }: Props & { composer: { current: ChatComposerHandle | null }; input: Handoff }) {
   const gt = useGT();
   const { thread, home, project } = work;
-  const [sources] = useState(() => sourcesFor(work, input));
+  const detail = useQuietThreadProjection(thread ? work.activeRef : null);
+  const [sources] = useState(() => {
+    const current = detail?.projection.messages.findLast(
+      (message) =>
+        message.role === "assistant" &&
+        message.runId === thread?.latestRun?.runId &&
+        !message.streaming,
+    );
+    return sourcesFor(work, input, current?.text);
+  });
   const [files, setFiles] = useState(sources.selected);
   const [includeQuote, setIncludeQuote] = useState(!!input.selection);
   const [quote, setQuote] = useState(sources.quote);

@@ -4,6 +4,7 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   CircleSlashIcon,
+  TriangleAlertIcon,
   XIcon,
 } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
@@ -19,10 +20,8 @@ import {
   taskAppearance,
   TaskDetail,
   TaskCounts,
-  declinedAction,
-  resultExcerpt,
+  taskResult,
 } from "./WorkTask";
-import { readRecentReply } from "~/state/threads";
 import { ReturnResult } from "./WorkHandoff";
 import { EvidenceWarning } from "./WorkReviewControls";
 import { cn } from "~/lib/utils";
@@ -129,14 +128,14 @@ function Row({ work, row }: { work: Work; row: Workstream }) {
         {(open ? tasks : [first]).map((task) => {
           const { status, thread } = task;
           if (!status) return null;
-          const { Icon, tone, declined } = taskAppearance(work, thread, status);
+          const { Icon, tone, warning } = taskAppearance(work, thread, status);
           return (
             <li key={thread.id}>
               <button
                 type="button"
                 data-work-row
                 aria-description={
-                  declined || status.reason !== status.section
+                  warning || status.reason !== status.section
                     ? project.workspaceRoot
                     : labels[status.reason] + " · " + project.workspaceRoot
                 }
@@ -454,15 +453,18 @@ function WorkPanelFrame({
 
 export function WorkPostscript({ work }: { work: Work }) {
   const detail = useQuietThreadProjection(work.thread ? work.activeRef : null);
-  if (work.thread && declinedAction(work, work.thread, detail?.projection)) {
+  const labels = useLabels();
+  const warning = work.thread && taskResult(work, work.thread, detail?.projection).warning;
+  if (warning === "declined" || warning === "writeFailed") {
+    const Icon = warning === "declined" ? CircleSlashIcon : TriangleAlertIcon;
     return (
       <div className="chat-content-lane px-1">
         <div
           aria-live="polite"
           className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm font-medium text-warning-foreground"
         >
-          <CircleSlashIcon className="size-4 shrink-0" />
-          <T>Action declined</T>
+          <Icon className="size-4 shrink-0" />
+          {labels[warning]}
           <Button
             size="xs"
             variant="outline"
@@ -475,7 +477,15 @@ export function WorkPostscript({ work }: { work: Work }) {
       </div>
     );
   }
-  if (work.view === "home") return <BriefingUpdates work={work} />;
+  if (work.view === "home") {
+    const reply = detail?.projection.messages.some(
+      (message) =>
+        message.runId === work.thread?.latestRun?.runId &&
+        message.role === "assistant" &&
+        !message.streaming,
+    );
+    return reply ? <BriefingUpdates work={work} /> : null;
+  }
   const files =
     work.thread &&
     work.reviewState.files.filter(
@@ -528,8 +538,7 @@ function BriefingUpdates({ work }: { work: Work }) {
     !work.overview ||
     run?.status !== "completed" ||
     !run.completedAt ||
-    !work.thread ||
-    !readRecentReply(work.thread)
+    !work.thread
   )
     return null;
   const updates = sinceBriefing(work.overview.rows, run.completedAt);
@@ -541,18 +550,8 @@ function BriefingUpdates({ work }: { work: Work }) {
       </h3>
       <ul className="mt-1">
         {updates.map(({ project, thread, status }) => {
-          const { declined, Icon, tone } = taskAppearance(work, thread, status);
-          const output = work.reviewState.files.find(
-            (file) =>
-              file.state === "recorded" &&
-              file.task.thread.id === thread.id &&
-              file.run.runId === thread.latestRun?.runId,
-          );
-          const result = output
-            ? fileDisplayName(output.path)
-            : !declined && status.section === "done"
-              ? resultExcerpt(thread)
-              : null;
+          const { warning, Icon, tone, output, excerpt } = taskAppearance(work, thread, status);
+          const result = output ? fileDisplayName(output.path) : excerpt;
           return (
             <li key={thread.id}>
               <button
@@ -566,13 +565,11 @@ function BriefingUpdates({ work }: { work: Work }) {
                     <span className={cn("flex min-w-0 items-center gap-1.5", tone)}>
                       <Icon className="size-3.5 shrink-0" />
                       <span className="truncate">
-                        {declined ? (
-                          <T>Action declined</T>
-                        ) : status.section === "done" && !result ? (
-                          labels.finished
-                        ) : (
-                          labels[status.reason]
-                        )}
+                        {warning
+                          ? labels[warning]
+                          : status.section === "done" && !result
+                            ? labels.finished
+                            : labels[status.reason]}
                       </span>
                     </span>
                   </span>
@@ -739,7 +736,10 @@ export function WorkSummary({ work }: { work: Work }) {
   const appearance =
     source && status ? taskAppearance(work, source.thread, status, detail?.projection) : null;
   // A declined request already has an outcome and activity control below the exchange.
-  const Icon = appearance?.declined ? null : appearance?.Icon;
+  const Icon =
+    appearance?.warning === "declined" || appearance?.warning === "writeFailed"
+      ? null
+      : appearance?.Icon;
   const title = coordinator ? (decision?.thread.title ?? work.scopeName) : thread?.title;
   const total = counts.attention + (ownRequest ? 1 : 0);
   return (
@@ -761,7 +761,7 @@ export function WorkSummary({ work }: { work: Work }) {
               {coordinator && total > 1
                 ? gt`${{ count: total }} tasks need you`
                 : status.section === "done"
-                  ? labels.finished
+                  ? labels[appearance.warning ?? "finished"]
                   : labels[coordinator ? status.section : status.reason]}
             </span>
           ) : null}

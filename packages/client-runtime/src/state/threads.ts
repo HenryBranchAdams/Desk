@@ -29,7 +29,7 @@ import * as Semaphore from "effect/Semaphore";
 import * as Stream from "effect/Stream";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import { HttpClient } from "effect/http";
-import { Atom, type AtomRegistry } from "effect/reactivity";
+import { Atom } from "effect/reactivity";
 
 import { observeServerTime } from "../clock.ts";
 import * as RemoteEnvironmentAuthorization from "../authorization/service.ts";
@@ -1783,18 +1783,6 @@ export function createEnvironmentThreadStateAtoms<R, E>(
   return {
     stateAtom: (environmentId: EnvironmentIdType, threadId: ThreadIdType) =>
       family(threadKey({ environmentId, threadId })),
-    /** Peek at an already opened thread without mounting its live stream or loading history. */
-    peekProjection(
-      registry: AtomRegistry.AtomRegistry,
-      environmentId: EnvironmentIdType,
-      threadId: ThreadIdType,
-    ) {
-      const atom = resumeFamily(threadKey({ environmentId, threadId }));
-      const cache: Option.Option<ThreadResumeCache> =
-        registry.getNodes().get(atom)?.valueOption() ?? Option.none();
-      const data = Option.getOrUndefined(cache)?.snapshot?.state.data;
-      return data && Option.isSome(data) ? data.value : null;
-    },
   };
 }
 

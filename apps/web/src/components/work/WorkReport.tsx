@@ -19,7 +19,7 @@ import { matchesThread } from "./workRollup";
 import { hasNewActivity, type AssessedFile, type Task } from "./workActivity";
 import type { Work } from "./WorkContext";
 import { FileGlyph } from "./WorkSidebar";
-import { taskAppearance, useLabels, resultExcerpt } from "./WorkTask";
+import { taskAppearance, useLabels } from "./WorkTask";
 import { byLocation, needsReview, openTask, useFileLabels } from "./WorkReviewControls";
 
 export type Report = "updates" | "files" | "decisions";
@@ -56,15 +56,7 @@ function Tasks({ work, tasks, title }: { work: Work; tasks: readonly Task[]; tit
         if (!status) return null;
         const time =
           status.section === "working" ? (thread.latestRun?.startedAt ?? status.when) : status.when;
-        const { Icon, declined, tone } = taskAppearance(work, thread, status);
-        const output = work.reviewState.files.find(
-          (file) =>
-            file.state === "recorded" &&
-            file.task.thread.id === thread.id &&
-            file.run.runId === thread.latestRun?.runId,
-        );
-        const excerpt =
-          status.section === "done" && !declined && !output ? resultExcerpt(thread) : null;
+        const { Icon, warning, tone, output, excerpt } = taskAppearance(work, thread, status);
         return (
           <li key={thread.id}>
             <button
@@ -78,8 +70,8 @@ function Tasks({ work, tasks, title }: { work: Work; tasks: readonly Task[]; tit
                 <span className="flex items-baseline justify-between gap-x-2 text-xs text-muted-foreground">
                   <span className="min-w-0 truncate">
                     {work.projectLabel(project)} ·{" "}
-                    <span className={declined || status.section === "attention" ? tone : undefined}>
-                      {declined ? <T>Action declined</T> : labels[status.reason]}
+                    <span className={warning || status.section === "attention" ? tone : undefined}>
+                      {labels[warning ?? status.reason]}
                     </span>
                   </span>
                   <time dateTime={time} className="shrink-0 tabular-nums">

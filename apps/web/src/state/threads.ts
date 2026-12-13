@@ -15,17 +15,10 @@ import {
   createThreadEnvironmentAtoms,
   createThreadFamilyAtoms,
 } from "@t3tools/client-runtime/state/threads";
-import type {
-  EnvironmentId,
-  OrchestrationV2ThreadShell,
-  OrchestrationV2ThreadProjection,
-  ThreadId,
-} from "@t3tools/contracts";
+import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { AsyncResult, Atom } from "effect/reactivity";
 
-import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
-import { appAtomRegistry } from "../rpc/atomRegistry";
 import { environmentCatalog } from "../connection/catalog";
 import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
 import { connectionAtomRuntime } from "../connection/runtime";
@@ -49,44 +42,6 @@ export const threadEnvironment = createThreadEnvironmentAtoms(
 );
 const environmentThreads = createEnvironmentThreadStateAtoms(connectionAtomRuntime);
 export const environmentThreadStateAtom = environmentThreads.stateAtom;
-
-/** Read from T3's existing resume cache without warming an unvisited thread. */
-function readResumeSnapshot(thread: EnvironmentThreadShell) {
-  return environmentThreads.peekProjection(appAtomRegistry, thread.environmentId, thread.id);
-}
-
-/** A newer run must never inherit an earlier decision, even when two requests overlap. */
-export function hasDeclinedAction(
-  thread: EnvironmentThreadShell,
-  detail: Pick<
-    OrchestrationV2ThreadProjection,
-    "nodes" | "runtimeRequests"
-  > | null = readResumeSnapshot(thread),
-) {
-  const runId = thread.latestRun?.runId;
-  return (
-    !!runId &&
-    !!detail?.runtimeRequests.some(
-      (request) =>
-        request.decision === "decline" &&
-        detail.nodes.some((node) => node.id === request.nodeId && node.runId === runId),
-    )
-  );
-}
-
-/** A newer run must never inherit an earlier reply. */
-export function readRecentReply(thread: EnvironmentThreadShell) {
-  const run = thread.latestRun;
-  if (!run) return null;
-  const summary = thread.source.latestVisibleMessage;
-  if (summary?.role === "assistant" && summary.id === run.assistantMessageId) return summary.text;
-  return (
-    readResumeSnapshot(thread)?.messages.findLast(
-      (message) =>
-        message.runId === run.runId && message.role === "assistant" && !message.streaming,
-    )?.text ?? null
-  );
-}
 export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
   environmentThreads.stateAtom,
 );

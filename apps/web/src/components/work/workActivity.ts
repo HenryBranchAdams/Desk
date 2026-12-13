@@ -2,7 +2,7 @@ import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import type {
   FilesystemEntryMetadata,
-  OrchestrationV2RunFileActivity as Run,
+  OrchestrationV2RecentRun as Run,
   ThreadId,
 } from "@t3tools/contracts";
 import {
@@ -207,3 +207,20 @@ export function assessFiles(records: readonly FileRecord[], stats: Stats) {
 }
 
 export type AssessedFile = ReturnType<typeof assessFiles>[number];
+
+/** Only the latest run can speak for the task. Never repeat a recommendation next to
+ * evidence that invalidates it, or mistake the agent's prose for a successful write. */
+export function reviewOutcome(run: Run, files: readonly AssessedFile[]) {
+  if (run.declined) return "declined";
+  if (run.changes.some((change) => change.status === "failed")) return "writeFailed";
+  if (files.some((file) => file.state === "conflict")) return "conflict";
+  if (files.some((file) => file.state === "missing")) return "missing";
+  if (files.some((file) => file.state === "changed")) return "changed";
+  if (
+    run.incomplete ||
+    run.changes.some((change) => change.status !== "completed") ||
+    files.some((file) => file.change && file.state === "unconfirmed")
+  )
+    return "unconfirmed";
+  return null;
+}

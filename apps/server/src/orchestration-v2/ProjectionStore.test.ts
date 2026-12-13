@@ -1672,6 +1672,30 @@ it.effect(
           completedAt: now,
         },
       });
+      yield* store.apply({
+        ...base,
+        id: EventId.make("event:link-files:reply"),
+        type: "message.updated",
+        payload: {
+          id: MessageId.make("reply"),
+          createdBy: "agent",
+          creationSource: "provider",
+          threadId,
+          runId,
+          nodeId,
+          role: "assistant",
+          streaming: false,
+          createdAt: now,
+          updatedAt: now,
+          attachments: [],
+          text:
+            "See [source](ledger%20data.csv) and [web](https://example.com)." + " Tail".repeat(400),
+        },
+      });
+      const excerpt = (yield* store.getThreadLinkMetadata([threadId], true))[threadId]
+        ?.recentRuns?.[0]?.replyExcerpt;
+      assert.isTrue(excerpt?.startsWith("See [source]"));
+      assert.isAtMost(excerpt?.length ?? 0, 363);
       const requestId = RuntimeRequestId.make("request:link-files");
       yield* store.apply({
         ...base,
@@ -1704,6 +1728,26 @@ it.effect(
         completedAt: now,
         updatedAt: now,
       };
+      // A completed turn and an optimistic reply are not evidence a write succeeded.
+      const write = {
+        ...item,
+        id: TurnItemId.make("write"),
+        ordinal: 3,
+        type: "file_change",
+        fileName: "files",
+        changes: [{ operation: "create", path: "note.md" }],
+        diffStr: "private content",
+      } satisfies OrchestrationV2TurnItem;
+      yield* store.apply({
+        ...base,
+        type: "turn-item.updated",
+        id: EventId.make("event:link-files:failed"),
+        payload: { ...write, status: "failed" },
+      });
+      const failed = (yield* store.getThreadLinkMetadata([threadId], true))[threadId]
+        ?.recentRuns?.[0];
+      assert.equal(failed?.changes[0]?.status, "failed");
+      assert.isUndefined(failed?.replyExcerpt);
       for (const payload of [
         {
           ...item,
@@ -1714,15 +1758,7 @@ it.effect(
           requestKind: "file-change",
           prompt: "Save file?",
         },
-        {
-          ...item,
-          id: TurnItemId.make("write"),
-          ordinal: 3,
-          type: "file_change",
-          fileName: "files",
-          changes: [{ operation: "create", path: "note.md" }],
-          diffStr: "private content",
-        },
+        write,
       ] satisfies OrchestrationV2TurnItem[]) {
         yield* store.apply({
           ...base,
@@ -1731,25 +1767,6 @@ it.effect(
           payload,
         });
       }
-      yield* store.apply({
-        ...base,
-        id: EventId.make("event:link-files:reply"),
-        type: "message.updated",
-        payload: {
-          id: MessageId.make("reply"),
-          createdBy: "agent",
-          creationSource: "provider",
-          threadId,
-          runId,
-          nodeId,
-          role: "assistant",
-          streaming: false,
-          createdAt: now,
-          updatedAt: now,
-          attachments: [],
-          text: "See [source](ledger%20data.csv) and [web](https://example.com).",
-        },
-      });
       const target = {
         environmentId: EnvironmentId.make("local"),
         threadId: ThreadId.make("origin"),
@@ -1772,12 +1789,12 @@ it.effect(
       } as const;
       yield* store.apply({
         ...base,
-        id: EventId.make("event:link-files:request"),
+        id: EventId.make("event:link-files:initial"),
         type: "message.updated",
         payload: message,
       });
       const plain = (yield* store.getThreadLinkMetadata([threadId]))[threadId];
-      assert.isUndefined(plain?.recentFiles);
+      assert.isUndefined(plain?.recentRuns);
       assert.isUndefined(plain?.initialThreadLink);
       const summary = (yield* store.getThreadLinkMetadata([threadId], true))[threadId];
       assert.deepEqual(summary?.initialThreadLink, target);
@@ -1795,7 +1812,7 @@ it.effect(
       assert.isUndefined(
         (yield* store.getThreadLinkMetadata([threadId], true))[threadId]?.initialThreadLink,
       );
-      const files = summary?.recentFiles;
+      const files = summary?.recentRuns;
       assert.deepEqual(files, [
         {
           runId,

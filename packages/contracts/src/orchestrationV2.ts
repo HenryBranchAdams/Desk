@@ -4556,13 +4556,15 @@ export const OrchestrationV2GetThreadTitlesInput = Schema.Struct({
 /** Titles of the requested threads that exist, archived ones included. Deleted and unknown ids are absent. */
 export const OrchestrationV2ThreadTitles = Schema.Record(ThreadId, Schema.String);
 
-/** A bounded index of files mentioned or reported changed. No messages, diffs or tool results. */
-export const OrchestrationV2RunFileActivity = Schema.Struct({
+/** Bounded activity for a visible thread. No transcript, diffs or tool results. */
+export const OrchestrationV2RecentRun = Schema.Struct({
   runId: RunId,
   status: OrchestrationV2RunStatus,
   requestedAt: Schema.DateTimeUtc,
   completedAt: Schema.NullOr(Schema.DateTimeUtc),
   replyAt: Schema.NullOr(Schema.DateTimeUtc),
+  /** A short excerpt only on the newest complete result. */
+  replyExcerpt: Schema.optionalKey(Schema.String),
   references: Schema.Array(Schema.String),
   changes: Schema.Array(
     Schema.Struct({
@@ -4574,12 +4576,12 @@ export const OrchestrationV2RunFileActivity = Schema.Struct({
   declined: Schema.Boolean,
   incomplete: Schema.Boolean,
 });
-export type OrchestrationV2RunFileActivity = typeof OrchestrationV2RunFileActivity.Type;
+export type OrchestrationV2RecentRun = typeof OrchestrationV2RecentRun.Type;
 
 export const OrchestrationV2ThreadLinkMetadata = Schema.Struct({
   /** One unambiguous native thread reference in the first request. It grants no access. */
   initialThreadLink: Schema.optionalKey(ScopedThreadRef),
-  recentFiles: Schema.optionalKey(Schema.Array(OrchestrationV2RunFileActivity)),
+  recentRuns: Schema.optionalKey(Schema.Array(OrchestrationV2RecentRun)),
   title: Schema.String,
   projectId: Schema.NullOr(ProjectId),
 });

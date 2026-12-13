@@ -1,4 +1,4 @@
-import { T, useGT } from "gt-react";
+import { useGT } from "gt-react";
 import {
   HistoryIcon,
   CircleDashedIcon,
@@ -7,13 +7,14 @@ import {
   ShieldQuestionIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { hasDeclinedAction, readRecentReply } from "~/state/threads";
+import type { ThreadStructure } from "@t3tools/client-runtime/state/models";
 import { cn } from "~/lib/utils";
 import type { WorkTask } from "./workRollup";
 import type { Work } from "./WorkContext";
-import { splitsSurrogatePair } from "@t3tools/shared/assistantCitations";
+import { reviewOutcome } from "./workActivity";
 import { truncate } from "@t3tools/shared/String";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
+
 export const sections = ["attention", "working", "done"] as const;
 export const icons = {
   attention: CircleHelpIcon,
@@ -28,32 +29,67 @@ export const tones = {
   declined: "text-warning-foreground",
 };
 
-export function declinedAction(
-  work: Work,
-  thread: WorkTask["thread"],
-  detail?: Parameters<typeof hasDeclinedAction>[1],
-) {
-  const record = work.reviewState.activity
+export function latestActivity(work: Work, thread: WorkTask["thread"]) {
+  if (thread.environmentId !== work.home?.environmentId) return;
+  return work.reviewState.activity
     .get(thread.id)
-    ?.find((run) => run.runId === thread.latestRun?.runId);
-  return record?.declined || hasDeclinedAction(thread, detail);
+    ?.find((item) => item.runId === thread.latestRun?.runId);
+}
+
+function declinedAction(work: Work, thread: WorkTask["thread"], detail?: ThreadStructure) {
+  const run = thread.latestRun;
+  return (
+    latestActivity(work, thread)?.declined ||
+    (!!run &&
+      !!detail?.runtimeRequests.some(
+        (request) =>
+          (request.decision === "decline" || request.decision === "cancel") &&
+          detail.nodes.some((node) => node.id === request.nodeId && node.runId === run.runId),
+      ))
+  );
+}
+
+export function taskResult(work: Work, thread: WorkTask["thread"], detail?: ThreadStructure) {
+  const run = latestActivity(work, thread);
+  const files = run
+    ? (work.reviewState.byThread[thread.id]?.filter((file) => file.run.runId === run.runId) ?? [])
+    : [];
+  const warning = declinedAction(work, thread, detail)
+    ? "declined"
+    : run?.status === "completed"
+      ? reviewOutcome(run, files)
+      : null;
+  const output = files.find((file) => file.state === "recorded");
+  const excerpt = !warning && !output && run?.replyExcerpt ? resultExcerpt(run.replyExcerpt) : null;
+  return { warning, output, excerpt } as const;
 }
 
 export function taskAppearance(
   work: Work,
   thread: WorkTask["thread"],
   status: NonNullable<WorkTask["status"]>,
-  detail?: Parameters<typeof hasDeclinedAction>[1],
+  detail?: ThreadStructure,
 ) {
-  const declined = status.section === "done" && declinedAction(work, thread, detail);
-  const Icon = declined
-    ? CircleSlashIcon
-    : status.reason === "approval"
-      ? ShieldQuestionIcon
-      : status.reason === "failed" || status.reason === "limited" || status.reason === "auth"
-        ? TriangleAlertIcon
-        : icons[status.section];
-  return { Icon, declined, tone: declined ? "text-warning-foreground" : tones[status.section] };
+  const result =
+    status.section === "done"
+      ? taskResult(work, thread, detail)
+      : { warning: null, output: null, excerpt: null };
+  const Icon =
+    result.warning === "declined"
+      ? CircleSlashIcon
+      : status.reason === "approval"
+        ? ShieldQuestionIcon
+        : result.warning ||
+            status.reason === "failed" ||
+            status.reason === "limited" ||
+            status.reason === "auth"
+          ? TriangleAlertIcon
+          : icons[status.section];
+  return {
+    Icon,
+    ...result,
+    tone: result.warning ? "text-warning-foreground" : tones[status.section],
+  };
 }
 
 export function useLabels() {
@@ -63,6 +99,12 @@ export function useLabels() {
     working: gt`Working`,
     done: gt`Finished`,
     finished: gt`Run finished`,
+    declined: gt`Action declined`,
+    missing: gt`File unavailable`,
+    conflict: gt`Overlapping writes`,
+    writeFailed: gt`File change failed`,
+    changed: gt`Evidence changed`,
+    unconfirmed: gt`Unverified`,
     approval: gt`Permission needed`,
     input: gt`Question for you`,
     request: gt`Guest request`,
@@ -77,10 +119,7 @@ export function useLabels() {
   };
 }
 
-export function resultExcerpt(thread: WorkTask["thread"]) {
-  const reply = readRecentReply(thread);
-  if (!reply) return null;
-  const excerpt = reply.slice(0, splitsSurrogatePair(reply, 480) ? 479 : 480);
+function resultExcerpt(excerpt: string) {
   // Line clamping does not shorten the accessible name. A link cut by the parse
   // limit can also leave a partial URL in the plain text. Keep just its label.
   const text = markdownPlainText(excerpt).replace(/\[([^[\]]*)\]\([^)]*$/u, "$1…");
@@ -103,16 +142,8 @@ export function TaskDetail({
   const status = task.status;
   if (!status) return null;
   const done = status.section === "done";
-  const declined = done && declinedAction(work, task.thread);
-  const output =
-    done &&
-    work.reviewState.files.find(
-      (file) =>
-        file.state === "recorded" &&
-        file.task.thread.id === task.thread.id &&
-        file.run.runId === task.thread.latestRun?.runId,
-    );
-  const result = output ? output.path : done && !declined ? resultExcerpt(task.thread) : null;
+  const { warning, output, excerpt } = taskAppearance(work, task.thread, status);
+  const result = !warning && (output?.path ?? excerpt);
   if (result) {
     return (
       <span className="mt-1 line-clamp-2 text-xs leading-4.5 wrap-anywhere text-muted-foreground">
@@ -126,19 +157,19 @@ export function TaskDetail({
       </span>
     );
   }
-  const reason = declined ? (
-    <T>Action declined</T>
-  ) : done && mixed ? (
-    labels.finished
-  ) : status.section === status.reason ? null : (
-    labels[status.reason]
-  );
+  const reason = warning
+    ? labels[warning]
+    : done && mixed
+      ? labels.finished
+      : status.section === status.reason
+        ? null
+        : labels[status.reason];
   if (!reason && !time) return null;
   return (
     <span className="mt-0.5 flex flex-wrap items-baseline gap-x-1.5 text-xs leading-4.5 text-muted-foreground">
       {reason ? (
         <span
-          className={cn((declined || status.section === "attention") && "text-warning-foreground")}
+          className={cn((warning || status.section === "attention") && "text-warning-foreground")}
         >
           {reason}
         </span>

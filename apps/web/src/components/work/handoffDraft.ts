@@ -13,7 +13,6 @@ import {
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
 import { useComposerDraftStore } from "~/composerDraftStore";
-import { readRecentReply } from "~/state/threads";
 import { selectThreadRightPanelState, useRightPanelStore } from "~/rightPanelStore";
 import { markdownPlainText } from "../chat/timelineMinimapItems";
 import type { Work } from "./WorkContext";
@@ -80,9 +79,8 @@ export function addResultToDraft(
   return true;
 }
 
-export function sourcesFor(work: Work, input: Handoff) {
+export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefined) {
   const { activeRef, thread, fileRoot } = work;
-  const excerpt = thread ? readRecentReply(thread) : null;
   const linked = work.reviewState.files.filter((f) => matchesThread(f.task.thread, activeRef));
   const outputs = linked
     .filter((f) => f.state === "recorded" && f.run.runId === thread?.latestRun?.runId)

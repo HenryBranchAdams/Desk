@@ -521,6 +521,30 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
       }),
     );
 
+    it.effect("creates a review once even when two clients check the same unused name", () =>
+      Effect.gen(function* () {
+        const service = yield* WorkspaceFileSystem.WorkspaceFileSystem;
+        const fs = yield* FileSystem.FileSystem;
+        const path = yield* Path.Path;
+        const cwd = yield* makeTempDir;
+        const relativePath = "Review.md";
+        const target = path.join(cwd, relativePath);
+        const draft = (text: string) =>
+          service.writeFile({ cwd, relativePath, contents: { createOnly: text } });
+        const check = { paths: [target], statOnly: true, creationRoot: cwd } as const;
+        expect((yield* service.getMetadata(check)).confirmedMissing).toBe(true);
+        const [first, second] = yield* Effect.all(
+          [Effect.result(draft("First")), Effect.result(draft("Second"))],
+          { concurrency: 2 },
+        );
+        expect([first, second].filter((result) => result._tag === "Success")).toHaveLength(1);
+        yield* draft("Retry").pipe(Effect.flip);
+        expect(yield* fs.readFileString(target)).toBe(
+          first._tag === "Success" ? "First" : "Second",
+        );
+      }),
+    );
+
     it.effect("saves over an existing file without rescanning the workspace", () =>
       Effect.gen(function* () {
         const workspaceFileSystem = yield* WorkspaceFileSystem.WorkspaceFileSystem;

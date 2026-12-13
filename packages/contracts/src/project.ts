@@ -557,7 +557,8 @@ export class ProjectReadFileError extends Schema.TaggedError<ProjectReadFileErro
 export const ProjectWriteFileInput = Schema.Struct({
   cwd: TrimmedNonEmptyString,
   relativePath: Schema.NonEmptyString.check(Schema.isMaxLength(PROJECT_FILE_PATH_MAX_LENGTH)),
-  contents: Schema.String,
+  // A distinct value shape prevents an older host from silently dropping a create-only flag.
+  contents: Schema.Union([Schema.String, Schema.Struct({ createOnly: Schema.String })]),
 });
 export type ProjectWriteFileInput = typeof ProjectWriteFileInput.Type;
 

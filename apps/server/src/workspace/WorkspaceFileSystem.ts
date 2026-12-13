@@ -199,7 +199,7 @@ export const make = Effect.gen(function* () {
       ),
     ).pipe(Effect.timeout(FILE_READ_TIMEOUT));
 
-  const metadataForPath = Effect.fnUntraced(function* (requestedPath: string) {
+  const metadataForPath = Effect.fnUntraced(function* (requestedPath: string, statOnly: boolean) {
     const expandedPath = expandHomePath(
       yield* toHostPath(requestedPath),
       yield* HostProcess.HomeDirectory,
@@ -212,6 +212,16 @@ export const make = Effect.gen(function* () {
     if (stat._tag === "None" || (yield* isServerInternalPath(expandedPath))) return null;
     if (stat.value.type === "Directory") return { kind: "directory" } as const;
     if (stat.value.type !== "File") return { kind: "other" } as const;
+    if (statOnly) {
+      const mtime = stat.value.mtime;
+      return {
+        kind: "file",
+        byteLength: Number(stat.value.size),
+        ...(mtime._tag === "Some" && Number.isFinite(mtime.value.getTime())
+          ? { mtimeMs: mtime.value.getTime() }
+          : {}),
+      } satisfies FilesystemEntryMetadata;
+    }
     let mimeType: string | undefined;
     if (path.extname(expandedPath) === "" && stat.value.size > 0) {
       mimeType = yield* inReadLane(
@@ -245,7 +255,11 @@ export const make = Effect.gen(function* () {
     "WorkspaceFileSystem.getMetadata",
   )(function* (input) {
     const paths = [...new Set(input.paths)];
-    const entries = yield* Effect.forEach(paths, metadataForPath, { concurrency: 8 });
+    const entries = yield* Effect.forEach(
+      paths,
+      (requested) => metadataForPath(requested, input.statOnly === true),
+      { concurrency: 8 },
+    );
     const byPath = new Map(paths.map((value, index) => [value, entries[index] ?? null]));
     return { entries: input.paths.map((value) => byPath.get(value) ?? null) };
   });

@@ -7,6 +7,8 @@ export const FILESYSTEM_METADATA_PATH_MAX_LENGTH = 4096;
 export const FILESYSTEM_METADATA_BATCH_LIMIT = 64;
 
 export const FilesystemGetMetadataInput = Schema.Struct({
+  /** Include file modification times without opening extensionless files to infer their type. */
+  statOnly: Schema.optionalKey(Schema.Literal(true)),
   // Absolute host paths, including ~/; clients must anchor relative paths.
   paths: Schema.Array(
     NonBlankString.check(Schema.isMaxLength(FILESYSTEM_METADATA_PATH_MAX_LENGTH)),
@@ -17,6 +19,8 @@ export type FilesystemGetMetadataInput = typeof FilesystemGetMetadataInput.Type;
 export const FilesystemEntryMetadata = Schema.Struct({
   kind: Schema.Literals(["file", "directory", "other"]),
   byteLength: Schema.optionalKey(NonNegativeInt),
+  /** Older hosts and filesystems without a modification time omit this. */
+  mtimeMs: Schema.optionalKey(Schema.Finite),
   mimeType: Schema.optionalKey(TrimmedNonEmptyString),
 });
 export type FilesystemEntryMetadata = typeof FilesystemEntryMetadata.Type;

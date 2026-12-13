@@ -103,6 +103,18 @@ it.layer(layerTest, { excludeTestServices: true })("WorkspaceFileSystemLive", (i
               "relative-path",
             ],
           });
+          const stat = yield* fs.stat(file);
+          const times = yield* service.getMetadata({
+            paths: [file, path.join(cwd, "missing"), file],
+            statOnly: true,
+          });
+          const modified = stat.mtime._tag === "Some" ? stat.mtime.value.getTime() : undefined;
+          expect(modified).toBeTypeOf("number");
+          expect(times.entries).toEqual([
+            { kind: "file", byteLength: 5, mtimeMs: modified },
+            null,
+            { kind: "file", byteLength: 5, mtimeMs: modified },
+          ]);
           expect(result.entries).toEqual([
             { kind: "file", byteLength: 5 },
             { kind: "file", byteLength: 13 },

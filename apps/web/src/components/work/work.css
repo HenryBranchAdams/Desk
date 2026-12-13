@@ -184,6 +184,14 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   }
 }
 
+/* An interrupted run's reason is already in the secondary text color. */
+[data-interface-mode="work"]
+  [data-timeline-row-kind="event"]
+  .text-secondary-label
+  span.opacity-70 {
+  opacity: 1;
+}
+
 /* Agent attribution shares the message’s tinted background. */
 [data-interface-mode="work"] [data-user-message-bubble] .text-muted-foreground {
   color: color-mix(in srgb, var(--contrast-muted-foreground) 80%, var(--foreground));

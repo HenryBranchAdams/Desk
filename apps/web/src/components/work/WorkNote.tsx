@@ -4,7 +4,7 @@ import {
   resolveWorkspaceFilePath,
   workspaceRelativeFilePath,
 } from "@t3tools/shared/path";
-import { T, useGT } from "gt-react";
+import { T, useGT, useLocale } from "gt-react";
 import { useEffect, useRef, useState } from "react";
 import { useClientSettings } from "~/hooks/useSettings";
 import { formatFullTimestamp } from "~/timestampFormat";
@@ -35,7 +35,7 @@ import { FolderInstructions, useFolderInstructions } from "./WorkInstructions";
 import { WorkPath } from "./WorkPath";
 import { useFileLabel } from "./WorkReviewControls";
 import { useWorkEnvironments } from "./useWorkEnvironments";
-import { proposedFile, quoteForTask, sameFile } from "./handoffDraft";
+import { proposedFile, sameFile } from "./handoffDraft";
 import {
   type Note,
   literal,
@@ -43,6 +43,7 @@ import {
   reviewLink,
   reviewName,
   reviewPath,
+  reviewQuote,
   reviewSources,
   sameVersion,
 } from "./reviewRecord";
@@ -60,6 +61,7 @@ export function WorkNote({ work, note }: { work: Work; note: Note }) {
 
 function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; folder: string }) {
   const gt = useGT();
+  const locale = useLocale();
   const format = useClientSettings((s) => s.timestampFormat);
   const environmentId = work.home!.environmentId;
   const host = useWorkEnvironments().find((item) => item.environmentId === environmentId);
@@ -183,10 +185,20 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
     else close();
   }
 
+  function published(at: number) {
+    return (
+      new Date(at).toLocaleString(locale, {
+        timeZone: "UTC",
+        dateStyle: "medium",
+        timeStyle: "medium",
+      }) + " UTC"
+    );
+  }
+
   function describe(version?: Stamp, portable = false) {
     if (!valid(version)) return gt`Unverified`;
     const iso = new Date(version!.mtimeMs!).toISOString();
-    const modified = portable ? iso : formatFullTimestamp(iso, format);
+    const modified = portable ? published(version!.mtimeMs!) : formatFullTimestamp(iso, format);
     if (!portable) return gt`Modified ${{ modified }}`;
     return (
       gt`Modified ${{ modified }}` +
@@ -194,7 +206,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
     );
   }
 
-  function record(title: string) {
+  function record(title: string, at?: number) {
     const lines = evidence.map(({ name, version, index, change }) => {
       const link = "- " + reviewLink(name!);
       if (guide) return link;
@@ -210,17 +222,18 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
             " · " +
             label(change) +
             " · " +
-            new Date(change.observedAt).toISOString()
+            published(change.observedAt)
           : "";
-      const excerpt =
-        quote && index === 0
-          ? "\n\n" +
-            quoteForTask(quote)
-              .split("\n")
-              .map((line) => "  " + line)
-              .join("\n")
-          : "";
-      return link + "  \n  " + describe(version, true) + event + excerpt;
+      const excerpt = quote && index === 0 ? reviewQuote(quote, note.anchor) : "";
+      return (
+        link +
+        excerpt +
+        (excerpt.startsWith("\n") ? "\n\n  " : "  \n  ") +
+        "*" +
+        describe(version, true) +
+        "*" +
+        event
+      );
     });
     if (guide)
       return (
@@ -229,7 +242,12 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
     return (
       [
         "# " + literal(title.slice(0, -3)),
-        "**" + status + "** · " + literal(reviewer) + " · " + new Date().toISOString(),
+        "**" +
+          status +
+          "** · " +
+          literal(reviewer) +
+          " · " +
+          (at !== undefined ? published(at) : gt`Time added on save`),
         text,
         lines.length ? "## " + gt`Evidence` + "\n\n" + lines.join("\n") : "",
         "*" + explanation + "*",
@@ -239,7 +257,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
     );
   }
 
-  async function save() {
+  const save = useStableCallback(async () => {
     if (!filename || !destination || !ready || busy.current) return;
     busy.current = true;
     setSaving(true);
@@ -277,7 +295,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
         input: {
           cwd: folder,
           relativePath: filename,
-          contents: { createOnly: record(filename) },
+          contents: { createOnly: record(filename, Date.now()) },
         },
       });
       if (saved._tag !== "Success") {
@@ -296,7 +314,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
       busy.current = false;
       setSaving(false);
     }
-  }
+  });
 
   const missing =
     guide && evidence.some((item) => versions?.length === sources.length && !valid(item.version));

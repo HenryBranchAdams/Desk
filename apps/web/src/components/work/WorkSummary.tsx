@@ -241,7 +241,7 @@ export function WorkSummary({ work }: { work: Work }) {
             {coordinator && total > 1
               ? gt`${{ count: total }} tasks need you`
               : status.section === "done"
-                ? labels[appearance.warning ?? "finished"]
+                ? labels[appearance.warning ?? (appearance.excerpt ? "reply" : "finished")]
                 : labels[coordinator && !ownRequest ? status.section : status.reason]}
           </span>
           {decision && first ? (

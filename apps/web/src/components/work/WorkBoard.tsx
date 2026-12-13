@@ -1,6 +1,6 @@
 import { T, useGT, useMessages } from "gt-react";
 import { ArrowUpRightIcon, ChevronDownIcon, ChevronRightIcon, XIcon } from "lucide-react";
-import { fileDisplayName } from "@t3tools/shared/path";
+import { fileDisplayName, fileBasename, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { useEffect, useId, useRef } from "react";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import { useRightPanelStore, selectThreadRightPanelState } from "~/rightPanelStore";
@@ -23,6 +23,8 @@ import { useSidebarVisibility } from "../ui/sidebar";
 import type { Work } from "./WorkContext";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
+import { useFileLabel } from "./WorkReviewControls";
+import { needsReview } from "./workActivity";
 import { FileGlyph, FolderContents, navigateRows } from "./WorkFiles";
 import {
   folderKey,
@@ -304,6 +306,7 @@ function Board({ work }: { work: Work }) {
 
 function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
   const filesVisible = useSidebarVisibility();
+  const label = useFileLabel(work.reviewState.checking);
   const { project, fileRoot, thread, activeRef } = work;
   const ref = thread ? activeRef : null;
   // The native shell deliberately omits bodies. Only inspect the task already open in chat.
@@ -328,6 +331,25 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
       for (const path of linkedFiles(message.text, fileRoot)) linked.add(path);
     }
   }
+  // A parent procedure can be part of the request without being evidence of a read.
+  // Never open those automatically. Keep the sourced reply and the supplied context apart.
+  const records = thread
+    ? (work.reviewState.byThread[thread.id] ?? []).filter(
+        (entry) => entry.run.runId === thread.latestRun?.runId && !entry.change,
+      )
+    : [];
+  for (const entry of records) linked.add(entry.path);
+  const groups = [
+    { id: "cited", heading: <T>Cited by the agent</T>, paths: new Set<string>() },
+    { id: "input", heading: <T>From request</T>, paths: new Set<string>() },
+    { id: "linked", heading: <T>Linked in the conversation</T>, paths: new Set<string>() },
+  ] as const;
+  for (const path of linked) {
+    const record = records.find((item) => item.path === path);
+    const group = record ? (record.fromRequest ? 1 : 0) : 2;
+    groups[group].paths.add(path);
+  }
+  const first = groups.find((group) => group.paths.size);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- on the initial synchronized visit, offer the task's one linked workpaper in T3's native file reader.
   useEffect(() => {
     if (!ref || status !== "live") return;
@@ -362,37 +384,60 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
             <T>Reopen tabs</T>
           </Button>
         ) : null}
-        {linked.size > 0 ? (
-          <div className="mb-4 border-b pb-3">
-            <h3 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">
-              <T>Linked in the conversation</T>
-            </h3>
-            {[...linked].map((path, index) => (
-              <button
-                key={path}
-                data-workspace-focus-default={index === 0 || undefined}
-                data-work-row
-                type="button"
-                onClick={() => work.openEvidence(path)}
-                aria-description={path}
-                className="group flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-              >
-                <FileGlyph path={path} />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-medium wrap-anywhere group-hover:text-(--work-ink)">
-                    {fileDisplayName(path)}
-                  </span>
-                  {fileBreadcrumbParent(path) ? (
-                    <span className="block text-xs leading-5 wrap-anywhere text-muted-foreground">
-                      {fileBreadcrumbParent(path)?.replaceAll("/", " / ")}
+        {groups.map((group) =>
+          group.paths.size ? (
+            <div key={group.id} className="mb-4 border-b pb-3">
+              <h3 className="mb-2 px-2 text-xs font-semibold text-muted-foreground">
+                {group.heading}
+              </h3>
+              {[...group.paths].map((path, index) => {
+                const record = records.find((entry) => entry.path === path);
+                const parent =
+                  work.workspaceRoot &&
+                  record &&
+                  !workspaceRelativeFilePath(record.absolute, fileRoot)
+                    ? [
+                        fileBasename(work.workspaceRoot),
+                        fileBreadcrumbParent(
+                          workspaceRelativeFilePath(record.absolute, work.workspaceRoot) ?? "",
+                        ),
+                      ]
+                        .filter(Boolean)
+                        .join("/")
+                    : fileBreadcrumbParent(path);
+                return (
+                  <button
+                    key={path}
+                    data-workspace-focus-default={(index === 0 && group === first) || undefined}
+                    data-work-row
+                    type="button"
+                    onClick={() => work.openEvidence(path)}
+                    aria-description={record?.absolute ?? path}
+                    className="group flex w-full items-center gap-2.5 rounded-md p-2 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  >
+                    <FileGlyph path={path} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-sm font-medium wrap-anywhere group-hover:text-(--work-ink)">
+                        {fileDisplayName(path)}
+                      </span>
+                      {parent ? (
+                        <span className="block text-xs leading-5 wrap-anywhere text-muted-foreground">
+                          {parent.replaceAll("/", " / ")}
+                        </span>
+                      ) : null}
+                      {record && needsReview(record) ? (
+                        <span className="block text-xs leading-5 text-warning-foreground">
+                          {label(record)}
+                        </span>
+                      ) : null}
                     </span>
-                  ) : null}
-                </span>
-                <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
-              </button>
-            ))}
-          </div>
-        ) : null}
+                    <ArrowUpRightIcon className="size-4 shrink-0 text-muted-foreground" />
+                  </button>
+                );
+              })}
+            </div>
+          ) : null,
+        )}
         <FolderContents
           work={work}
           linked={linked}

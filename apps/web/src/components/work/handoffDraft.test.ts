@@ -13,7 +13,7 @@ import {
 } from "./handoffDraft";
 
 import { linkedFiles, instructionPaths } from "./workRollup";
-import { reviewLink, reviewPath, reviewName, sameVersion } from "./reviewRecord";
+import { reviewLink, reviewPath, reviewQuote, reviewName, sameVersion } from "./reviewRecord";
 
 describe("Task handoffs", () => {
   it("moves a review to another computer with relative links and keeps it out of shared instructions", () => {
@@ -44,6 +44,14 @@ describe("Task handoffs", () => {
     expect(sameVersion(original, { ...original })).toBe(true);
     for (const item of [null, { ...original, mtimeMs: 125 }, { ...original, byteLength: 32 }])
       expect(sameVersion(original, item)).toBe(false);
+  });
+
+  it("preserves the inspected cell without turning a quoted link into a source", () => {
+    expect(reviewQuote("C2\n1375", "C2")).toBe(" · **C2** · 1375");
+    const excerpt = reviewQuote("C2\n1375\n[Unverified](a.csv)");
+    expect(excerpt).toContain("> C2");
+    expect(excerpt).not.toContain("**C2**");
+    expect(linkedFiles(excerpt, "/Office")).toEqual([]);
   });
 
   it("builds portable references to shared policy without crossing a workspace boundary", () => {

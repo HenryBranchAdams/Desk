@@ -34,16 +34,93 @@ export function WorkPaperLinks({
   revision: number;
 }) {
   const gt = useGT();
-  const host = work.home?.environmentId;
   const root = work.workspaceRoot;
   const visible = useRightPanelStore((state) => {
     const file = selectActiveRightPanelSurface(state.byThreadKey, work.activeRef);
     return file?.kind === "file" && file.relativePath === path && !file.attachment;
   });
-  const { canReadFiles } = useFilesystemReadAccess(host ?? null);
   const absolute =
     visible && root && work.fileRoot && resolveWorkspaceFilePath(path, work.fileRoot);
   const links = absolute && root ? paperLinks(contents, absolute, root) : null;
+  const { checking, files, key, refresh } = useLinkCheck(
+    work,
+    absolute || undefined,
+    links,
+    revision,
+  );
+  if (!files.length || !links || !absolute) return null;
+  const issues = files.filter((file) => file.note);
+  const issue = issues[0];
+  return (
+    <details
+      key={absolute}
+      className="group/references shrink-0 border-b text-(length:--work-label) text-muted-foreground"
+    >
+      <summary
+        className={cn(
+          "flex min-h-8 cursor-pointer list-none items-center gap-2 px-4 py-1.5 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          issue && "text-warning-foreground",
+        )}
+      >
+        {issue ? <TriangleAlertIcon className="size-3.5 shrink-0" /> : null}
+        <span role="status" className="min-w-0 truncate">
+          {checking ? (
+            <T>Checking…</T>
+          ) : issue ? (
+            issues.length > 1 ? (
+              gt`${{ count: issues.length }} references to check`
+            ) : (
+              issue.note + " · " + fileBasename(issue.target)
+            )
+          ) : (
+            <>
+              <T>References</T> · {files.length}
+              {links.limited ? "+" : ""}
+            </>
+          )}
+        </span>
+        <ChevronRightIcon className="size-3 shrink-0 group-open/references:rotate-90" />
+      </summary>
+      <div className="max-h-48 overflow-y-auto px-4 pb-2">
+        {files.map((file) => (
+          <button
+            type="button"
+            key={file.target}
+            className="flex min-h-8 w-full flex-wrap items-center gap-x-2 py-1 text-left text-(--work-ink) hover:underline focus-visible:underline"
+            aria-description={file.target}
+            onClick={() => work.openEvidence(file.path)}
+          >
+            <span className="min-w-0 wrap-anywhere">{file.label}</span>
+            <ArrowUpRightIcon className="size-3" />
+            {file.note ? (
+              <span className="ml-auto text-warning-foreground">{file.note}</span>
+            ) : null}
+          </button>
+        ))}
+        <div className="mt-2 flex items-center gap-2">
+          <p className="min-w-0 flex-1 leading-relaxed text-pretty">
+            {links.limited ? <T>Only the first local links are shown.</T> : null}{" "}
+            <T>Work compares file dates. Check the contents before relying on them.</T>
+          </p>
+          <Button size="xs" variant="outline" disabled={!key || checking} onClick={refresh}>
+            <T>Check again</T>
+          </Button>
+        </div>
+      </div>
+    </details>
+  );
+}
+
+export function useLinkCheck(
+  work: Work,
+  absolute: string | undefined,
+  links: ReturnType<typeof paperLinks> | null,
+  revision = 0,
+) {
+  const gt = useGT();
+  const host = work.home?.environmentId;
+  const root = work.workspaceRoot;
+  const { canReadFiles } = useFilesystemReadAccess(host ?? null);
   const [retry, refresh] = useState(0);
   const [snapshot, setSnapshot] = useState<Result>();
   const stat = useAtomQueryRunner(filesystemEnvironment.getMetadata, {
@@ -79,7 +156,8 @@ export function WorkPaperLinks({
       window.removeEventListener("focus", recheck);
     };
   }, [key, check]);
-  if (!host || !absolute || !links?.paths.length || !root || !work.fileRoot) return null;
+  if (!host || !absolute || !links?.paths.length || !root || !work.fileRoot)
+    return { checking: false, files: [] };
   const current = snapshot?.key === key && !snapshot.signal.aborted ? snapshot : null;
   const checking = !!key && !current;
   const at = current?.entries?.[0]?.mtimeMs;
@@ -102,64 +180,6 @@ export function WorkPaperLinks({
       label: local ?? workspaceRelativeFilePath(target, root) ?? fileBasename(target),
     };
   });
-  const issue = files.find((file) => file.note);
-  return (
-    <details
-      key={absolute}
-      className="group/references shrink-0 border-b text-(length:--work-label) text-muted-foreground"
-    >
-      <summary
-        className={cn(
-          "flex min-h-8 cursor-pointer list-none items-center gap-2 px-4 py-1.5 hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-          issue && "text-warning-foreground",
-        )}
-      >
-        {issue ? <TriangleAlertIcon className="size-3.5 shrink-0" /> : null}
-        <span role="status" className="min-w-0 truncate">
-          {checking ? (
-            <T>Checking…</T>
-          ) : issue ? (
-            issue.note + " · " + fileBasename(issue.target)
-          ) : (
-            <>
-              <T>References</T> · {files.length}
-              {links.limited ? "+" : ""}
-            </>
-          )}
-        </span>
-        <ChevronRightIcon className="size-3 shrink-0 group-open/references:rotate-90" />
-      </summary>
-      <div className="max-h-48 overflow-y-auto px-4 pb-2">
-        {files.map((file) => (
-          <button
-            type="button"
-            key={file.target}
-            className="flex min-h-8 w-full flex-wrap items-center gap-x-2 py-1 text-left text-(--work-ink) hover:underline focus-visible:underline"
-            aria-description={file.target}
-            onClick={() => work.openEvidence(file.path)}
-          >
-            <span className="min-w-0 wrap-anywhere">{file.label}</span>
-            <ArrowUpRightIcon className="size-3" />
-            {file.note ? (
-              <span className="ml-auto text-warning-foreground">{file.note}</span>
-            ) : null}
-          </button>
-        ))}
-        <div className="mt-2 flex items-center gap-2">
-          <p className="min-w-0 flex-1 leading-relaxed text-pretty">
-            {links.limited ? <T>Only the first local links are shown.</T> : null}{" "}
-            <T>Work compares file dates. Check the contents before relying on them.</T>
-          </p>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={!key || checking}
-            onClick={() => refresh((i) => i + 1)}
-          >
-            <T>Check again</T>
-          </Button>
-        </div>
-      </div>
-    </details>
-  );
+
+  return { checking, files, key, refresh: () => refresh((i) => i + 1) };
 }

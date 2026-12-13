@@ -31,6 +31,7 @@ import { Input } from "../ui/input";
 import { Textarea } from "../ui/textarea";
 import type { Work } from "./WorkContext";
 import type { Handoff } from "./WorkMode";
+import { useLinkCheck } from "./WorkPaperLinks";
 import { WorkLinkFile } from "./WorkLinkFile";
 import { FileGlyph } from "./WorkFiles";
 import { useWorkEnvironments } from "./useWorkEnvironments";
@@ -74,6 +75,7 @@ export function WorkHandoff({
   });
   const [available, setAvailable] = useState(sources.paths);
   const [files, setFiles] = useState(sources.selected);
+  const links = useLinkCheck(work, sources.paper, sources.links);
   const [includeQuote, setIncludeQuote] = useState(!!input.selection);
   const [quote, setQuote] = useState(sources.quote);
   const [link, setLink] = useState(true);
@@ -200,6 +202,7 @@ export function WorkHandoff({
     !work.readOnly &&
     !saving &&
     !guidance.checking &&
+    !links.checking &&
     !resultChanged &&
     ((!expected && !input.returnTo) || !work.reviewState.checking) &&
     !conflict &&
@@ -284,13 +287,22 @@ export function WorkHandoff({
         ),
         instructions.length
           ? [
-              gt`Read the selected folder instructions in order. Use the procedure, but verify current facts independently. Never carry forward amounts, exceptions or approvals. Report conflicts before acting.`,
+              gt`Follow these procedures in order. Check current facts independently. Never reuse prior amounts, exceptions or approvals.`,
               handoffFiles(instructions, root),
             ].join("\n")
           : "",
       ].filter(Boolean);
       const body = goal.trim();
-      const sourcing = gt`Link the sources you used. Flag missing or conflicting evidence.`;
+      const outdated =
+        !!sources.paper && files.includes(sources.paper) && links.files.some((file) => file.note);
+      const sourcing = [
+        outdated
+          ? gt`The workpaper may be out of date. Reconcile its references with current evidence before relying on it.`
+          : "",
+        gt`Link the sources you used. Flag missing or conflicting evidence.`,
+      ]
+        .filter(Boolean)
+        .join(" ");
       if (input.returnTo) {
         if (!thread || !destination) return;
         if (!blocked) {
@@ -582,7 +594,13 @@ export function WorkHandoff({
                       />
                     ) : null}
                     {sourcesOnly.map((path) => {
-                      const display = workspaceRelativeFilePath(path, root) ?? path;
+                      const relative = workspaceRelativeFilePath(path, work.workspaceRoot);
+                      const display =
+                        workspaceRelativeFilePath(path, root) ??
+                        (relative && work.workspaceRoot
+                          ? fileBasename(work.workspaceRoot) + "/" + relative
+                          : path);
+                      const warning = links.files.find((link) => link.target === path)?.note;
                       const directory = display.slice(0, -fileBasename(display).length);
                       return (
                         <label
@@ -604,7 +622,12 @@ export function WorkHandoff({
                             <FileGlyph path={path} />
                           </span>
                           <span className="min-w-0 wrap-anywhere">
-                            <bdi>{fileDisplayName(path)}</bdi>
+                            <bdi>{fileDisplayName(path)}</bdi>{" "}
+                            {warning ? (
+                              <span className="ml-2 text-xs text-warning-foreground">
+                                {warning}
+                              </span>
+                            ) : null}
                             {directory ? (
                               <bdi className="block text-xs leading-4.5 text-muted-foreground">
                                 {directory}

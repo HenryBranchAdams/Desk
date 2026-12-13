@@ -15,6 +15,7 @@ export type Note = {
   readonly kind: "instructions" | "review";
   readonly document?: string;
   readonly selection?: string;
+  readonly anchor?: string;
 };
 
 export function noteFolder(work: Work, note: Note) {
@@ -108,6 +109,22 @@ export function reviewLink(name: string) {
 
 export function literal(text: string) {
   return text.replace(/[\r\n]+/g, " ").replace(/([\\`*_~[\]<>|!])/g, "\\$1");
+}
+
+/** Keep the selected passage literal in other Markdown readers too. A workbook
+ * address is structural only when it came from the active reader. */
+export function reviewQuote(text: string, anchor?: string) {
+  if (anchor && text.startsWith(anchor + "\n")) {
+    const value = text.slice(anchor.length + 1);
+    if (!/[\n\r]/.test(value)) return " · **" + literal(anchor) + "** · " + literal(value);
+  }
+  return (
+    "\n\n" +
+    text
+      .split(/\r?\n/)
+      .map((line) => "  > " + literal(line).replace(/^(\s*)([#=+.-])/, "$1\\$2"))
+      .join("  \n")
+  );
 }
 
 export function sameVersion(

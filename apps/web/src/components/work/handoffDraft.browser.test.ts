@@ -53,6 +53,7 @@ it("includes a passage only when it belongs to this task's visible file", () => 
     expect(documentSelection(work, document)).toBeUndefined();
     expect(documentSelection(work, document, file)).toEqual({
       document: file,
+      anchor: "'Owner''s ledger'!C2",
       selection: "'Owner''s ledger'!C2\n900",
     });
     expect(documentSelection({ ...work, activeRef: remote }, document, file)).toBeUndefined();

@@ -113,7 +113,8 @@ function workbookCell(panel: HTMLElement) {
   const address = cell?.getAttribute("aria-label");
   const name = grid.getAttribute("aria-label");
   if (!cell || !address || !/^[A-Z]{1,3}[1-9][0-9]*$/.test(address) || !name) return;
-  return `'${name.replaceAll("'", "''")}'!${address}\n${cell.textContent}`;
+  const anchor = `'${name.replaceAll("'", "''")}'!${address}`;
+  return { anchor, selection: anchor + "\n" + cell.textContent };
 }
 
 function passageLocation(element: Element) {
@@ -152,8 +153,8 @@ export function documentSelection(
         node.getClientRects().length &&
         (requested || node.contains(owner.activeElement)),
     );
-    const text = panel && workbookCell(panel);
-    if (text) return { document: path, selection: text };
+    const cell = panel && workbookCell(panel);
+    if (cell) return { document: path, ...cell };
     return;
   }
   if (selection.rangeCount !== 1) return;
@@ -169,7 +170,10 @@ export function documentSelection(
     return;
   const text = selection.toString();
   const location = passageLocation(element);
-  if (text.trim()) return { document: path, selection: location ? location + "\n" + text : text };
+  if (text.trim())
+    return location
+      ? { document: path, anchor: location, selection: location + "\n" + text }
+      : { document: path, selection: text };
 }
 
 export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefined) {
@@ -185,6 +189,7 @@ export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefin
   const document = input.document && localSource(input.document, fileRoot);
   const chosen = input.returnTo ? outputs : document ? [document] : [];
   const paths = new Set([...chosen, ...outputs]);
+  let links: ReturnType<typeof paperLinks> | null = null;
   // A feedback note carries references of its own. Offer the open document's
   // direct links without including or reading any of them by default.
   if (
@@ -195,9 +200,10 @@ export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefin
     /\.(?:md|markdown|mdx)$/i.test(document)
   ) {
     const text = getProjectFileContents(activeRef.environmentId, fileRoot, input.document);
-    if (text)
-      for (const file of paperLinks(text, document, work.workspaceRoot ?? fileRoot).paths)
-        paths.add(file);
+    if (text) {
+      links = paperLinks(text, document, work.workspaceRoot ?? fileRoot);
+      for (const file of links.paths) paths.add(file);
+    }
   }
   for (const name of [
     ...tabs
@@ -213,6 +219,8 @@ export function sourcesFor(work: Work, input: Handoff, excerpt: string | undefin
   // Never include anything without a corresponding visible checkbox.
   const visible = [...paths].slice(0, 16);
   return {
+    paper: document || undefined,
+    links,
     paths: visible,
     selected: visible.filter((item) => chosen.includes(item)),
     quote: input.selection ?? (excerpt ? markdownPlainText(excerpt.slice(0, 3000)) : ""),

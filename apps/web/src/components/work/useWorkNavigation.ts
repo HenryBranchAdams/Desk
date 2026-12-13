@@ -452,6 +452,7 @@ export function useWorkNavigation() {
 
   return {
     activeRef,
+    modalOpen,
     draftId,
     thread,
     project,

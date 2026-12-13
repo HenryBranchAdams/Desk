@@ -27,12 +27,18 @@ export function openTask(work: Work, task: WorkTask, path?: string) {
   } else work.focus(thread, path);
 }
 
-export function NextDecision({ work }: { work: Work }) {
-  const gt = useGT();
+export function nextDecision(work: Work) {
   const { decisions } = work.reviewState;
   const current = decisions.findIndex(({ thread }) => matchesThread(thread, work.activeRef));
   const next = decisions[(current + 1) % decisions.length];
-  if (!work.live || !next || next === decisions[current]) return null;
+  return work.live && next && next !== decisions[current] ? next : null;
+}
+
+export function NextDecision({ work }: { work: Work }) {
+  const gt = useGT();
+  const { decisions } = work.reviewState;
+  const next = nextDecision(work);
+  if (!next) return null;
   const label = gt`Next decision`;
   return (
     <SharedTooltipTrigger
@@ -50,7 +56,7 @@ export function NextDecision({ work }: { work: Work }) {
       <ListChecksIcon />
       <span className="hidden @lg:inline">{label}</span>
       <span className="tabular-nums text-warning-foreground">
-        {decisions.length - (current >= 0 ? 1 : 0)}
+        {decisions.filter(({ thread }) => !matchesThread(thread, work.activeRef)).length}
       </span>
       <ArrowRightIcon className="hidden @lg:inline" />
     </SharedTooltipTrigger>

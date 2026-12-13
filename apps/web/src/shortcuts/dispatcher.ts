@@ -182,6 +182,10 @@ type MenuActionHandler = () => void;
 const menuActionHandlers = new Map<string, MenuActionHandler[]>();
 let menuActionInstalled = false;
 
+export function hasMenuAction(action: string): boolean {
+  return !!menuActionHandlers.get(action)?.length;
+}
+
 export function dispatchMenuAction(action: string): void {
   const handlers = menuActionHandlers.get(action);
   handlers?.at(-1)?.();

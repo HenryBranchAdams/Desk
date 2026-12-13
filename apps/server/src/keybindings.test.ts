@@ -121,7 +121,13 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
       yield* keybindings.syncDefaultKeybindingsOnStartup;
 
       const persisted = yield* readKeybindingsConfig(keybindingsConfigPath);
-      assert.deepEqual(persisted, SharedKeybindings.DEFAULT_KEYBINDINGS);
+      assert.deepEqual(persisted, SharedKeybindings.PERSISTED_DEFAULT_KEYBINDINGS);
+      assert.isFalse(persisted.some((rule) => rule.command.startsWith("work.")));
+      assert.isTrue(
+        (yield* keybindings.loadConfigState).keybindings.some(
+          (rule) => rule.command === "work.catchUp",
+        ),
+      );
     }).pipe(Effect.provide(layerKeybindings())),
   );
 
@@ -236,7 +242,8 @@ it.layer(NodeServices.layer)("keybindings", (it) => {
           persisted.some((entry) => entry.command === "terminal.toggle" && entry.key === "mod+j"),
         );
 
-        for (const defaultRule of SharedKeybindings.DEFAULT_KEYBINDINGS) {
+        assert.isFalse(byCommand.has("work.catchUp"));
+        for (const defaultRule of SharedKeybindings.PERSISTED_DEFAULT_KEYBINDINGS) {
           assert.isTrue(byCommand.has(defaultRule.command), `expected ${defaultRule.command}`);
         }
         assert.isTrue(byCommand.has("script.run-tests.run"));

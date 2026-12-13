@@ -1,5 +1,6 @@
 import { WorkReport, type Report } from "./WorkReport";
 import { useLayoutEffect, useState } from "react";
+import { useWorkCommands } from "./useWorkCommands";
 import { useWorkActivity } from "./useWorkActivity";
 import { useWorkNavigation } from "./useWorkNavigation";
 import { WorkInFolder as InFolder } from "./WorkInFolder";
@@ -59,6 +60,7 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
     handoff: draft?.key === key ? draft.input : null,
     setHandoff: (input: Handoff | null) => setDraft(input ? { key, input } : null),
   };
+  useWorkCommands(work, !!report);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the lazy navigation to the persistent chat tree before paint without reparenting its editor.
   useLayoutEffect(() => publish(work), [work, publish]);
   return report && navigation.home ? <WorkReport work={work} view={report} /> : null;

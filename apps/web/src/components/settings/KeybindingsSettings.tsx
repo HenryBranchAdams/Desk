@@ -1507,11 +1507,15 @@ function keybindingAnchorIds(rows: ReturnType<typeof buildKeybindingRows>) {
 function useKeybindingCatalog() {
   const sendShortcut = useClientSettings((settings) => settings.sendShortcut);
   const serverKeybindings = useSettingsScope().environment?.serverConfig?.keybindings;
+  const workEnabled = useClientSettings((settings) => settings.interfaceMode !== "code");
   const merged = mergeWithDefaultKeybindings(serverKeybindings ?? []);
+  const visible = (command: string) => workEnabled || !command.startsWith("work.");
   const m = useMessages();
   return {
-    commandOptions: buildKeybindingCommandOptions(merged, m),
-    allRows: buildKeybindingRows(merged, navigator.platform, sendShortcut, m),
+    commandOptions: buildKeybindingCommandOptions(merged, m).filter(visible),
+    allRows: buildKeybindingRows(merged, navigator.platform, sendShortcut, m).filter((row) =>
+      visible(row.command),
+    ),
   };
 }
 

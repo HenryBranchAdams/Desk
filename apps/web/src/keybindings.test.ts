@@ -197,6 +197,52 @@ const DEFAULT_BINDINGS = compile([
   },
 ]);
 
+describe("Work shortcuts", () => {
+  const catchUp = event({ key: "1", code: "Digit1", ctrlKey: true, altKey: true });
+  const active = { platform: "Win32", context: { workActive: true } };
+
+  it("keeps ordinary Code, terminal and preview keystrokes clear", () => {
+    assert.equal(
+      resolveShortcutCommand(catchUp, DEFAULT_RESOLVED_KEYBINDINGS, active),
+      "work.catchUp",
+    );
+    for (const context of [
+      {},
+      { workActive: true, terminalFocus: true },
+      { workActive: true, previewFocus: true },
+      { workActive: true, modelPickerOpen: true },
+    ]) {
+      assert.equal(
+        resolveShortcutCommand(catchUp, DEFAULT_RESOLVED_KEYBINDINGS, {
+          platform: "Win32",
+          context,
+        }),
+        null,
+      );
+    }
+    assert.equal(
+      shortcutLabelForCommand(DEFAULT_RESOLVED_KEYBINDINGS, "work.delegate", {
+        platform: "MacIntel",
+        context: { workActive: true },
+      }),
+      "⌥⌘4",
+    );
+  });
+
+  it("honors a user remapping and drops the old binding", () => {
+    const custom = mergeWithDefaultKeybindings(
+      compileResolvedKeybindingsConfig([
+        { command: "work.catchUp", key: "mod+alt+9", when: "workActive" },
+      ]),
+    );
+    assert.equal(resolveShortcutCommand(catchUp, custom, active), null);
+    assert.equal(
+      resolveShortcutCommand({ ...catchUp, key: "9", code: "Digit9" }, custom, active),
+      "work.catchUp",
+    );
+  });
+});
+
 describe("thread undo shortcut", () => {
   it("leaves native undo alone inside text fields and terminals", () => {
     assert.isNull(

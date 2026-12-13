@@ -9,6 +9,7 @@ import {
   type ResolvedKeybindingRule,
   type ResolvedKeybindingsConfig,
   THREAD_JUMP_KEYBINDING_COMMANDS,
+  WORK_KEYBINDING_COMMANDS,
 } from "@t3tools/contracts";
 
 export {
@@ -59,7 +60,8 @@ type WhenToken =
   | { type: "lparen" }
   | { type: "rparen" };
 
-export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
+/** Defaults a host writes to new profiles and backfills into old ones. */
+export const PERSISTED_DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+b", command: "sidebar.toggle" },
   { key: "f6", command: "workspace.focusNext" },
   { key: "shift+f6", command: "workspace.focusPrevious" },
@@ -173,6 +175,16 @@ export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
   { key: "mod+shift+2", command: "usage.period.week", when: "usagePageOpen" },
   { key: "mod+shift+3", command: "usage.period.month", when: "usagePageOpen" },
   { key: "mod+shift+4", command: "usage.period.quarter", when: "usagePageOpen" },
+];
+
+// A device can opt into Work without modifying a host shared with other clients.
+export const DEFAULT_KEYBINDINGS: ReadonlyArray<KeybindingRule> = [
+  ...WORK_KEYBINDING_COMMANDS.map((command, index) => ({
+    key: "mod+alt+" + (index + 1),
+    command,
+    when: "workActive && !terminalFocus && !previewFocus && !modelPickerOpen",
+  })),
+  ...PERSISTED_DEFAULT_KEYBINDINGS,
 ];
 
 function normalizeKeyToken(token: string): string {

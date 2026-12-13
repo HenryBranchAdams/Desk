@@ -272,6 +272,7 @@ import {
   useCommandPaletteThreadItems,
 } from "./CommandPaletteThreadItems";
 import { useCommandPaletteSettingsItems } from "./CommandPaletteSettingsItems";
+import { useWorkPaletteItems } from "./work/WorkPaletteItems";
 import { useCommandPaletteThemeItems } from "./CommandPaletteThemeItems";
 import {
   PORT_FORWARD_GROUP_PREFIX,
@@ -1549,6 +1550,7 @@ function OpenCommandPaletteDialog(props: {
   };
 
   const actionItems: Array<CommandPaletteActionItem | CommandPaletteSubmenuItem> = [];
+  const workItems = useWorkPaletteItems();
 
   if (projects.length > 0) {
     const activeProjectTitle =
@@ -1941,6 +1943,7 @@ function OpenCommandPaletteDialog(props: {
     });
   }
 
+  actionItems.push(...workItems);
   actionItems.push(changeThemeItem);
   actionItems.push(changeAppearanceItem);
 

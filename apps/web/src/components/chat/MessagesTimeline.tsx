@@ -1750,11 +1750,17 @@ const ConversationTimeline = memo(function ConversationTimeline({
             // Scopes the find ::highlight rules in index.css to a timeline that is searching.
             data-thread-find-highlights={findActive ? "" : undefined}
           >
-            {(onCiteAssistantText || onAskAssistantTextInSideChat || readFromHere) &&
+            {(onCiteAssistantText ||
+              onAskAssistantTextInSideChat ||
+              readFromHere ||
+              (work?.live && !work.readOnly)) &&
             citationThreadRef ? (
               <AssistantSelectionToolbar
                 viewport={timelineViewportElement}
                 threadRef={citationThreadRef}
+                {...(work?.live && !work.readOnly
+                  ? { onDelegate: (selection: string) => work.setHandoff({ selection }) }
+                  : {})}
                 {...(onCiteAssistantText ? { onCite: onCiteAssistantText } : {})}
                 {...(getShortcutContext ? { getShortcutContext } : {})}
                 {...(onAskAssistantTextInSideChat

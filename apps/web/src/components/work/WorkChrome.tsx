@@ -1,4 +1,3 @@
-import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { AuthProvidersManageScope } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useEnvironmentScope } from "~/state/session";
@@ -31,7 +30,6 @@ import {
   ChevronDownIcon,
   CircleSlashIcon,
   ChevronRightIcon,
-  CornerDownRightIcon,
   EllipsisIcon,
   XIcon,
   ListChecksIcon,
@@ -39,21 +37,12 @@ import {
   FolderIcon,
   MessageCircleIcon,
   NotebookTextIcon,
-  PlusIcon,
 } from "lucide-react";
 import { cn } from "~/lib/utils";
 import { WorkPath } from "./WorkPath";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
-import {
-  Combobox,
-  ComboboxTrigger,
-  ComboboxEmpty,
-  ComboboxSearchInput,
-  ComboboxList,
-  ComboboxItem,
-  ComboboxPopup,
-} from "../ui/combobox";
+import { WorkHandoff, Delegate } from "./WorkHandoff";
 import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
 import { useSidebar } from "../ui/sidebar";
 import type { PendingApproval } from "../../session-logic";
@@ -157,75 +146,7 @@ function BriefActions({ work, composer, header }: WorkProps & { header?: boolean
         </span>
       </Button>
       {!header && !destinations.includes(work.project!) ? <WorkInFolder work={work} /> : null}
-      {destinations.length > 0 ? (
-        <Combobox<EnvironmentProject>
-          disabled={!work.live}
-          items={destinations}
-          value={null}
-          autoHighlight
-          itemToStringLabel={(project) => project.title + " " + project.workspaceRoot}
-          onValueChange={(project) => {
-            if (project) work.delegate(project);
-          }}
-        >
-          <ComboboxTrigger aria-label={gt`Delegate`} render={<Button size="sm" />}>
-            <PlusIcon className={header ? "hidden @md:block" : undefined} />
-            <T>Delegate</T>
-            <ChevronDownIcon
-              className={header ? "hidden max-sm:@min-[19rem]:block @md:block" : undefined}
-            />
-          </ComboboxTrigger>
-          <ComboboxPopup align="start" className="w-84">
-            <p className="px-3 pt-2 text-xs font-medium text-muted-foreground">
-              <T>Start an independent task in</T>
-            </p>
-            <ComboboxSearchInput
-              aria-label={gt`Search projects`}
-              placeholder={gt`Search projects...`}
-            />
-            <ComboboxEmpty>
-              <T>No matching projects.</T>
-            </ComboboxEmpty>
-            <ComboboxList scrollAreaClassName="max-h-72">
-              {(project: EnvironmentProject) => {
-                const relative = workspaceRelativeFilePath(project.workspaceRoot, home.path);
-                const parent = relative ? fileBreadcrumbParent(relative) : null;
-                const directory =
-                  relative === "."
-                    ? gt`Current folder`
-                    : [
-                        work.scopeName,
-                        parent?.replaceAll("/", " / "),
-                        relative && fileBasename(relative) !== project.title
-                          ? fileBasename(relative)
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(" / ");
-                return (
-                  <ComboboxItem
-                    key={project.id}
-                    value={project}
-                    hideIndicator
-                    aria-description={project.workspaceRoot}
-                    title={project.workspaceRoot}
-                  >
-                    <FolderIcon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-medium wrap-anywhere">
-                        {project.title}
-                      </span>
-                      <span className="block text-xs leading-5 wrap-anywhere text-muted-foreground">
-                        {directory}
-                      </span>
-                    </span>
-                  </ComboboxItem>
-                );
-              }}
-            </ComboboxList>
-          </ComboboxPopup>
-        </Combobox>
-      ) : null}
+      {destinations.length > 0 ? <Delegate work={work} /> : null}
     </>
   );
 }
@@ -303,6 +224,7 @@ export function WorkIntro({ work, composer }: WorkProps) {
           {fileDisplayName(file)}
         </WorkHeadline>
         <div className="flex flex-wrap gap-2 empty:hidden">
+          {paper ? <Delegate work={work} document={paper} /> : null}
           {other || (shown && selected?.kind === "file") ? null : (
             <Button size="sm" variant="outline" onClick={() => work.openEvidence(file)}>
               <FileTextIcon />
@@ -383,25 +305,8 @@ export function WorkIntro({ work, composer }: WorkProps) {
           </p>
         </div>
         <p className="max-w-prose text-(length:--work-text) leading-6 text-pretty">
-          <T>
-            Describe the outcome, name the sources and say what needs your review. Sending starts a
-            separate task in this folder.
-          </T>
+          <T>Review the instructions and permissions. Sending starts a separate task here.</T>
         </p>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            const folder = project.workspaceRoot;
-            composer.current?.insertTextAtEnd(
-              `In ${folder}, use [sources] to draft [output file]. Check [dependency]. Flag discrepancies, link the draft and ask [question]. Leave it unsent. Do not make external changes.`,
-              { ensureLeadingBoundary: true },
-            );
-          }}
-        >
-          <CornerDownRightIcon />
-          <T>Add assignment outline</T>
-        </Button>
       </div>
     );
   return (
@@ -518,13 +423,19 @@ export function WorkHeader({
   ) : null;
   const actions = thread ? (
     <div className="ml-auto flex shrink-0 items-center">
-      {!coordinator ? <NextDecision work={work} /> : null}
+      {!coordinator ? (
+        <>
+          <NextDecision work={work} />
+          <Delegate work={work} compact />
+        </>
+      ) : null}
       {toggleActivity}
       <ThreadActions work={work} />
     </div>
   ) : null;
   return (
     <div className="@container flex w-full min-w-0 items-center gap-1 text-sm max-sm:flex-wrap max-sm:gap-y-0 max-sm:pt-1">
+      {work.handoff ? <WorkHandoff work={work} composer={composer} input={work.handoff} /> : null}
       {isMobile && coordinator && !showBrief ? (
         <button
           type="button"
@@ -651,22 +562,36 @@ export function WorkReaderControls({
 }) {
   const gt = useGT();
   const pending = work.pending;
+  const file = useRightPanelStore((state) =>
+    selectSelectedRightPanelSurface(state.byThreadKey, work.activeRef),
+  );
+  const path =
+    file?.kind === "file" && !file.attachment && work.fileRoot
+      ? workpaperPath(file.relativePath, work.fileRoot)
+      : null;
+  const delegate = path ? <Delegate work={work} document={path} compact={!!inline} /> : null;
   if (inline) {
     const label = work.coordinator ? gt`Updates` : gt`Close file`;
     return (
-      <SharedTooltipTrigger
-        label={label}
-        render={<Button size="icon-sm" variant="ghost" aria-label={label} onClick={onClose} />}
-      >
-        {work.coordinator ? <ListChecksIcon /> : <XIcon />}
-      </SharedTooltipTrigger>
+      <>
+        {delegate}
+        <SharedTooltipTrigger
+          label={label}
+          render={<Button size="icon-sm" variant="ghost" aria-label={label} onClick={onClose} />}
+        >
+          {work.coordinator ? <ListChecksIcon /> : <XIcon />}
+        </SharedTooltipTrigger>
+      </>
     );
   }
   return (
-    <Button size="xs" variant={pending ? "outline" : "ghost"} onClick={onClose}>
-      <ArrowLeftIcon />
-      {pending ? <T>Back to request</T> : <T>Close</T>}
-    </Button>
+    <>
+      {delegate}
+      <Button size="xs" variant={pending ? "outline" : "ghost"} onClick={onClose}>
+        <ArrowLeftIcon />
+        {pending ? <T>Back to request</T> : <T>Close</T>}
+      </Button>
+    </>
   );
 }
 

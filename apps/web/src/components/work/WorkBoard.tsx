@@ -23,6 +23,7 @@ import {
   resultExcerpt,
 } from "./WorkTask";
 import { readRecentReply } from "~/state/threads";
+import { ReturnResult } from "./WorkHandoff";
 import { EvidenceWarning } from "./WorkReviewControls";
 import { cn } from "~/lib/utils";
 import { formatRelativeTimeLabel } from "~/timestampFormat";
@@ -483,32 +484,39 @@ export function WorkPostscript({ work }: { work: Work }) {
         matchesThread(file.task.thread, work.activeRef) &&
         file.run.runId === work.thread?.latestRun?.runId,
     );
-  return files?.length ? (
-    <div className="chat-content-lane px-1">
-      <div
-        className="flex flex-wrap items-center gap-2 border-t pt-3 text-(length:--work-label) text-muted-foreground"
-        aria-live="polite"
-      >
-        <T>Changed files</T>
-        {files.slice(0, 2).map((file) => (
-          <Button
-            key={file.path}
-            size="sm"
-            variant="outline"
-            aria-description={file.absolute}
-            onClick={() => work.openEvidence(file.path)}
-            className="max-w-full"
+  return (
+    <>
+      {files?.length ? (
+        <div className="chat-content-lane px-1">
+          <div
+            className="flex flex-wrap items-center gap-2 border-t pt-3 text-(length:--work-label) text-muted-foreground"
+            aria-live="polite"
           >
-            <FileGlyph path={file.path} />
-            <span className="truncate">{fileDisplayName(file.path)}</span>
-          </Button>
-        ))}
-        <Button size="xs" variant="ghost" onClick={() => work.openReport("files")}>
-          <T>File activity</T>
-        </Button>
+            <T>Changed files</T>
+            {files.slice(0, 2).map((file) => (
+              <Button
+                key={file.path}
+                size="sm"
+                variant="outline"
+                aria-description={file.absolute}
+                onClick={() => work.openEvidence(file.path)}
+                className="max-w-full"
+              >
+                <FileGlyph path={file.path} />
+                <span className="truncate">{fileDisplayName(file.path)}</span>
+              </Button>
+            ))}
+            <Button size="xs" variant="ghost" onClick={() => work.openReport("files")}>
+              <T>File activity</T>
+            </Button>
+          </div>
+        </div>
+      ) : null}
+      <div className="chat-content-lane px-1 pt-3 empty:hidden">
+        <ReturnResult work={work} />
       </div>
-    </div>
-  ) : null;
+    </>
+  );
 }
 
 /** Keep later events out of the agent's words, even as tasks finish behind the scenes. */

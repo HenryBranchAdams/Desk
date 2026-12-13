@@ -3,7 +3,12 @@ import type {
   EnvironmentProject,
   EnvironmentThreadShell,
 } from "@t3tools/client-runtime/state/models";
-import { AuthOrchestrationOperateScope, type ScopedThreadRef } from "@t3tools/contracts";
+import {
+  AuthOrchestrationOperateScope,
+  type ScopedThreadRef,
+  type ThreadContextRecord,
+  type ThreadGroup,
+} from "@t3tools/contracts";
 import {
   fileBasename,
   resolveWorkspaceFilePath,
@@ -12,7 +17,11 @@ import {
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
 import { useRouterState, useRouter } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
-import { useComposerDraftStore, type DraftId } from "~/composerDraftStore";
+import {
+  composerDraftHasUserContent,
+  useComposerDraftStore,
+  type DraftId,
+} from "~/composerDraftStore";
 import { useNewThreadHandler } from "~/hooks/useHandleNewThread";
 import { useNowMinute } from "~/hooks/useNowMinute";
 import { useShownThreadRouteTarget } from "~/hooks/useShownThreadRouteTarget";
@@ -247,14 +256,30 @@ export function useWorkNavigation() {
     });
   };
 
-  const start = async (folder: Folder, work: WorkLocation, prompt?: string, replace = false) => {
+  const start = async (
+    folder: Folder,
+    work: WorkLocation,
+    prompt?: string,
+    replace = false,
+    assignment?: { link?: ThreadContextRecord; group?: ThreadGroup },
+  ) => {
     const owner = currentOwner(folder);
     if (!owner) return null;
     const ref = projectRef(owner);
     const draftKey = workDraftKey(owner, folder, work.view, work.file);
-    const stored = useComposerDraftStore.getState().getDraftSessionByLogicalProjectKey(draftKey);
+    const store = useComposerDraftStore.getState();
+    const stored = store.getDraftSessionByLogicalProjectKey(draftKey, assignment?.group?.id);
+    if (
+      prompt &&
+      assignment &&
+      stored &&
+      !stored.promotedTo &&
+      composerDraftHasUserContent(store.getComposerDraft(stored.draftId))
+    )
+      return null;
     if (
       stored &&
+      !(assignment && prompt) &&
       !stored.promotedTo &&
       stored.environmentId === owner.environmentId &&
       stored.projectId === owner.id
@@ -273,6 +298,8 @@ export function useWorkNavigation() {
       navigationState: navigationState(work),
       replace,
       ...(prompt ? { prompt } : {}),
+      ...(assignment?.link ? { promptThread: assignment.link } : {}),
+      ...(assignment?.group ? { group: assignment.group } : {}),
     });
     return (
       opened && {
@@ -322,7 +349,7 @@ export function useWorkNavigation() {
   };
 
   const returnFolder = (destination: EnvironmentProject) =>
-    home?.environmentId === destination.environmentId ? home : parentFolder(projects, destination);
+    home && contains(home, projectFolder(destination)) ? home : parentFolder(projects, destination);
 
   const focus = (next: EnvironmentThreadShell, file?: string) => {
     const owner = projects.find(
@@ -348,18 +375,27 @@ export function useWorkNavigation() {
     remember();
     void show({ ref: taskRef(next), draftId: null }, { view: "home", home });
   };
-  const delegate = (destination: EnvironmentProject) => {
+  const delegate = async (
+    destination: EnvironmentProject,
+    prompt?: string,
+    link?: ThreadContextRecord,
+    group?: ThreadGroup,
+  ) => {
     const folder = projectFolder(destination);
     if (
       readOnly ||
       status !== "live" ||
       !home ||
       !contains(home, folder) ||
-      owningProject(projects, folder) !== destination
+      owningProject(projects, folder) !== destination ||
+      currentOwner(folder)?.id !== destination.id
     )
       return;
     remember();
-    void start(folder, { view: "delegate", home });
+    return start(folder, { view: "delegate", home }, prompt, false, {
+      ...(link ? { link } : {}),
+      ...(group ? { group } : {}),
+    });
   };
 
   const selectFolder = (folder: Folder) => {

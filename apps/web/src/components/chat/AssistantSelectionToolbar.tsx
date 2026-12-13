@@ -33,6 +33,7 @@ export function AssistantSelectionToolbar({
   onCite,
   getShortcutContext,
   onAskInSideChat,
+  onDelegate,
   readFromHere,
 }: {
   viewport: HTMLElement | null;
@@ -41,6 +42,7 @@ export function AssistantSelectionToolbar({
   getShortcutContext?: ((target?: EventTarget | null) => ShortcutMatchContext) | undefined;
   /** Starts a side chat whose unsent draft cites the selection; false keeps the selection. */
   onAskInSideChat?: (citation: AssistantCitation) => boolean;
+  onDelegate?: (text: string) => void;
   /** Reads a reply aloud from the start of the selection. */
   readFromHere?: {
     readonly canRead: (messageId: MessageId) => boolean;
@@ -245,7 +247,7 @@ export function AssistantSelectionToolbar({
     view.getSelection()?.removeAllRanges();
     dismiss();
   };
-  if (!onCite && !onAskInSideChat && !readable) return null;
+  if (!onCite && !onAskInSideChat && !onDelegate && !readable) return null;
   return createPortal(
     <div
       ref={toolbarRef}
@@ -283,6 +285,19 @@ export function AssistantSelectionToolbar({
           <MessagesSquareIcon aria-hidden="true" />
           {gt`Ask in side chat`}
         </Button>
+      ) : null}
+      {onDelegate ? (
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          disabled={tooLong}
+          onClick={() => {
+            onDelegate(selection.citation.text);
+            view.getSelection()?.removeAllRanges();
+            dismiss();
+          }}
+        >{gt`Delegate`}</Button>
       ) : null}
       {readable ? (
         <Button type="button" size="sm" variant="ghost" onClick={read}>

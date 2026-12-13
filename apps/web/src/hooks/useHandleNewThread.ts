@@ -8,6 +8,7 @@ import {
   type ScopedProjectRef,
   type T3ProjectFile,
   type ThreadGroup,
+  type ThreadContextRecord,
   type ThreadId,
 } from "@t3tools/contracts";
 import { type AnyRouter, type HistoryState, useRouter } from "@tanstack/react-router";
@@ -117,6 +118,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       navigationState?: HistoryState;
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
+      promptThread?: ThreadContextRecord;
       /**
        * Opens the project's draft for this thread group, which joins the group when sent. It is
        * never the project's ordinary draft, and an ordinary call never opens or changes it.
@@ -146,6 +148,10 @@ export function createNewThreadHandler(router: AnyRouter) {
     const seedPrompt = (draftId: DraftId) => {
       if (options?.prompt === undefined) return;
       if (composerDraftHasUserContent(getComposerDraft(draftId))) return;
+      if (options.promptThread)
+        useComposerDraftStore
+          .getState()
+          .addThreadContexts(draftId, [options.promptThread], { appendReference: false });
       setPrompt(draftId, options.prompt);
     };
     const currentRouteTarget = getCurrentRouteTarget();

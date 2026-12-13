@@ -30,9 +30,17 @@ const ui = {
   Summary,
   Postscript,
 };
+export interface Handoff {
+  readonly selection?: string;
+  readonly document?: string;
+  readonly returnTo?: import("@t3tools/contracts").ScopedThreadRef;
+}
+
 export type Work = ReturnType<typeof useWorkNavigation> & {
   readonly ui: typeof ui;
   readonly openReport: (report: Report | null) => void;
+  readonly handoff: Handoff | null;
+  readonly setHandoff: (input: Handoff | null) => void;
   readonly reviewState: ReturnType<typeof useWorkActivity>;
 };
 
@@ -40,7 +48,17 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
   const navigation = useWorkNavigation();
   const reviewState = useWorkActivity(navigation);
   const [report, openReport] = useState<Report | null>(null);
-  const work = { ...navigation, ui, reviewState, openReport };
+  const [draft, setDraft] = useState<{ key: string; input: Handoff } | null>(null);
+  const key = JSON.stringify([navigation.activeRef, navigation.home, navigation.fileRoot]);
+  if (draft && draft.key !== key) setDraft(null);
+  const work = {
+    ...navigation,
+    ui,
+    reviewState,
+    openReport,
+    handoff: draft?.key === key ? draft.input : null,
+    setHandoff: (input: Handoff | null) => setDraft(input ? { key, input } : null),
+  };
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the lazy navigation to the persistent chat tree before paint without reparenting its editor.
   useLayoutEffect(() => publish(work), [work, publish]);
   return report && navigation.home ? <WorkReport work={work} view={report} /> : null;

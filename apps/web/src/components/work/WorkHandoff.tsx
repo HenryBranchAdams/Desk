@@ -453,9 +453,11 @@ export function WorkHandoff({
               Ask this agent to delegate a read-only investigation. Its subagent shares the
               permission limit and stops with the parent.
             </T>
+          ) : !thread ? (
+            <T>Review the draft before sending. Follow the new task in Updates.</T>
           ) : (
             <T>
-              A separate conversation that keeps running if you stop this one. You review the
+              A separate conversation that can keep running if you stop this one. Review the
               assignment before sending.
             </T>
           )}
@@ -508,11 +510,6 @@ export function WorkHandoff({
               {normal && group ? " · " + group.name : null}
             </p>
           </div>
-          {normal && !thread && !prior && !unregistered ? (
-            <p className="text-xs text-muted-foreground">
-              <T>There’s no conversation to link yet. You can find the result in Updates.</T>
-            </p>
-          ) : null}
           {unregistered ? null : prior ? (
             <p>
               <T>

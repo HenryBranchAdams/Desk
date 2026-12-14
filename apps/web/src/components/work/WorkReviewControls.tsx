@@ -309,6 +309,15 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
   const first = warnings[0];
   if (!first) return null;
   const parent = fileBreadcrumbParent(first.path);
+  // Coordinator also sees older requests from other tasks. Their evidence can
+  // still be stale after the current conversation has cited a fresh statement.
+  const other = work.thread && !matchesThread(first.task.thread, work.activeRef);
+  const earlier = work.thread && !other && first.run.runId !== work.thread.latestRun?.runId;
+  const affected = groups[0]!;
+  const description = [
+    first.absolute,
+    ...affected.slice(0, 3).map((file) => file.task.thread.title),
+  ].join(" · ");
   return (
     <div
       className={
@@ -320,21 +329,33 @@ export function EvidenceWarning({ work, compact = false }: { work: Work; compact
     >
       <TriangleAlertIcon className="mt-0.5 size-4 shrink-0" />
       <SharedTooltipTrigger
-        label={first.absolute}
+        label={description}
         render={
           <button
             type="button"
             className="min-w-0 rounded-sm text-left font-medium hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-            aria-description={first.absolute}
+            aria-description={description}
             onClick={() =>
-              warnings.length === 1 && first.state === "changed"
+              !other && !earlier && warnings.length === 1 && first.state === "changed"
                 ? openTask(work, first.task, first.path)
                 : work.openReport("files")
             }
           />
         }
       >
-        <span>{label(first, groups[0])} · </span>
+        {other || earlier ? (
+          <span>
+            {earlier ? (
+              <T>Earlier work</T>
+            ) : affected.length === 1 ? (
+              <T>Another task</T>
+            ) : (
+              <T>Other tasks</T>
+            )}
+            {" · "}
+          </span>
+        ) : null}
+        <span>{label(first, affected)} · </span>
         <span
           className={compact ? "inline-block max-w-[65%] truncate align-bottom" : "wrap-anywhere"}
         >

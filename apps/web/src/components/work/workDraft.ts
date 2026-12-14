@@ -48,6 +48,18 @@ export function isWorkReference(key: string, prompt: string, project: Environmen
   return key === workDraftKey(project, folder, file ? "review" : "home", file);
 }
 
+/** The link inserted by navigation alone is not a request to start an agent. */
+export function onlyWorkReference(
+  key: string,
+  composer: ComposerThreadDraftState,
+  project: EnvironmentProject,
+) {
+  return (
+    isWorkReference(key, composer.prompt, project) &&
+    !composerDraftHasUserContent({ ...composer, prompt: "" })
+  );
+}
+
 export function hasDraftContent(
   session: DraftSessionState | undefined,
   composer: ComposerThreadDraftState | undefined,
@@ -56,8 +68,5 @@ export function hasDraftContent(
   if (!composer || !composerDraftHasUserContent(composer)) return false;
   if (!session?.logicalProjectKey.startsWith('["work",')) return true;
   const project = projects?.get(`${session.environmentId}:${session.projectId}`);
-  if (!project || !isWorkReference(session.logicalProjectKey, composer.prompt, project))
-    return true;
-  // Only filter the row. The native draft, attachments and reader state stay intact.
-  return composerDraftHasUserContent({ ...composer, prompt: "" });
+  return !project || !onlyWorkReference(session.logicalProjectKey, composer, project);
 }

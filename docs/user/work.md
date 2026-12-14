@@ -9,7 +9,7 @@ Work gives you a folder view of your T3 conversations on your desktop. Use **Coo
 3. Select a folder name to see its work. A workstream with an active task opens the highest-priority task. Click the folder name above that task and choose **Folder overview** to see all its tasks together. Use the arrow in the sidebar to expand a folder without switching views.
 4. Check the folder under the message box. Open it to see the full path. When you browse a folder inside a project, the parent project still runs the conversation. Choose **Work in this folder** to give a subfolder its own project.
 
-Select a file to read it. Opening a file doesn’t start an agent. Use **Ask about this file** to add its reference to an unsent message. With several tabs open, check the filename on the button. When two tabs have the same filename, look below the name for the folder that distinguishes them. Use **Choose thread** to continue an existing conversation.
+Select a file to read it. Opening a file doesn’t start an agent. When the only thing in the message box is the reference Work added for you, enter a question or instruction to enable sending. Use **Ask about this file** to add its reference to an unsent message. With several tabs open, check the filename on the button. When two tabs have the same filename, look below the name for the folder that distinguishes them. Use **Choose thread** to continue an existing conversation.
 
 Choosing a folder filters the view. It doesn’t limit what a provider can access on the host. Review [permissions](./permission-modes.md) and any [managed policy](./managed-policy.md) before sending.
 

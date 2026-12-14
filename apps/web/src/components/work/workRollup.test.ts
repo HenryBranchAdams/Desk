@@ -13,7 +13,8 @@ import {
   type Stats,
   type Task,
 } from "./workActivity";
-import { isWorkReference } from "./workDraft";
+import { isWorkReference, onlyWorkReference } from "./workDraft";
+import { useComposerDraftStore } from "~/composerDraftStore";
 import * as DateTime from "effect/DateTime";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type {
@@ -182,6 +183,19 @@ describe("physical folder ownership", () => {
     expect(isWorkReference(review, prompt, root)).toBe(true);
     expect(isWorkReference(key, prompt, root)).toBe(false);
     expect(isWorkReference(review, "[Other](Close/Owners/May%20review.md) ", root)).toBe(false);
+  });
+
+  it("treats a prefilled file as context until the user supplies intent", () => {
+    const ref = { environmentId: local, threadId: ThreadId.make("bare-link") };
+    const key = workDraftKey(root, projectFolder(owners), "review", "Close/Owners/May review.md");
+    const prompt = "[May review.md](Close/Owners/May%20review.md) ";
+    const store = useComposerDraftStore.getState();
+    store.setPrompt(ref, prompt);
+    const draft = store.getComposerDraft(ref)!;
+    expect(onlyWorkReference(key, draft, root)).toBe(true);
+    expect(onlyWorkReference(key, { ...draft, prompt: prompt + "Check it." }, root)).toBe(false);
+    expect(onlyWorkReference("native", draft, root)).toBe(false);
+    store.setPrompt(ref, "");
   });
 
   it("uses host path boundaries and the closest unambiguous project", () => {

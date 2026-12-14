@@ -1,4 +1,5 @@
 import { use } from "react";
+import { ArrowUpRightIcon } from "lucide-react";
 import { msg, T, useGT, useMessages } from "gt-react";
 import { fileBasename } from "@t3tools/shared/path";
 import type { ChatMessage } from "~/types";
@@ -39,7 +40,8 @@ function EarlierSources({ message }: { message: ChatMessage }) {
         />
       }
     >
-      {label(file)} · {fileBasename(file.path)} <span aria-hidden>↗</span>
+      {label(file)} · {fileBasename(file.path)}
+      <ArrowUpRightIcon className="ml-1 inline size-3.5" />
     </SharedTooltipTrigger>
   ));
   return (

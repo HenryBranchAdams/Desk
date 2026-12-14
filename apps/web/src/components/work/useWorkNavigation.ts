@@ -20,6 +20,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   composerDraftHasUserContent,
   useComposerDraftStore,
+  type ComposerThreadDraftState,
   type DraftId,
 } from "~/composerDraftStore";
 import { useStableCallback } from "~/hooks/useStableCallback";
@@ -40,6 +41,7 @@ import { useEnvironmentScopeDenied } from "~/state/session";
 import { useEnvironmentShellStatus } from "~/state/shell";
 import { buildThreadRouteParams } from "~/threadRoutes";
 import { getAppModalReturnWork } from "../sidebar/mainAppLocation";
+import { onlyWorkReference } from "./workDraft";
 import { useSnoozeWakeClock } from "../Sidebar.logic";
 import { useSidebarMobile } from "../ui/sidebar";
 import {
@@ -493,6 +495,8 @@ export function useWorkNavigation() {
     overview,
     location,
     fileTabFolders,
+    needsInstruction: (composer: ComposerThreadDraftState) =>
+      !!draft && !!project && onlyWorkReference(draft.logicalProjectKey, composer, project),
     projectLabel: (target: EnvironmentProject) => projectLabel(projects, target),
     scopeName:
       home && project && folderKey(projectFolder(project)) === folderKey(home)

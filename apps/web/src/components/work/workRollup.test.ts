@@ -33,6 +33,7 @@ import {
 import { describe, expect, it } from "vite-plus/test";
 import { makeThreadFixture } from "~/test-fixtures";
 import {
+  briefingSource,
   briefingTasks,
   sinceBriefing,
   taskHeading,
@@ -240,6 +241,22 @@ describe("physical folder ownership", () => {
     ]) {
       expect(workpaperPath(path, "/Team")).toBeNull();
     }
+  });
+
+  it("keeps prior-period tabs and other checkouts out of a new briefing", () => {
+    const root = "/Office";
+    const sub = root + "/January";
+    expect(briefingSource("January/Bill.csv", root, sub)).toBe("January/Bill.csv");
+    expect(briefingSource(sub + "/Bill.csv", root, sub)).toBe("January/Bill.csv");
+    for (const name of [
+      "December/Bill.csv",
+      "January prior/Bill.csv",
+      "January/../December/Bill.csv",
+      "/Other/January/Bill.csv",
+      "Instructions.md",
+    ])
+      expect(briefingSource(name, root, sub)).toBeNull();
+    expect(briefingSource("Bill.csv", sub, sub)).toBe("Bill.csv");
   });
 
   it("checks the first hop of a workpaper after moving the whole folder, without following URLs", () => {

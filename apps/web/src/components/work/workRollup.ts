@@ -210,6 +210,13 @@ export function workpaperPath(file: string, root: string) {
   return path && path !== "." && path === path.trim() && !isHostPath(path) ? path : null;
 }
 
+/** An open tab outside the requested folder is not part of a briefing.
+ * Only explicitly selected procedures can come from above it. */
+export function briefingSource(path: string, root: string, folder: string) {
+  const file = workpaperPath(path, root);
+  return file && workpaperPath(resolveWorkspaceFilePath(file, root), folder) ? file : null;
+}
+
 /** Expand only an exact native placeholder copied from the initial prompt. The underlying
  * title (including a manual rename) is never changed. Don't page in history for a heading. */
 export function taskHeading(title: string, initial: string | undefined) {

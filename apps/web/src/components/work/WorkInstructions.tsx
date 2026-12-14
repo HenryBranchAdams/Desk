@@ -14,6 +14,30 @@ import { instructionPaths, instructionsFile, workspaceRootFor } from "./workRoll
 type Entry = { path: string; stamp: FilesystemEntryMetadata };
 const query = { refresh: true, reportFailure: false };
 
+// An explicit briefing and a handoff should see the same procedure hierarchy.
+// Return metadata only. The instruction preview is a separate, intentional read.
+export function useInstructionLookup(host: EnvironmentId | undefined) {
+  const { canReadFiles } = useFilesystemReadAccess(host ?? null);
+  const stat = useAtomQueryRunner(filesystemEnvironment.getMetadata, query);
+  if (!canReadFiles || !host) return null;
+  return async (ceiling: string, folder: string, signal?: AbortSignal) => {
+    const { paths, limited } = instructionPaths(ceiling, folder);
+    const response = paths.length
+      ? await stat(
+          { environmentId: host, input: { paths, statOnly: true } },
+          signal ? { signal } : undefined,
+        )
+      : null;
+    if (signal?.aborted) return;
+    const entries = response?._tag === "Success" ? response.value.entries : [];
+    const files = paths.flatMap((path, index) => {
+      const stamp = entries[index];
+      return stamp?.kind === "file" ? [{ path, stamp }] : [];
+    });
+    return { files, limited: limited || entries.length !== paths.length };
+  };
+}
+
 export function useFolderInstructions(
   work: Work,
   destination: EnvironmentProject | null | undefined,
@@ -21,7 +45,7 @@ export function useFolderInstructions(
   scope?: string,
 ) {
   const host = destination?.environmentId;
-  const { canReadFiles } = useFilesystemReadAccess(host ?? null);
+  const lookup = useInstructionLookup(host);
   const base =
     scope ??
     (destination && folder
@@ -29,9 +53,8 @@ export function useFolderInstructions(
       : undefined);
   const ceiling =
     folder && base && workspaceRelativeFilePath(folder, base) !== null ? base : folder;
-  const stat = useAtomQueryRunner(filesystemEnvironment.getMetadata, query);
   const key =
-    work.live && canReadFiles && folder && host
+    work.live && lookup && folder && host
       ? JSON.stringify([host, ceiling, folder, work.filesRevision])
       : null;
   const [result, setResult] = useState<{
@@ -42,18 +65,9 @@ export function useFolderInstructions(
   }>();
   const [choices, setChoices] = useState<Record<string, boolean>>({});
   const load = useStableCallback(async (key: string, signal: AbortSignal) => {
-    if (!ceiling || !folder || !host) return;
-    const { paths, limited } = instructionPaths(ceiling, folder);
-    const response = paths.length
-      ? await stat({ environmentId: host, input: { paths, statOnly: true } }, { signal })
-      : null;
-    if (signal.aborted) return;
-    const entries = response?._tag === "Success" ? response.value.entries : [];
-    const files = paths.flatMap((path, index) => {
-      const stamp = entries[index];
-      return stamp?.kind === "file" ? [{ path, stamp }] : [];
-    });
-    setResult({ key, signal, files, limited: limited || entries.length !== paths.length });
+    if (!ceiling || !folder || !lookup) return;
+    const data = await lookup(ceiling, folder, signal);
+    if (data && !signal.aborted) setResult({ key, signal, ...data });
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Read just the instruction filenames when an assignment or instruction sheet opens or changes destination.
   useEffect(() => {

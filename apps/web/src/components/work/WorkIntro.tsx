@@ -1,18 +1,23 @@
 import { fileBreadcrumbParent } from "../files/filePath";
 import { readThreadShells } from "~/state/entities";
-import { useComposerDraftStore } from "~/composerDraftStore";
+import { useState } from "react";
+import { useStableCallback } from "~/hooks/useStableCallback";
+import { toastManager } from "../ui/toast";
+import { useInstructionLookup } from "./WorkInstructions";
+import { composerTargetKey, useComposerDraftStore } from "~/composerDraftStore";
 import { newActivity, needsReview } from "./workActivity";
 import {
   selectSelectedRightPanelSurface,
   selectThreadRightPanelState,
   useRightPanelStore,
 } from "~/rightPanelStore";
-import { fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
+import { fileBasename, fileDisplayName, workspaceRelativeFilePath } from "@t3tools/shared/path";
 import { formatThreadLink } from "@t3tools/shared/threadLinks";
 import { serializeComposerFileLink } from "@t3tools/shared/composerTrigger";
-import { appendRequest, includeDocument } from "./handoffDraft";
+import { appendRequest, handoffFiles, includeDocument } from "./handoffDraft";
 import { T, useGT } from "gt-react";
 import {
+  BookOpenIcon,
   ArrowLeftIcon,
   ArrowUpRightIcon,
   ChevronDownIcon,
@@ -31,7 +36,9 @@ import { WorkInFolder } from "./WorkInFolder";
 import { WorkSummary, WorkHeadline, WorkFileHint } from "./WorkSummary";
 import type { Work } from "./WorkContext";
 import {
+  briefingSource,
   briefingTasks,
+  instructionsFile,
   contains,
   matchesThread,
   folderKey,
@@ -48,9 +55,35 @@ export interface WorkProps {
 export function BriefActions({ work, composer, header }: WorkProps & { header?: boolean }) {
   const gt = useGT();
   const { home, overview } = work;
+  const lookup = useInstructionLookup(home?.environmentId);
+  const [checking, setChecking] = useState(false);
+  const ready = useStableCallback(
+    () => work.live && !work.pending && !work.readOnly && work.view === "home",
+  );
   if (work.view !== "home" || !home || !overview || work.readOnly) return null;
   const destinations = work.projects.filter((p) => contains(home, projectFolder(p)));
-  const brief = () => {
+  const brief = async (event: React.MouseEvent<HTMLButtonElement>) => {
+    const button = event.currentTarget;
+    const target = work.draftId ?? work.activeRef;
+    const root = work.fileRoot;
+    if (!target || !root || !work.workspaceRoot || checking) return;
+    const key = composerTargetKey(target);
+    if (composer.current?.getAttachmentTargetKey() !== key) return;
+    const value = composer.current.readSnapshot().value;
+    setChecking(true);
+    const guidance = await lookup?.(work.workspaceRoot, home.path);
+    setChecking(false);
+    // An outstanding read must never write into a different conversation or a newer draft.
+    const editor = composer.current;
+    if (!ready() || !button.isConnected || !editor || editor.getAttachmentTargetKey() !== key)
+      return;
+    if (editor.readSnapshot().value !== value) {
+      toastManager.add({ type: "warning", title: gt`The draft changed. Choose Brief me again.` });
+      return;
+    }
+    const procedures = (guidance?.files ?? [])
+      .filter((f) => fileBasename(f.path) === instructionsFile)
+      .map((f) => f.path);
     const review = new Set(
       work.reviewState.files.filter(needsReview).map((file) => file.task.thread.id),
     );
@@ -61,10 +94,11 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
       const files = (work.reviewState.byThread[thread.id] ?? [])
         .filter((file) => !file.change && file.run.runId === thread.latestRun?.runId)
         .toSorted((a, b) => Number(needsReview(b)) - Number(needsReview(a)))
-        .slice(0, 2)
-        .map(({ absolute }) =>
-          serializeComposerFileLink(workspaceRelativeFilePath(absolute, work.fileRoot) ?? absolute),
-        );
+        .flatMap(({ absolute }) => {
+          const file = briefingSource(absolute, root, home.path);
+          return file ? [serializeComposerFileLink(file)] : [];
+        })
+        .slice(0, 2);
       const folder = workspaceRelativeFilePath(project.workspaceRoot, home.path);
       return [
         folder === "." ? project.title : folder,
@@ -80,12 +114,10 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
       .slice(-3)
       .flatMap((surface) => {
         const path =
-          surface.kind === "file" &&
-          work.fileRoot &&
-          workpaperPath(surface.relativePath, work.fileRoot);
+          surface.kind === "file" && briefingSource(surface.relativePath, root, home.path);
         return path ? [path] : [];
       });
-    const relative = workspaceRelativeFilePath(home.path, work.fileRoot);
+    const relative = workspaceRelativeFilePath(home.path, root);
     const scope = relative && relative !== "." ? relative : (work.scopeName ?? home.path);
     const prompt = gt`Brief me on ${{ scope }} and its subfolders. What needs me and why? Link the task and source. Separate facts from recommendations. Check sources for changes, deadlines and dependencies. Flag gaps. Only read and report.`;
     const coverage = work.partial
@@ -96,11 +128,21 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
     const text =
       [
         prompt,
+        ...(!guidance || guidance.limited
+          ? [gt`Some folder instructions could not be checked.`]
+          : []),
+        ...(procedures.length
+          ? [
+              gt`Use these procedures. Check current facts independently. Never reuse prior amounts, exceptions or approvals.`,
+              handoffFiles(procedures, root),
+            ]
+          : []),
         ...(work.partial || tasks.length || sources.length
           ? [coverage, "", ...tasks, ...sources.map(serializeComposerFileLink)]
           : []),
       ].join("\n") + "\n";
-    appendRequest(composer.current, text);
+    if (!appendRequest(editor, text))
+      toastManager.add({ type: "warning", title: gt`The composer is not ready` });
   };
   return (
     <>
@@ -110,14 +152,17 @@ export function BriefActions({ work, composer, header }: WorkProps & { header?: 
         aria-label={gt`Brief me`}
         title={gt`Add an editable briefing request`}
         onClick={brief}
+        aria-busy={checking}
         disabled={
-          !work.live || (!!overview.ownRequest && overview.ownRequest.status?.priority === 0)
+          checking ||
+          !work.live ||
+          (!!overview.ownRequest && overview.ownRequest.status?.priority === 0)
         }
         aria-description={gt`Add an editable briefing request`}
       >
         <NotebookTextIcon />
         <span className={header ? "hidden @xl:inline" : undefined}>
-          <T>Brief me</T>
+          {checking ? <T>Checking…</T> : <T>Brief me</T>}
         </span>
       </Button>
       {!header && !destinations.includes(work.project!) ? <WorkInFolder work={work} /> : null}
@@ -349,6 +394,16 @@ export function WorkIntro({ work, composer }: WorkProps) {
         ) : null}
         <CatchUp work={work} />
         <BriefActions work={work} composer={composer} />
+        {!work.overview?.total && work.live && !work.overview?.ownRequest ? (
+          <Button
+            variant="ghost-muted"
+            size="sm"
+            onClick={() => work.openNote({ kind: "instructions" })}
+          >
+            <BookOpenIcon />
+            <T>Folder instructions</T>
+          </Button>
+        ) : null}
         {pinned.length ? (
           <Menu>
             <MenuTrigger render={<Button variant="ghost" size="sm" />}>

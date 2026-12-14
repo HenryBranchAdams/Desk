@@ -23,7 +23,7 @@ function RequestSources({ work }: { work: Work }) {
   const { thread, activeRef } = work;
   if (!composer || !activeRef || work.readOnly || thread?.latestRun?.status !== "completed")
     return null;
-  const request = gt`Recheck your last answer. Link each material claim to its source file and the exact page, section or cell. Flag missing, conflicting or outdated evidence. Read and report only.`;
+  const request = gt`Recheck your last answer. For each key claim, give a relative file link and the page, section or cell. Flag missing, conflicting or outdated evidence. Read and report only.`;
   return (
     <Button
       size="xs"

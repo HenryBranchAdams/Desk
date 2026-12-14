@@ -340,7 +340,7 @@ function Evidence({ work, sheet }: { work: Work; sheet: boolean }) {
     : [];
   for (const entry of records) linked.add(entry.path);
   const groups = [
-    { id: "cited", heading: <T>Cited by the agent</T>, paths: new Set<string>() },
+    { id: "cited", heading: <T>From agent replies</T>, paths: new Set<string>() },
     { id: "input", heading: <T>From request</T>, paths: new Set<string>() },
     { id: "linked", heading: <T>Linked in the conversation</T>, paths: new Set<string>() },
   ] as const;

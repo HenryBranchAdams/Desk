@@ -6,7 +6,12 @@ import type {
   RuntimeRequestId,
 } from "@t3tools/contracts";
 import { truncate } from "@t3tools/shared/String";
-import { extractMarkdownLinkHrefs, parseMarkdownFileLink } from "@t3tools/shared/markdownLinks";
+import {
+  extractInlineCodeSpans,
+  extractMarkdownLinkHrefs,
+  inlineCodeFilePathCandidate,
+  parseMarkdownFileLink,
+} from "@t3tools/shared/markdownLinks";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import type * as SqlClient from "effect/sql/SqlClient";
@@ -186,7 +191,17 @@ export const recentThreadActivity = Effect.fn("ProjectionStore.recentThreadActiv
     function collect(text: string | null, paths: string[], earlier?: string) {
       if (!text) return;
       if (text.length > MAX_TEXT) referencesTruncated = true;
-      for (const href of extractMarkdownLinkHrefs(text.slice(0, MAX_TEXT))) {
+      const excerpt = text.slice(0, MAX_TEXT);
+      const links = extractMarkdownLinkHrefs(excerpt);
+      // Keep parity with T3's inline file chips in replies. A bare filename,
+      // fenced example or quoted command in the request is not a supplied source.
+      if (paths === references) {
+        for (const span of extractInlineCodeSpans(excerpt)) {
+          const file = inlineCodeFilePathCandidate(span);
+          if (file) links.push(file);
+        }
+      }
+      for (const href of links) {
         const file = parseMarkdownFileLink(href);
         if (!file || seen.has(file.path)) continue;
         if (seen.size >= MAX_REFERENCES || file.path.length > MAX_PATH) {

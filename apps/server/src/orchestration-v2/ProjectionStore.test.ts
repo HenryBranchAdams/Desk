@@ -1787,7 +1787,8 @@ it.effect(
         updatedAt: now,
         attachments: [],
         text:
-          "[input](source.csv) [same](ledger%20data.csv) " + formatComposerContextReference(link),
+          "[input](source.csv) [same](ledger%20data.csv) `quoted/path.csv` " +
+          formatComposerContextReference(link),
         context: { version: 1, records: [link] },
       } as const;
       yield* store.apply({
@@ -1859,13 +1860,19 @@ it.effect(
           role: "assistant",
           createdAt: later,
           updatedAt: later,
-          text: "Thanks. See [input](source.csv).",
+          text: [
+            "Thanks. See [input](source.csv) and `Finance/Review.md`.",
+            "[`obsolete/terms.txt`](https://example.com) `Finance/Review.md` `name.md` Finance/test.csv",
+            "```",
+            "`private/sample.txt`",
+            "```",
+          ].join("\n"),
         },
       });
       const after = (yield* store.getThreadLinkMetadata([threadId], true))[threadId]
         ?.recentRuns?.[0];
       assert.deepEqual(after?.earlierCitations, [{ path: "ledger data.csv", citedAt: now }]);
-      assert.deepEqual(after?.references, ["source.csv"]);
+      assert.deepEqual(after?.references, ["source.csv", "Finance/Review.md"]);
       assert.isUndefined(after?.requestFiles);
       assert.deepEqual(after?.replyAt, later);
 

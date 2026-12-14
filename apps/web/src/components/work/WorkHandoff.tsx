@@ -310,7 +310,7 @@ export function WorkHandoff({
         outdated
           ? gt`The workpaper may be out of date. Reconcile its references with current evidence before relying on it.`
           : "",
-        gt`Link the sources you used. Flag missing or conflicting evidence.`,
+        gt`Use relative links to sources. Cite the page, section or cell for key claims. Flag missing or conflicting evidence.`,
       ]
         .filter(Boolean)
         .join(" ");

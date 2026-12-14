@@ -148,7 +148,7 @@ export function useLabels() {
     working: gt`Working`,
     done: gt`Finished`,
     reply: gt`Agent reply`,
-    unlinked: gt`No file links in the agent’s reply`,
+    unlinked: gt`No usable file links in the reply`,
     finished: gt`Run finished`,
     declined: gt`Action declined`,
     missing: gt`File unavailable`,

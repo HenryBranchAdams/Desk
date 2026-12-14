@@ -1,6 +1,10 @@
 import { T, useGT, useMessages } from "gt-react";
+import type { EnvironmentId } from "@t3tools/contracts";
+import { useEnvironmentShellStatus } from "~/state/shell";
+import { useWorkActivity } from "./useWorkActivity";
+import { useWorkEnvironments } from "./useWorkEnvironments";
 import { useRef, useState } from "react";
-import { ArrowUpRightIcon, RotateCwIcon, XIcon } from "lucide-react";
+import { ArrowUpRightIcon, ChevronRightIcon, RotateCwIcon, XIcon } from "lucide-react";
 import { fileDisplayName } from "@t3tools/shared/path";
 import { useQuietThreadShells } from "~/state/entities";
 import { useClientSettings } from "~/hooks/useSettings";
@@ -25,7 +29,7 @@ import {
   DialogPanel,
   DialogFooter,
 } from "../ui/dialog";
-import { matchesThread } from "./workRollup";
+import { contains, matchesThread, projectFolder } from "./workRollup";
 import {
   byLocation,
   fileGroups,
@@ -39,7 +43,8 @@ import { FileGlyph } from "./WorkFiles";
 import { taskAppearance, useLabels } from "./WorkTask";
 import { openTask, useFileLabel } from "./WorkReviewControls";
 
-export type Report = "updates" | "files" | "decisions";
+type View = "updates" | "files" | "decisions";
+export type Report = View | { environmentId: EnvironmentId; view: View };
 const rowClass =
   "group flex w-full scroll-mt-10 items-center gap-3 rounded-md px-2 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 function Section({
@@ -459,7 +464,33 @@ function Deliverables({ work, filter }: { work: Work; filter: string }) {
   );
 }
 
-export function WorkReport({ work, view }: { work: Work; view: Report }) {
+// Let the existing report read the selected host's activity without changing
+// the folder, draft or evidence available to any conversation.
+export function AllProjectsReport({
+  work,
+  environmentId,
+  view,
+}: {
+  work: Work;
+  environmentId: EnvironmentId;
+  view: View;
+}) {
+  const gt = useGT();
+  const live = useEnvironmentShellStatus(environmentId) === "live";
+  const reviewState = useWorkActivity({ ...work, live }, environmentId);
+  const host = useWorkEnvironments().find((env) => env.environmentId === environmentId);
+  const scopeName = [gt`All projects`, host?.label].filter(Boolean).join(" · ");
+  return (
+    <WorkReport
+      work={{ ...work, reviewState, live, scopeName, partial: work.partialOn(environmentId) }}
+      initial={view}
+      all
+    />
+  );
+}
+
+export function WorkReport({ work, initial, all }: { work: Work; initial: View; all?: boolean }) {
+  const [view, setView] = useState(initial);
   const gt = useGT();
   const { checking, refresh, limited, unavailable } = work.reviewState;
   const files = view === "files";
@@ -467,6 +498,13 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
   const search = useRef<HTMLInputElement>(null);
   const title = useRef<HTMLHeadingElement>(null);
   const queue = view === "decisions";
+  const home = work.home;
+  const canBroaden =
+    !all &&
+    home &&
+    work.projects.some(
+      (p) => p.environmentId === home.environmentId && !contains(home, projectFolder(p)),
+    );
   return (
     <Dialog
       open
@@ -476,8 +514,20 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
     >
       <DialogPopup data-work-panel="" initialFocus={title} className="sm:max-w-xl">
         <DialogHeader>
-          <div className="mr-8 truncate text-xs font-medium text-muted-foreground">
-            {work.scopeName}
+          <div className="mr-8 flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            {canBroaden ? (
+              <>
+                <button
+                  type="button"
+                  className="-my-1 -ml-1 max-w-3/5 shrink-0 truncate rounded p-1 text-(--work-ink) hover:underline focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  onClick={() => work.openReport({ environmentId: home.environmentId, view })}
+                >
+                  <T>All projects</T>
+                </button>
+                <ChevronRightIcon className="size-3 shrink-0" />
+              </>
+            ) : null}
+            <span className="truncate">{work.scopeName}</span>
           </div>
           <DialogTitle ref={title} tabIndex={-1}>
             {files ? <T>Deliverables</T> : queue ? <T>Decision queue</T> : <T>Catch me up</T>}
@@ -552,7 +602,11 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
             ) : null}
             {work.partial || (!queue && limited) ? (
               <p>
-                <T>Only part of this folder could be checked.</T>
+                {all ? (
+                  <T>Only some tasks and files could be checked.</T>
+                ) : (
+                  <T>Only part of this folder could be checked.</T>
+                )}
               </p>
             ) : null}
           </div>
@@ -579,7 +633,7 @@ export function WorkReport({ work, view }: { work: Work; view: Report }) {
             onClick={() => {
               setFilter("");
               title.current?.focus();
-              work.openReport(view === "updates" ? "files" : "updates");
+              setView(view === "updates" ? "files" : "updates");
             }}
           >
             {view === "updates" ? <T>Deliverables</T> : <T>Catch me up</T>}

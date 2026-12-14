@@ -1,6 +1,7 @@
 import { groupBy } from "effect/Array";
 import { useEffect, useState } from "react";
 import type {
+  EnvironmentId,
   OrchestrationV2ThreadLinkMetadata,
   ThreadId,
   ScopedThreadRef,
@@ -37,22 +38,34 @@ type Snapshot = {
 };
 const query = { reportFailure: false, refresh: true };
 
-export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>) {
+export function useWorkActivity(
+  navigation: ReturnType<typeof useWorkNavigation>,
+  allProjectsOn?: EnvironmentId,
+) {
   const { home, activeRef, live, filesRevision } = navigation;
-  const environmentId = home?.environmentId ?? null;
+  const environmentId = allProjectsOn ?? home?.environmentId ?? null;
   const read = useAtomQueryRunner(orchestrationEnvironment.threadLinkMetadata, query);
   const stat = useAtomQueryRunner(filesystemEnvironment.getMetadata, query);
   const { canReadFiles } = useFilesystemReadAccess(environmentId);
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [revision, setRevision] = useState(0);
-  // Keep the first view small. Explicit review expands only the folder being reviewed.
-  const ceiling = navigation.project
-    ? workspaceRootFor(navigation.projects, navigation.project).workspaceRoot
-    : undefined;
-  const scope = JSON.stringify([environmentId, home?.path, canReadFiles, ceiling]);
+  // A wider read exists only for the lifetime of the requested report.
+  const ceiling = allProjectsOn
+    ? navigation.projects
+        .filter((p) => p.environmentId === allProjectsOn)
+        .map((p) => p.workspaceRoot)
+    : navigation.project
+      ? workspaceRootFor(navigation.projects, navigation.project).workspaceRoot
+      : undefined;
+  const scope = JSON.stringify([
+    environmentId,
+    allProjectsOn ? null : home?.path,
+    canReadFiles,
+    ceiling,
+  ]);
   const [reviewed, setReviewed] = useState<string>();
-  const expanded = reviewed === scope;
-  const tasks = activityScope(navigation);
+  const expanded = !!allProjectsOn || reviewed === scope;
+  const tasks = activityScope(navigation, allProjectsOn);
   const selected = tasks.slice(0, expanded ? 96 : 48);
   const key =
     live && environmentId && selected.length
@@ -104,7 +117,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
       }
       if (unavailable && !activity.size) break;
     }
-    const records = fileRecords(selected, activity, ceiling);
+    const records = fileRecords(selected, activity, navigation.projects);
     if (records.length && canReadFiles) {
       const locations = [...new Set(records.map((file) => file.absolute))];
       const limit = Math.min(locations.length, batchSize * (expanded ? 3 : 1));
@@ -147,7 +160,7 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
   // before we count it as a deliverable.
   const activity: Activity = recent?.activity ?? new Map();
   const files = assessFiles(
-    fileRecords(selected, activity, ceiling),
+    fileRecords(selected, activity, navigation.projects),
     recent?.stats ?? new Map(),
     !current,
   );
@@ -173,7 +186,10 @@ export function useWorkActivity(navigation: ReturnType<typeof useWorkNavigation>
     activity,
     tasks,
     refresh,
-    decisions: decisions(navigation),
+    environmentId,
+    decisions: allProjectsOn
+      ? tasks.filter((t) => t.status?.priority === 0)
+      : decisions(navigation),
     checking: !!key && !current,
     unavailable: current?.unavailable || !live || !canReadFiles,
     limited:

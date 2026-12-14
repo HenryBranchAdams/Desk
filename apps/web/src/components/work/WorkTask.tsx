@@ -30,7 +30,7 @@ export const tones = {
 };
 
 export function latestActivity(work: Work, thread: WorkTask["thread"]) {
-  if (thread.environmentId !== work.home?.environmentId) return;
+  if (thread.environmentId !== work.reviewState.environmentId) return;
   return work.reviewState.activity
     .get(thread.id)
     ?.find((item) => item.runId === thread.latestRun?.runId);
@@ -125,7 +125,9 @@ export function taskAppearance(
           ? TriangleAlertIcon
           : icons[status.section];
   const question =
-    work.live && status.reason === "input" && thread.environmentId === work.home?.environmentId
+    work.live &&
+    status.reason === "input" &&
+    thread.environmentId === work.reviewState.environmentId
       ? questionPreview(
           thread.source.pendingRuntimeRequest,
           work.reviewState.activity.get(thread.id),

@@ -2,6 +2,7 @@ import { groupBy } from "effect/Array";
 import type { EnvironmentProject } from "@t3tools/client-runtime/state/models";
 import { hasUnseenCompletion } from "@t3tools/client-runtime/state/thread-status";
 import type {
+  EnvironmentId,
   FilesystemEntryMetadata,
   OrchestrationV2RecentRun as Run,
   ThreadId,
@@ -17,6 +18,7 @@ import {
   instructionPaths,
   matchesThread,
   projectFolder,
+  workspaceRootFor,
   workpaperPath,
   type WorkTask,
 } from "./workRollup";
@@ -61,25 +63,34 @@ export function taskRevision({ thread }: Task) {
   ];
 }
 
-export function activityScope({ home, activeRef, streams }: Navigation) {
+export function activityScope(
+  { home, activeRef, streams }: Pick<Navigation, "home" | "activeRef" | "streams">,
+  allProjectsOn?: EnvironmentId,
+) {
   const selected: Task[] = [];
-  if (home) {
-    for (const { project, tasks } of streams) {
-      if (!contains(home, projectFolder(project))) continue;
-      for (const task of tasks) {
-        if (!task.thread.latestRun) continue;
-        if (
-          task.status ||
-          matchesThread(task.thread, activeRef) ||
-          task.thread.latestRun.status === "cancelled" ||
-          task.thread.latestRun.status === "interrupted"
-        )
-          selected.push({ ...task, project });
-      }
+  for (const { project, tasks } of streams) {
+    if (
+      allProjectsOn
+        ? project.environmentId !== allProjectsOn
+        : !home || !contains(home, projectFolder(project))
+    )
+      continue;
+    for (const task of tasks) {
+      const run = task.thread.latestRun;
+      // A question, plan or access request can predate the first run.
+      if (
+        task.status?.section === "attention" ||
+        (run &&
+          (task.status ||
+            matchesThread(task.thread, activeRef) ||
+            run.status === "cancelled" ||
+            run.status === "interrupted"))
+      )
+        selected.push({ ...task, project });
     }
   }
   const rank = (task: Task) =>
-    matchesThread(task.thread, activeRef) ? -1 : (task.status?.priority ?? 4);
+    !allProjectsOn && matchesThread(task.thread, activeRef) ? -1 : (task.status?.priority ?? 4);
   // Use run time instead of updatedAt to keep a title edit or a streaming tick out of the query key.
   const started = ({ thread }: Task) =>
     thread.latestRun?.completedAt ??
@@ -153,7 +164,11 @@ function relativeName(name: string) {
 }
 
 /** A file mention is evidence, never a write. Keep the most recent record of each kind per task. */
-export function fileRecords(tasks: readonly Task[], activity: Activity, ceiling?: string) {
+export function fileRecords(
+  tasks: readonly Task[],
+  activity: Activity,
+  projects?: readonly EnvironmentProject[],
+) {
   const records: FileRecord[] = [];
   for (const task of tasks) {
     const { thread, project } = task;
@@ -173,8 +188,11 @@ export function fileRecords(tasks: readonly Task[], activity: Activity, ceiling?
         let path = workpaperPath(relativeName(name), root);
         // A procedure can live above the project. Only recognize the exact files
         // offered by this workspace, never a sibling project, a write or another checkout.
-        if (!path && !change && !thread.worktreePath && ceiling && root !== ceiling) {
-          inherited ??= instructionPaths(ceiling, root).paths;
+        if (!path && !change && !thread.worktreePath && projects) {
+          inherited ??= instructionPaths(
+            workspaceRootFor(projects, project).workspaceRoot,
+            root,
+          ).paths;
           if (inherited.includes(name)) path = name;
         }
         if (!path) return;

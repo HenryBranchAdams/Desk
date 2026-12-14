@@ -252,7 +252,7 @@ export function useWorkNavigation() {
 
   const navigationState = (work: WorkLocation) => ({
     work:
-      work.view !== "home" && briefing?.ref.environmentId === work.home.environmentId
+      work.view !== "home" && briefing && home && folderKey(home) === folderKey(work.home)
         ? { ...work, briefing }
         : work,
   });
@@ -498,6 +498,11 @@ export function useWorkNavigation() {
         : home && fileBasename(home.path),
     live: status === "live",
     readOnly,
+    partialOn: (id: EnvironmentProject["environmentId"]) =>
+      readUnloadedThreadCount(
+        projects.filter((p) => p.environmentId === id),
+        threads,
+      ) > 0,
     partial:
       home &&
       coordinator &&

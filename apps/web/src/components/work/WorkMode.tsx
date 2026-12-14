@@ -4,7 +4,7 @@ import { useEnvironmentScope } from "~/state/session";
 import { WorkPaperLinks as PaperLinks } from "./WorkPaperLinks";
 import { WorkNote } from "./WorkNote";
 import type { Note } from "./reviewRecord";
-import { WorkReport, type Report } from "./WorkReport";
+import { WorkReport, AllProjectsReport, type Report } from "./WorkReport";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { useWorkCommands } from "./useWorkCommands";
 import { useWorkActivity } from "./useWorkActivity";
@@ -61,7 +61,7 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
   // An editor or another agent can change a source while the window stays focused.
   // Capture the visible handoff selection first, then check it against the host.
   const { refresh } = reviewState;
-  const reviewing = !!report || !!draft;
+  const reviewing = typeof report === "string" || !!draft;
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- an explicit review opens a new read of external files even without a window focus event.
   useEffect(() => {
     if (reviewing) refresh();
@@ -101,5 +101,6 @@ export default function WorkMode({ publish }: { publish: (work: Work) => void })
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- publish the lazy navigation to the persistent chat tree before paint without reparenting its editor.
   useLayoutEffect(() => publish(work), [work, publish]);
   if (note) return <WorkNote work={work} note={note} />;
-  return report && navigation.home ? <WorkReport work={work} view={report} /> : null;
+  if (report && typeof report === "object") return <AllProjectsReport work={work} {...report} />;
+  return report && navigation.home ? <WorkReport work={work} initial={report} /> : null;
 }

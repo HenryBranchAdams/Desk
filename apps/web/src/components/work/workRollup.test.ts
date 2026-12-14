@@ -1,5 +1,6 @@
 import type { OrchestrationV2RecentRun } from "@t3tools/contracts";
 import {
+  activityScope,
   assessFiles,
   byLocation,
   fileGroups,
@@ -123,6 +124,18 @@ function streams(threads: EnvironmentThreadShell[], underParent = new Set<string
 }
 
 describe("physical folder ownership", () => {
+  it("reviews unrelated folders only on request and only on the chosen host", () => {
+    const other = project("another", "/Unrelated");
+    const current = task(owners, "here", { latestRun: run("completed") });
+    const pending = task(other, "pending", { hasPendingApprovals: true });
+    const remoteTask = task(away, "here", { hasPendingUserInput: true });
+    const all = workstreams([...projects, other], [current, pending, remoteTask], new Set(), now);
+    const scope = { home: projectFolder(close), activeRef: taskRef(current), streams: all };
+    expect(activityScope(scope).map((t) => t.thread)).toEqual([current]);
+    expect(activityScope(scope, local).map((t) => t.thread)).toEqual([pending, current]);
+    expect(activityScope(scope, remote).map((t) => t.thread)).toEqual([remoteTask]);
+  });
+
   it("recovers the exact folder after opening a Work draft outside its history entry", () => {
     const folder = projectFolder(owners);
     const key = workDraftKey(root, folder, "home");
@@ -650,7 +663,7 @@ describe("Work activity", () => {
       requestFiles: [path, "Statement.csv"],
     };
     const activity = new Map([[first.thread.id, [run]]]);
-    const records = fileRecords([first], activity, root.workspaceRoot);
+    const records = fileRecords([first], activity, projects);
     const versions = new Map([
       [owners.workspaceRoot + "/Statement.csv", file(earlier)],
       [path, file(earlier)],
@@ -664,11 +677,7 @@ describe("Work activity", () => {
     expect(reviewOutcome(run, assessFiles(records, versions))).toBe("changed");
     expect(fileRecords([first], activity)).toHaveLength(1);
     expect(
-      fileRecords(
-        [flow("review", { worktreePath: "/Team/Close/Other" })],
-        activity,
-        root.workspaceRoot,
-      ),
+      fileRecords([flow("review", { worktreePath: "/Team/Close/Other" })], activity, projects),
     ).toHaveLength(1);
     const outside = {
       ...run,
@@ -680,9 +689,7 @@ describe("Work activity", () => {
         ".//etc/outside",
       ],
     };
-    expect(
-      fileRecords([first], new Map([[first.thread.id, [outside]]]), root.workspaceRoot),
-    ).toHaveLength(1);
+    expect(fileRecords([first], new Map([[first.thread.id, [outside]]]), projects)).toHaveLength(1);
   });
 
   it("does not repeat recommendations when source checks are unavailable", () => {

@@ -4,6 +4,7 @@ import { T, useGT } from "gt-react";
 import {
   ArrowLeftIcon,
   ChevronRightIcon,
+  HistoryIcon,
   SearchIcon,
   SettingsIcon,
   SquareCodeIcon,
@@ -45,12 +46,47 @@ function Workspace({ work }: { work: Work }) {
     >
       {environments.map((env) => {
         const group = roots.filter((p) => p.environmentId === env.environmentId);
+        const pending =
+          group.length > 1
+            ? work.streams.reduce(
+                (n, { project, tasks }) =>
+                  project.environmentId === env.environmentId
+                    ? n + tasks.filter((t) => t.status?.priority === 0).length
+                    : n,
+                0,
+              )
+            : 0;
         return group.length > 0 ? (
           <div key={env.environmentId}>
             {environments.length > 1 ? (
               <p className="truncate px-2 py-2 text-xs font-medium text-muted-foreground">
                 {env.label}
               </p>
+            ) : null}
+            {group.length > 1 ? (
+              <button
+                type="button"
+                data-work-row
+                aria-haspopup="dialog"
+                aria-description={env.label}
+                className="mb-1 flex h-8.5 w-full items-center gap-2 rounded-md pr-2.5 pl-6 text-left text-(length:--work-nav) font-medium tracking-(--work-tracking) hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                onClick={() =>
+                  work.openReport({ environmentId: env.environmentId, view: "updates" })
+                }
+              >
+                <HistoryIcon className="size-4 shrink-0 text-(--work-ink)" />
+                <span className="truncate">
+                  <T>All projects</T>
+                </span>
+                {pending > 0 ? (
+                  <span className="ml-auto text-xs text-warning-foreground tabular-nums">
+                    <span className="sr-only">
+                      <T>Decisions waiting</T>{" "}
+                    </span>
+                    {pending}
+                  </span>
+                ) : null}
+              </button>
             ) : null}
             <ul>
               {group.map((project) => (

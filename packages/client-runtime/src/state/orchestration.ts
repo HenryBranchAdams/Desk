@@ -117,12 +117,13 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         const titles = yield* request(ORCHESTRATION_V2_WS_METHODS.getThreadTitles, {
           threadIds: input.threadIds,
         });
-        return Object.fromEntries(
-          Object.entries(titles).map(([id, title]) => [
-            id,
-            { title, projectId: null } satisfies OrchestrationV2ThreadLinkMetadata,
-          ]),
-        );
+        // Both paths expose the same thread-indexed lookup. The title-only host
+        // cannot supply a project or the optional recent activity.
+        const metadata: Readonly<Record<ThreadId, OrchestrationV2ThreadLinkMetadata>> =
+          Object.fromEntries(
+            Object.entries(titles).map(([id, title]) => [id, { title, projectId: null }]),
+          );
+        return metadata;
       }),
     }),
     threadTranscript: createEnvironmentCommand(runtime, {

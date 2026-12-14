@@ -190,6 +190,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
         timeZone: "UTC",
         dateStyle: "medium",
         timeStyle: "medium",
+        hourCycle: "h23",
       }) + " UTC"
     );
   }
@@ -214,14 +215,15 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
         change.observedAt !== null &&
         change.modifiedAt === version?.mtimeMs &&
         change.state !== "pending"
-          ? "  \n  " +
+          ? "  \n  *" +
             gt`Task history` +
             " · " +
             literal(change.task.thread.title) +
             " · " +
             label(change) +
             " · " +
-            published(change.observedAt)
+            published(change.observedAt) +
+            "*"
           : "";
       const excerpt = quote && index === 0 ? reviewQuote(quote, note.anchor) : "";
       return (
@@ -432,7 +434,9 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
           {showText ? (
             <>
               <label className="block space-y-1.5">
-                <span className="font-medium">{guide ? instructionsFile : <T>Review note</T>}</span>
+                <span className="block font-medium">
+                  {guide ? instructionsFile : <T>Review note</T>}
+                </span>
                 <Textarea
                   rows={guide ? 6 : 3}
                   value={message}
@@ -446,9 +450,9 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
               </label>
               {!guide ? (
                 <>
-                  <div className="grid gap-3 sm:grid-cols-2">
+                  <div className="grid gap-3 sm:grid-cols-[2fr_3fr]">
                     <label className="space-y-1.5">
-                      <span className="font-medium">
+                      <span className="block font-medium">
                         <T>Reviewed by</T>
                       </span>
                       <Input
@@ -459,10 +463,14 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
                       />
                     </label>
                     <label className="space-y-1.5">
-                      <span className="font-medium">
+                      <span className="flex items-baseline justify-between gap-1 font-medium">
                         <T>Filename</T>
+                        <span aria-hidden className="text-xs font-normal text-muted-foreground">
+                          .md
+                        </span>
                       </span>
                       <Input
+                        aria-description={filename ?? undefined}
                         aria-invalid={!!name && !destination}
                         value={name}
                         onChange={(event) => {
@@ -517,8 +525,16 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
                               checked={includeQuote}
                               onCheckedChange={setIncludeQuote}
                             />
-                            <span className="max-h-24 min-w-0 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere select-text">
-                              {note.selection}
+                            <span className="max-h-24 min-w-0 overflow-auto text-sm whitespace-pre-wrap wrap-anywhere tabular-nums select-text">
+                              {note.anchor && note.selection.startsWith(note.anchor + "\n") ? (
+                                <>
+                                  <strong className="font-medium">{note.anchor}</strong>
+                                  {" · "}
+                                  {note.selection.slice(note.anchor.length + 1)}
+                                </>
+                              ) : (
+                                note.selection
+                              )}
                             </span>
                           </label>
                         ) : null}

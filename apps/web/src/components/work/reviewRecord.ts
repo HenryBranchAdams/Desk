@@ -45,11 +45,23 @@ export function reviewName(name: string, root: string) {
 export function reviewSources(work: Work, note: Note, folder: string) {
   if (note.kind !== "review" || isNetworkPath(folder)) return [];
   const sources = sourcesFor(work, note, undefined);
-  const paths = [
-    ...sources.selected,
-    ...sources.paths,
-    ...(!note.document ? work.reviewState.files.map((file) => file.absolute) : []),
-  ];
+  const recent = work.reviewState.files;
+  const sibling = (path: string) => {
+    const local = workpaperPath(path, folder);
+    return local && !local.includes("/");
+  };
+  // A folder briefing may cite many unrelated documents. Suggest the paper's
+  // own references and nearby outputs. Other files are available through search.
+  const paths = note.document
+    ? [
+        ...sources.selected,
+        ...(sources.links?.paths ?? []),
+        ...recent
+          .filter((file) => file.state === "recorded" && sibling(file.absolute))
+          .map((file) => file.absolute),
+        ...sources.paths.filter(sibling),
+      ]
+    : [...sources.paths, ...recent.map((file) => file.absolute)];
   const files = new Set<string>();
   for (const path of paths) {
     const absolute = localSource(path, work.workspaceRoot ?? folder);
@@ -108,7 +120,7 @@ export function reviewLink(name: string) {
 }
 
 export function literal(text: string) {
-  return text.replace(/[\r\n]+/g, " ").replace(/([\\`*_~[\]<>|!])/g, "\\$1");
+  return text.replace(/[\r\n]+/g, " ").replace(/([\\`*_~[\]<>|!&])/g, "\\$1");
 }
 
 /** Keep the selected passage literal in other Markdown readers too. A workbook

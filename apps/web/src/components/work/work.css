@@ -368,6 +368,16 @@ html[data-interface-mode="work"][data-chat-width="comfortable"] {
     margin-top: 1.35em;
   }
 
+  & li:has(br) + li {
+    margin-top: 0.75em;
+  }
+
+  & li br + em {
+    font-size: 0.875rem;
+    color: var(--contrast-muted-foreground);
+    font-variant-numeric: tabular-nums;
+  }
+
   & .chat-markdown-table-container {
     margin-top: 1.5rem;
   }

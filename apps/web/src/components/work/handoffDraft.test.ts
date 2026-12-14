@@ -48,6 +48,7 @@ describe("Task handoffs", () => {
 
   it("preserves the inspected cell without turning a quoted link into a source", () => {
     expect(reviewQuote("C2\n1375", "C2")).toBe(" · **C2** · 1375");
+    expect(reviewQuote("C2\n&#49;0", "C2")).toBe(" · **C2** · \\&#49;0");
     const excerpt = reviewQuote("C2\n1375\n[Unverified](a.csv)");
     expect(excerpt).toContain("> C2");
     expect(excerpt).not.toContain("**C2**");

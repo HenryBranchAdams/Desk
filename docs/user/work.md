@@ -1,6 +1,6 @@
 # Work
 
-Work gives you a folder view of your T3 threads on desktop and web. Use **Coordinator** to see what needs a decision. Open a task to focus on its conversation and supporting files.
+Work gives you a folder view of your T3 conversations on your desktop. Use **Coordinator** to see what needs a decision. Open a task to focus on its conversation and supporting files.
 
 ## Open a folder
 
@@ -25,11 +25,36 @@ Read the first outstanding question at the top of the folder when it’s availab
 | What was saved?              | **Deliverables** separates recorded changes from files mentioned in messages. Open the file and its task to check the actual contents and location.                                                                                                                                                                                                   |
 | What can wait?               | Leave tasks in **Working** alone unless a request, blocker or changed source needs attention.                                                                                                                                                                                                                                                         |
 
+For unrelated project folders, choose **All projects** above the folder list. The number beside it counts waiting decisions. Inside a folder report, **All projects** in the breadcrumb widens the same report. Each report stays on one environment. Opening the report keeps your draft where it is. **Next decision** follows the current folder’s queue.
+
 For a written recommendation, choose **Brief me**. Review the suggested question, folder and references in the message box. Edit or undo the addition, then send when ready. The provider may charge for this request. Coverage can be partial. Ask the agent to state which sources it checked.
+
+## Carry procedures forward
+
+For recurring work, keep a procedure above the folders that use it. For example, place **Instructions.md** in **Projects** and keep **December close** and **January close** alongside each other below it. A procedure can say “Compare each bill against cleared funds. Match pending deposits before counting them. Ask separately before release.” Keep the amounts, approvals and open questions with the month they concern.
+
+Choose **Folder instructions** from the folder name at the top or from the command palette. Inspect the existing instructions, or choose a folder, write a procedure and use **Link a file** to reference a policy. **Save instructions** creates one Markdown file. Edit an existing file in Code or your usual editor.
+
+On **Brief me** and **Delegate**, Work looks for **Instructions.md** along the path from the open workspace to the destination. It offers the broadest guidance first. Read the links in the draft and remove any that don’t apply. For delegation you can also preview each file and uncheck it before preparing the draft. **AGENTS.md** and **CLAUDE.md** are optional references there. The provider may still load its own rules. Instructions can’t grant permissions or authorize an action.
+
+Opening a folder or typing a message doesn’t automatically send guidance. For the next period, start a new task in its own folder. Leave the previous conversation unlinked unless you want the next agent to have access to it. Review the full draft before sending.
+
+## Leave a review with the files
+
+1. Open the file and select a passage or a cell if needed. Choose **Record review**. Check the folder at the top. You can also start a review of the current folder from the command palette.
+2. Write what you found and what still needs to happen. Enter your name and a new filename. Check the selected files and the exact excerpt. Work suggests direct references and nearby files, including recent outputs. **Link a file** can add another source in this workspace.
+3. Leave **Needs follow-up** when evidence is incomplete. Choose **I checked the linked evidence** only after checking it yourself. Work can check that a file exists and look for changes. It can’t judge whether two documents agree.
+4. Use **Preview Markdown** and **Save review**. This creates an ordinary file alongside the work. The name, time, linked sources and any recorded task history give the next reader context. The reviewer’s name is self-reported. A review does not authorize a payment, message, command or file change.
+
+To ask for a correction, open the saved review, highlight the finding and choose **Delegate**. Include the source links you want the agent to see. Bring the result back for review. When a finding is resolved, a new review can reference the original note and the updated evidence.
+
+Keep the whole folder hierarchy together when moving the work. Work writes relative links for the selected evidence. Anyone who can read the note can see its text, quotes and filenames. Check access before sharing. Instructions and reviews are optional. Both require host support and permission to read and write. Work won’t replace an existing file. If a save is unconfirmed, check the destination before trying again.
 
 ## Delegate and review
 
 Select text in a reply and choose **Delegate**, or open a document and use **Delegate** in the reader. For a precise handoff, highlight a passage in the document first. When the viewer exposes selectable text, you can edit the quote and uncheck the file independently. The file checkbox shares a reference to the whole document.
+
+For an existing conversation, use **Add file or selection to reply** in the reader. In a spreadsheet, focus a cell with the arrow keys. In a PDF, select text on one page. Check the location, displayed value and filename in the draft. You can remove a reference or quote before sending.
 
 Review the excerpt, sources and conversation link under **Include**. A link may let the agent read that conversation. Removing the link removes the automatic route back. A file reference points to the file on its host, so the contents can change.
 
@@ -42,19 +67,24 @@ For a linked assignment, follow **Open assignment**, **Open linked task** or **L
 
 New Work drafts start in **Supervised** mode. Switching views keeps the current thread’s permission setting. In particular, an existing **Full access** thread can run commands and edit files without asking. Check the mode beneath the message before sending. Provider capabilities and administrator restrictions still apply.
 
-| Action                | Effect                                                                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Prepare a draft       | Put instructions into the message box for review.                                                                                            |
-| Send to an agent      | Ask the provider to act with the displayed permissions. A request to wait for approval is guidance. The permission mode governs enforcement. |
-| Answer a question     | Tell the agent what to do next. Some single-choice questions send your answer as soon as you choose.                                         |
-| Approve a file change | Permit the requested change to the stated file. Check the result before relying on it.                                                       |
-| Approve a command     | Permit that command. Read it carefully. A command may send information or affect an external system.                                         |
+| Action                        | Effect                                                                                                                                       |
+| ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prepare a draft               | Put instructions into the message box for review.                                                                                            |
+| Send to an agent              | Ask the provider to act with the displayed permissions. A request to wait for approval is guidance. The permission mode governs enforcement. |
+| Answer a question             | Tell the agent what to do next. Some single-choice questions send your answer as soon as you choose.                                         |
+| Approve a file change         | Permit the requested change to the stated file. Check the result before relying on it.                                                       |
+| Save a review or instructions | Create one Markdown file in the displayed folder. No agent runs.                                                                             |
+| Approve a command             | Permit that command. Read it carefully. A command may send information or affect an external system.                                         |
 
 Saving a draft and delivering it to a recipient are separate actions. Review what the provider actually requested. If the interface says a reply will decline a pending request, sending that reply also rejects the specified request.
 
 ## Check the evidence
 
-A file marked **From request** was included in your instructions. The agent didn’t link it in the checked replies. A file link in a reply tells you what the agent cited. It can’t establish that the agent read the file, understood it or gave a correct answer. When a reply lacks links, use **Show activity** to inspect the steps T3 recorded.
+An evidence warning beside the message box can refer to earlier work or to other tasks in this folder. Open it to see which requests and replies predate the change. A fresh briefing can cite the new file while older drafts still depend on the previous version.
+
+**From request** identifies a file supplied in your message. **From agent replies** identifies files linked in an answer, including paths that T3 displays as file links. Neither proves the agent read or understood a source. Use **Show activity** to inspect recorded steps. When an answer has no usable file links, choose **Draft a source request** to prepare an editable follow-up.
+
+Opening a Markdown workpaper checks up to 16 direct local references in the first 65,536 characters. Check missing files, files newer than the note, and references that couldn’t be verified. Work does not follow a chain of links or visit external sites. When you delegate from the workpaper, choose the sources you want to include.
 
 If **Overlapping writes** appears, choose **Review tasks** on the file request or open **Deliverables**. Check the competing tasks before deciding. Decline or stop a duplicate request and read the file again. Work can only flag competing writes that T3 has observed. It can’t lock the file.
 
@@ -71,7 +101,7 @@ A later modification time is a reason to read the source again. For example, a n
 
 Use **Unsent messages** in the sidebar to return to another draft on this device. It lists the folder and task without showing the message. Empty drafts and untouched file links stay out of the list. When a restored assignment has one available conversation link, **Open linked task** takes you to that thread. If a project has moved, check the original location before resuming.
 
-Unsent drafts, reader tabs and the display preference are local to the client. On another authorized client, open the same environment and look for the sent conversation. Native mobile clients use their usual thread view.
+Unsent drafts, reader tabs and the display preference are local to the client. On another authorized client, open the same environment and look for the sent conversation. When moving work between devices, keep procedures and handovers in the shared folder.
 
 When disconnected, treat visible results as last known. Reconnect to the same machine, refresh and check the existing task before sending anything again. For a missing folder, verify its full path before relinking. For a failed run, inspect the error and provider settings. Starting another task can duplicate existing work.
 
@@ -79,13 +109,15 @@ When disconnected, treat visible results as last known. Reconnect to the same ma
 
 Open the command palette with **⌘K** on Mac or **Ctrl+K** elsewhere. Search by action name. Default Work shortcuts use **⌘⌥** on Mac and **Ctrl+Alt** elsewhere, followed by a number.
 
-| Key | Action         |
-| --- | -------------- |
-| 1   | Catch me up    |
-| 2   | Decision queue |
-| 3   | Deliverables   |
-| 4   | Delegate       |
-| 5   | Next decision  |
+| Key | Action              |
+| --- | ------------------- |
+| 1   | Catch me up         |
+| 2   | Decision queue      |
+| 3   | Deliverables        |
+| 4   | Delegate            |
+| 5   | Next decision       |
+| 6   | Record review       |
+| 7   | Folder instructions |
 
 Use **Tab** to reach controls, arrow keys to explore the folder tree and **Esc** to close a report. In Deliverables, the first **Esc** clears an active search. Use **F6** to move between workspace areas. If a browser captures F6, use **⌘F6** or **Ctrl+F6**. If the operating system reserves a shortcut, use the palette or customize [keybindings](./keybindings.md).
 

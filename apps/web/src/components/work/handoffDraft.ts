@@ -1,3 +1,5 @@
+import { msg } from "gt-react";
+import { m } from "~/i18n/messages";
 import { type ScopedThreadRef, type ThreadContextRecord } from "@t3tools/contracts";
 import {
   formatComposerContextReference,
@@ -144,7 +146,7 @@ function workbookCell(panel: HTMLElement) {
   return { anchor, selection: anchor + "\n" + cell.textContent };
 }
 
-function passageLocation(element: Element) {
+function passageLocation(element: Element, text: string) {
   const page = element.closest("[data-pdf-text-layer]")?.previousElementSibling;
   if (page?.tagName === "CANVAS") return page.getAttribute("aria-label");
   const cell = element.closest('[role="cell"]');
@@ -155,7 +157,11 @@ function passageLocation(element: Element) {
     ?.closest('[role="table"]')
     ?.querySelector(`[role="columnheader"][aria-colindex="${col}"]`)
     ?.getAttribute("data-source-column");
-  if (column) return column + row;
+  if (!column || !cell) return;
+  const address = column + row;
+  // A double-click inside "(1,200.00)" can select just "200". Never present
+  // a fragment as the whole amount or silently share the unselected part.
+  return text === cell.textContent ? address : m(msg`Excerpt from ${{ cell: address }}`);
 }
 
 /** Read only on an explicit request. Selections can survive changing tabs, tasks and hosts. */
@@ -196,7 +202,7 @@ export function documentSelection(
   )
     return;
   const text = selection.toString();
-  const location = passageLocation(element);
+  const location = passageLocation(element, text);
   if (text.trim())
     return location
       ? { document: path, anchor: location, selection: location + "\n" + text }

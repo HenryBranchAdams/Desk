@@ -35,6 +35,36 @@ it("includes a passage only when it belongs to this task's visible file", () => 
     expect(documentSelection(work, document)).toBeUndefined();
 
     selection.removeAllRanges();
+    store.openFile(local, "Statement.csv");
+    preview.dataset.workDocument = JSON.stringify([
+      local.environmentId,
+      local.threadId,
+      "Statement.csv",
+    ]);
+    const table = document.createElement("table");
+    table.setAttribute("role", "table");
+    const header = table.insertRow().insertCell();
+    header.setAttribute("role", "columnheader");
+    header.dataset.sourceColumn = "D";
+    header.setAttribute("aria-colindex", "5");
+    const row = table.insertRow();
+    row.dataset.previewRow = "1";
+    row.dataset.sourceRow = "2";
+    const amount = row.insertCell();
+    amount.setAttribute("role", "cell");
+    amount.setAttribute("aria-colindex", "5");
+    const value = document.createTextNode("(1,200.00)");
+    amount.append(value);
+    preview.replaceChildren(table);
+    selection.setBaseAndExtent(value, 3, value, 6);
+    expect(documentSelection(work, document)).toEqual({
+      document: "Statement.csv",
+      anchor: "Excerpt from D2",
+      selection: "Excerpt from D2\n200",
+    });
+    selection.selectAllChildren(amount);
+    expect(documentSelection(work, document)?.selection).toBe("D2\n(1,200.00)");
+    selection.removeAllRanges();
     const file = "Monthly review.xlsx";
     store.openFile(local, file);
     preview.dataset.workDocument = JSON.stringify([local.environmentId, local.threadId, file]);

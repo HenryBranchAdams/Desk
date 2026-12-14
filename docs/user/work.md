@@ -9,7 +9,7 @@ Work gives you a folder view of your T3 conversations on your desktop. Use **Coo
 3. Select a folder name to see its work. A workstream with an active task opens the highest-priority task. Click the folder name above that task and choose **Folder overview** to see all its tasks together. Use the arrow in the sidebar to expand a folder without switching views.
 4. Check the folder under the message box. Open it to see the full path. When you browse a folder inside a project, the parent project still runs the conversation. Choose **Work in this folder** to give a subfolder its own project.
 
-Select a file to read it. Opening a file doesn’t start an agent. Use **Ask about this file** to add its reference to an unsent message. With several tabs open, check the filename on the button. Use **Choose thread** to continue an existing conversation.
+Select a file to read it. Opening a file doesn’t start an agent. Use **Ask about this file** to add its reference to an unsent message. With several tabs open, check the filename on the button. When two tabs have the same filename, look below the name for the folder that distinguishes them. Use **Choose thread** to continue an existing conversation.
 
 Choosing a folder filters the view. It doesn’t limit what a provider can access on the host. Review [permissions](./permission-modes.md) and any [managed policy](./managed-policy.md) before sending.
 
@@ -80,9 +80,13 @@ Saving a draft and delivering it to a recipient are separate actions. Review wha
 
 ## Check the evidence
 
-An evidence warning beside the message box can refer to earlier work or to other tasks in this folder. Open it to see which requests and replies predate the change. A fresh briefing can cite the new file while older drafts still depend on the previous version.
+An evidence warning beside the message box can refer to earlier work or to other tasks in this folder. Open it to see which requests and replies predate the change. A fresh briefing can cite the new file while older drafts still depend on the previous version. **Earlier briefing** marks a previous run. When Work detects that a cited file changed or went missing, the earlier reply can have its own warning. Open the file from that warning to compare today’s evidence with the earlier claim.
 
 **From request** identifies a file supplied in your message. **From agent replies** identifies files linked in an answer, including paths that T3 displays as file links. Neither proves the agent read or understood a source. Use **Show activity** to inspect recorded steps. When an answer has no usable file links, choose **Draft a source request** to prepare an editable follow-up.
+
+Follow a link to a specific cell in a CSV to inspect the cited amount. For example, `Statement.csv#cell=2,3` refers to C2, with the first row and column numbered 1. Work follows the row position, so check the label as well as the number if the table has been sorted. Use arrow keys to compare neighboring cells.
+
+For a broken link, check **File path** and the folder. After restoring the file at the cited location, choose **Try again**. A similarly named file in a different folder can belong to another period.
 
 Opening a Markdown workpaper checks up to 16 direct local references in the first 65,536 characters. Check missing files, files newer than the note, and references that couldn’t be verified. Work does not follow a chain of links or visit external sites. When you delegate from the workpaper, choose the sources you want to include.
 

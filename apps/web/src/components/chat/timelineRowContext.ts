@@ -26,7 +26,7 @@ import { createContext, type MouseEvent, type ReactNode } from "react";
 import { type LegendListRef } from "@legendapp/list/react";
 import type { CodexArtifactTemplate } from "@t3tools/shared/codexArtifactTemplates";
 import type { PendingApproval } from "../../session-logic";
-import { type ChatFileAttachment } from "../../types";
+import { type ChatFileAttachment, type ChatMessage } from "../../types";
 import { type ExpandedImageItem, ExpandedImagePreview } from "./ExpandedImagePreview";
 import { type AssistantCitationTarget } from "./AssistantCitationSource";
 import { type MessagesTimelineRow, type WorkGroupScrollAnchor } from "./MessagesTimeline.logic";
@@ -48,7 +48,7 @@ export interface TurnItemSource {
 }
 
 export interface TimelinePresentation {
-  readonly assistantHeading: (updatedAt: string, format: TimestampFormat) => ReactNode;
+  readonly assistantHeading: (message: ChatMessage, format: TimestampFormat) => ReactNode;
   readonly collapsePrompt: (text: string) => boolean;
   readonly summary: (text: string) => string;
   readonly fileApproval: (

@@ -789,6 +789,26 @@ describe("Work activity", () => {
     expect(files[0]?.run.runId).toBe(report.runId);
   });
 
+  it("keeps an earlier recommendation dated even when a fresh one cites the same statement", () => {
+    const followUp = {
+      ...report,
+      runId: RunId.make("next"),
+      references: ["./Statement.csv"],
+      replyAt: DateTime.makeUnsafe(now),
+      changes: [],
+    };
+    const activity = new Map([[first.thread.id, [followUp, report]]]);
+    const history = assessFiles(fileRecords([first], activity, [owners], "run"), stats);
+    expect(
+      history.filter((f) => !f.change).map((f) => [f.run.runId, f.state, f.observedAt]),
+    ).toEqual([
+      ["next", "source", Date.parse(now)],
+      ["r1", "changed", DateTime.toEpochMillis(reply)],
+    ]);
+    const summary = assessFiles(fileRecords([first], activity, [owners]), stats);
+    expect(summary.map((f) => f.state)).toEqual(["source", "recorded"]);
+  });
+
   it("keeps a citation available during follow-up, using the most recent reply for that file", () => {
     const record = (references: string[]) =>
       fileRecords(

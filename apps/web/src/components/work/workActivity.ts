@@ -168,6 +168,7 @@ export function fileRecords(
   tasks: readonly Task[],
   activity: Activity,
   projects?: readonly EnvironmentProject[],
+  group: "task" | "run" = "task",
 ) {
   const records: FileRecord[] = [];
   for (const task of tasks) {
@@ -178,6 +179,9 @@ export function fileRecords(
     const seen = new Map<string, number>();
     for (const run of activity.get(thread.id) ?? []) {
       if (run.status === "rolled_back") continue;
+      // A later check of the same file can retire a warning in the folder report.
+      // It cannot change what was available when an earlier reply was written.
+      if (group === "run") seen.clear();
       function add(
         name: string,
         change: FileRecord["change"],

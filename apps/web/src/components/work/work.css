@@ -277,6 +277,15 @@ html[data-interface-mode="work"] [role="table"] [aria-current="location"] {
   }
 }
 
+[data-interface-mode="work"] [data-earlier-briefing] + [data-thread-find-text] .chat-markdown {
+  font-size: var(--work-text);
+  color: color-mix(in oklab, var(--foreground) 84%, var(--background));
+
+  & strong {
+    font-weight: 550;
+  }
+}
+
 [data-interface-mode="work"]
   .chat-markdown
   a:not([data-markdown-image-link], [data-state="invalid"]) {

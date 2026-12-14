@@ -254,7 +254,7 @@ export function useFileLabel(checking: boolean) {
   };
 }
 
-// Only the approval row subscribes to live checks. A refresh must not invalidate the timeline.
+// Subscribe in the notice itself. A refresh must not invalidate the timeline.
 export function FileChangeNotice() {
   const work = useWork();
   const gt = useGT();

@@ -15,13 +15,14 @@ import { useStableCallback } from "~/hooks/useStableCallback";
 import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
 import { orchestrationEnvironment } from "~/state/orchestration";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
-import { workspaceRootFor } from "./workRollup";
+import { matchesThread, workspaceRootFor } from "./workRollup";
 import type { useWorkNavigation } from "./useWorkNavigation";
 import {
   activityScope,
   assessFiles,
   decisions,
   fileRecords,
+  needsReview,
   taskRevision,
   type Activity,
   type Stats,
@@ -165,6 +166,15 @@ export function useWorkActivity(
     !current,
   );
 
+  const active = selected.find((task) => matchesThread(task.thread, activeRef));
+  const replyWarnings =
+    active && recent
+      ? assessFiles(
+          fileRecords([active], activity, navigation.projects, "run"),
+          recent.stats,
+        ).filter((file) => !file.fromRequest && !file.change && needsReview(file))
+      : [];
+
   function readerRevision(surface: RightPanelSurface | null | undefined, mutation: string | null) {
     if (!recent || surface?.kind !== "file" || surface.attachment || !navigation.fileRoot)
       return mutation;
@@ -175,6 +185,7 @@ export function useWorkActivity(
   }
   return {
     files,
+    replyWarnings,
     byThread: groupBy(files, (file) => file.task.thread.id),
     readerRevision,
     linkedFrom: activeRef && recent?.links.get(activeRef.threadId),

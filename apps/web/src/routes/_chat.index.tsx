@@ -59,7 +59,7 @@ function IndexDraftLanding() {
     if (!work)
       return handleNewThread(scopeProjectRef(project.environmentId, project.id), { replace: true });
     return work.startIn(project).then((opened) => {
-      if (!opened) throw new Error("No unambiguous workspace for the Work draft");
+      if (!opened) throw new Error("No unambiguous workspace for the Desk draft");
       return opened;
     });
   });

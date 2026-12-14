@@ -154,7 +154,7 @@ export function WorkPaperLinks({
         <div className="mt-2 flex items-center gap-2">
           <p className="min-w-0 flex-1 leading-relaxed text-pretty">
             {links.limited ? <T>Only the first local links are shown.</T> : null}{" "}
-            <T>Work compares file dates. Check the contents before relying on them.</T>
+            <T>Desk compares file dates. Check the contents before relying on them.</T>
           </p>
           <Button size="xs" variant="outline" disabled={!key || checking} onClick={refresh}>
             <T>Check again</T>

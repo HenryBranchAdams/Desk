@@ -38,6 +38,7 @@ import {
   ComboboxList,
   ComboboxItem,
 } from "../ui/combobox";
+import { DeskMark } from "../DeskMark";
 import { Button } from "../ui/button";
 import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
@@ -45,16 +46,6 @@ import { useSidebarMobile } from "../ui/sidebar";
 import { folderKey, projectFolder } from "./workRollup";
 import { toastManager } from "../ui/toast";
 import type { Work } from "./WorkContext";
-
-export function WorkMark() {
-  return (
-    <>
-      <path d="M1 6.8 6.5 4 11 18.2 5.6 21Z" opacity=".48" />
-      <path d="M9 5.6 15 3l-.2 16L9 21Z" opacity=".76" />
-      <path d="M17.8 5 23 3l-4.7 16-5.4 2Z" />
-    </>
-  );
-}
 
 function Welcome({ children }: { children: React.ReactNode }) {
   return (
@@ -82,7 +73,7 @@ function Welcome({ children }: { children: React.ReactNode }) {
           </g>
           <path d="M25 50a6 6 0 0 1 6-6h100c4 0 6 3 5 7l-5 39a7 7 0 0 1-7 6H24c-4 0-7-3-6-7Z" />
           <g transform="translate(65 57) scale(1.05)" fill="var(--background)">
-            <WorkMark />
+            <DeskMark />
           </g>
         </g>
       </svg>
@@ -230,7 +221,7 @@ export function WorkInFolder({
         render={<Button variant="outline" size="sm" disabled={!allowed || !work.live || pending} />}
       >
         <FolderPlusIcon />
-        <T>Work in this folder</T>
+        <T>Add as project</T>
       </MenuTrigger>
       <MenuPopup className="w-72" align="start">
         <p className="px-3 py-2 text-sm break-all">{home.path}</p>

@@ -574,7 +574,7 @@ export function WorkReport({ work, initial, all }: { work: Work; initial: View; 
           <DialogDescription>
             {files ? (
               <T>
-                Work checks file times against the last three runs of each task. Saving a file and
+                Desk checks file times against the last three runs of each task. Saving a file and
                 sending it are separate actions.
               </T>
             ) : queue ? (

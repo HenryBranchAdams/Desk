@@ -1,6 +1,6 @@
 /* Newsreader Medium · Fontsource 5.3.1, Latin subset. License in type/OFL.txt. */
 @font-face {
-  font-family: "Work Newsreader";
+  font-family: "Desk Newsreader";
   src: url("./type/newsreader.woff2") format("woff2");
   font-display: swap;
   font-weight: 500;
@@ -17,7 +17,7 @@ html[data-interface-mode="work"] {
   --work-tracking: -0.012em;
   --work-tight: -0.03em;
   --work-display:
-    "Work Newsreader", Charter, "Bitstream Charter", "Iowan Old Style", Georgia, "Liberation Serif",
+    "Desk Newsreader", Charter, "Bitstream Charter", "Iowan Old Style", Georgia, "Liberation Serif",
     serif;
   --work-ink: color-mix(in oklab, var(--primary) 80%, var(--foreground));
   --work-selection: color-mix(in oklab, var(--primary) 11%, var(--sidebar));

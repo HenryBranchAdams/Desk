@@ -31,7 +31,7 @@ export function useWorkPaletteItems(): CommandPaletteActionItem[] {
       title,
       icon: <Icon className={ITEM_ICON_CLASS} />,
       shortcutCommand: id,
-      searchTerms: ["work", ...terms],
+      searchTerms: ["desk", "work", ...terms],
       run: async () => dispatchMenuAction(id),
     });
   };
@@ -56,8 +56,8 @@ export function useWorkPaletteItems(): CommandPaletteActionItem[] {
   items.push({
     kind: "action",
     value: "action:work.toggle",
-    title: mode === "work" ? gt`Switch to Code` : gt`Switch to Work`,
-    searchTerms: ["work", "code", "display", "view"],
+    title: mode === "work" ? gt`Switch to Code` : gt`Switch to Desk`,
+    searchTerms: ["desk", "work", "code", "display", "view"],
     icon:
       mode === "work" ? (
         <CodeIcon className={ITEM_ICON_CLASS} />

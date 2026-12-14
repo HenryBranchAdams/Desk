@@ -555,9 +555,9 @@ const SETTINGS_SEARCH_ITEMS = [
   },
   {
     id: "interface-mode",
-    title: msg("Work"),
+    title: msg("Desk"),
     to: "/settings/labs",
-    searchTerms: [msg("code work coordinator workspace folders"), msg("Display mode")],
+    searchTerms: [msg("desk code work coordinator workspace folders"), msg("Display mode")],
   },
   {
     id: "boring-sidebar",

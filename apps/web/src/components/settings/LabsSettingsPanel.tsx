@@ -69,14 +69,14 @@ function WorkRow() {
     <SettingsRow
       {...searchableSetting("interface-mode")}
       devicePreference
-      description={gt`Organize threads by folder, review decisions and inspect files. Switch between Work and Code in the sidebar. New Work threads start in Supervised mode.`}
+      description={gt`Organize threads by folder, review decisions and inspect files. Switch between Desk and Code in the sidebar. New Desk threads start in Supervised mode.`}
       control={
         <Switch
           checked={settings.interfaceMode !== "code"}
           onCheckedChange={(checked) =>
             updateSettings({ interfaceMode: checked ? "work" : "code" })
           }
-          aria-label={gt`Work`}
+          aria-label={gt`Desk`}
         />
       }
     />

@@ -1,15 +1,15 @@
-# Work
+# Desk
 
-Work gives you a folder view of your T3 conversations on your desktop. Use **Coordinator** to see what needs a decision. Open a task to focus on its conversation and supporting files.
+Desk organizes your conversations and files by folder. Use **Coordinator** to see what needs a decision. Open a task to focus on its conversation and supporting files.
 
 ## Open a folder
 
-1. In **Settings → Labs**, turn on **Work**. Code is the default. Use the sidebar or the [command palette](./keybindings.md) to switch views without leaving the conversation.
+1. In **Settings → Labs**, turn on **Desk**. Code is the default. Use the sidebar or the [command palette](./keybindings.md) to switch views without leaving the conversation.
 2. Choose **Open folder**. If you have multiple environments, pick the machine that holds your files. A plain folder works. No Git setup is needed.
 3. Select a folder name to see its work. A workstream with an active task opens the highest-priority task. Click the folder name above that task and choose **Folder overview** to see all its tasks together. Use the arrow in the sidebar to expand a folder without switching views.
-4. Check the folder under the message box. Open it to see the full path. When you browse a folder inside a project, the parent project still runs the conversation. Choose **Work in this folder** to give a subfolder its own project.
+4. Check the folder under the message box. Open it to see the full path. When you browse a folder inside a project, the parent project still runs the conversation. Choose **Add as project** to give a subfolder its own project.
 
-Select a file to read it. Opening a file doesn’t start an agent. When the only thing in the message box is the reference Work added for you, enter a question or instruction to enable sending. Use **Ask about this file** to add its reference to an unsent message. With several tabs open, check the filename on the button. When two tabs have the same filename, look below the name for the folder that distinguishes them. Use **Choose thread** to continue an existing conversation.
+Select a file to read it. Opening a file doesn’t start an agent. When the only thing in the message box is the reference Desk added for you, enter a question or instruction to enable sending. Use **Ask about this file** to add its reference to an unsent message. With several tabs open, check the filename on the button. When two tabs have the same filename, look below the name for the folder that distinguishes them. Use **Choose thread** to continue an existing conversation.
 
 Choosing a folder filters the view. It doesn’t limit what a provider can access on the host. Review [permissions](./permission-modes.md) and any [managed policy](./managed-policy.md) before sending.
 
@@ -35,20 +35,20 @@ For recurring work, keep a procedure above the folders that use it. For example,
 
 Choose **Folder instructions** from the folder name at the top or from the command palette. Inspect the existing instructions, or choose a folder, write a procedure and use **Link a file** to reference a policy. **Save instructions** creates one Markdown file. Edit an existing file in Code or your usual editor.
 
-On **Brief me** and **Delegate**, Work looks for **Instructions.md** along the path from the open workspace to the destination. It offers the broadest guidance first. Read the links in the draft and remove any that don’t apply. For delegation you can also preview each file and uncheck it before preparing the draft. **AGENTS.md** and **CLAUDE.md** are optional references there. The provider may still load its own rules. Instructions can’t grant permissions or authorize an action.
+On **Brief me** and **Delegate**, Desk looks for **Instructions.md** along the path from the open workspace to the destination. It offers the broadest guidance first. Read the links in the draft and remove any that don’t apply. For delegation you can also preview each file and uncheck it before preparing the draft. **AGENTS.md** and **CLAUDE.md** are optional references there. The provider may still load its own rules. Instructions can’t grant permissions or authorize an action.
 
 Opening a folder or typing a message doesn’t automatically send guidance. For the next period, start a new task in its own folder. Leave the previous conversation unlinked unless you want the next agent to have access to it. Review the full draft before sending.
 
 ## Leave a review with the files
 
 1. Open the file and select a passage or a cell if needed. Choose **Record review**. Check the folder at the top. You can also start a review of the current folder from the command palette.
-2. Write what you found and what still needs to happen. Enter your name and a new filename. Check the selected files and the exact excerpt. Work suggests direct references and nearby files, including recent outputs. **Link a file** can add another source in this workspace.
-3. Leave **Needs follow-up** when evidence is incomplete. Choose **I checked the linked evidence** only after checking it yourself. Work can check that a file exists and look for changes. It can’t judge whether two documents agree.
+2. Write what you found and what still needs to happen. Enter your name and a new filename. Check the selected files and the exact excerpt. Desk suggests direct references and nearby files, including recent outputs. **Link a file** can add another source in this workspace.
+3. Leave **Needs follow-up** when evidence is incomplete. Choose **I checked the linked evidence** only after checking it yourself. Desk can check that a file exists and look for changes. It can’t judge whether two documents agree.
 4. Use **Preview Markdown** and **Save review**. This creates an ordinary file alongside the work. The name, time, linked sources and any recorded task history give the next reader context. The reviewer’s name is self-reported. A review does not authorize a payment, message, command or file change.
 
 To ask for a correction, open the saved review, highlight the finding and choose **Delegate**. Include the source links you want the agent to see. Bring the result back for review. When a finding is resolved, a new review can reference the original note and the updated evidence.
 
-Keep the whole folder hierarchy together when moving the work. Work writes relative links for the selected evidence. Anyone who can read the note can see its text, quotes and filenames. Check access before sharing. Instructions and reviews are optional. Both require host support and permission to read and write. Work won’t replace an existing file. If a save is unconfirmed, check the destination before trying again.
+Keep the whole folder hierarchy together when moving the work. Desk writes relative links for the selected evidence. Anyone who can read the note can see its text, quotes and filenames. Check access before sharing. Instructions and reviews are optional. Both require host support and permission to read and write. Desk won’t replace an existing file. If a save is unconfirmed, check the destination before trying again.
 
 ## Delegate and review
 
@@ -65,7 +65,7 @@ For a linked assignment, follow **Open assignment**, **Open linked task** or **L
 
 ## Understand what you authorize
 
-New Work drafts start in **Supervised** mode. Switching views keeps the current thread’s permission setting. In particular, an existing **Full access** thread can run commands and edit files without asking. Check the mode beneath the message before sending. Provider capabilities and administrator restrictions still apply.
+New Desk drafts start in **Supervised** mode. Switching views keeps the current thread’s permission setting. In particular, an existing **Full access** thread can run commands and edit files without asking. Check the mode beneath the message before sending. Provider capabilities and administrator restrictions still apply.
 
 | Action                        | Effect                                                                                                                                       |
 | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -80,24 +80,24 @@ Saving a draft and delivering it to a recipient are separate actions. Review wha
 
 ## Check the evidence
 
-An evidence warning beside the message box can refer to earlier work or to other tasks in this folder. Open it to see which requests and replies predate the change. A fresh briefing can cite the new file while older drafts still depend on the previous version. **Earlier briefing** marks a previous run. When Work detects that a cited file changed or went missing, the earlier reply can have its own warning. Open the file from that warning to compare today’s evidence with the earlier claim.
+An evidence warning beside the message box can refer to earlier work or to other tasks in this folder. Open it to see which requests and replies predate the change. A fresh briefing can cite the new file while older drafts still depend on the previous version. **Earlier briefing** marks a previous run. When Desk detects that a cited file changed or went missing, the earlier reply can have its own warning. Open the file from that warning to compare today’s evidence with the earlier claim.
 
 **From request** identifies a file supplied in your message. **From agent replies** identifies files linked in an answer, including paths that T3 displays as file links. Neither proves the agent read or understood a source. Use **Show activity** to inspect recorded steps. When an answer has no usable file links, choose **Draft a source request** to prepare an editable follow-up.
 
-Follow a link to a specific cell in a CSV to inspect the cited amount. For example, `Statement.csv#cell=2,3` refers to C2, with the first row and column numbered 1. Work follows the row position, so check the label as well as the number if the table has been sorted. Use arrow keys to compare neighboring cells.
+Follow a link to a specific cell in a CSV to inspect the cited amount. For example, `Statement.csv#cell=2,3` refers to C2, with the first row and column numbered 1. Desk follows the row position, so check the label as well as the number if the table has been sorted. Use arrow keys to compare neighboring cells.
 
 For a broken link, check **File path** and the folder. After restoring the file at the cited location, choose **Try again**. A similarly named file in a different folder can belong to another period.
 
-Opening a Markdown workpaper checks up to 16 direct local references in the first 65,536 characters. Check missing files, files newer than the note, and references that couldn’t be verified. Work does not follow a chain of links or visit external sites. When you delegate from the workpaper, choose the sources you want to include.
+Opening a Markdown workpaper checks up to 16 direct local references in the first 65,536 characters. Check missing files, files newer than the note, and references that couldn’t be verified. Desk does not follow a chain of links or visit external sites. When you delegate from the workpaper, choose the sources you want to include.
 
-If **Overlapping writes** appears, choose **Review tasks** on the file request or open **Deliverables**. Check the competing tasks before deciding. Decline or stop a duplicate request and read the file again. Work can only flag competing writes that T3 has observed. It can’t lock the file.
+If **Overlapping writes** appears, choose **Review tasks** on the file request or open **Deliverables**. Check the competing tasks before deciding. Decline or stop a duplicate request and read the file again. Desk can only flag competing writes that T3 has observed. It can’t lock the file.
 
 A later modification time is a reason to read the source again. For example, a new statement might close a funding gap while a separate approval is still outstanding. Refresh the file, ask for a new recommendation and check the remaining condition before acting.
 
-- The initial check covers up to 48 tasks and 64 file paths. Opening a report expands this to at most 96 tasks and 192 paths. Work examines the last three available runs per task, up to three assistant messages per run and a limited number of references and recorded changes. It doesn’t scan the folder recursively.
-- Work compares file times reported by the host. It can miss edits that preserve timestamps, indirect changes, unlinked sources or changes outside the checked range. Use **Check again** before a consequential decision. An older host may supply fewer details.
+- The initial check covers up to 48 tasks and 64 file paths. Opening a report expands this to at most 96 tasks and 192 paths. Desk examines the last three available runs per task, up to three assistant messages per run and a limited number of references and recorded changes. It doesn’t scan the folder recursively.
+- Desk compares file times reported by the host. It can miss edits that preserve timestamps, indirect changes, unlinked sources or changes outside the checked range. Use **Check again** before a consequential decision. An older host may supply fewer details.
 - A recorded file change needs a matching change event, a completed run and file metadata consistent with the run. An agent’s claim alone is insufficient. If an approval was declined, a run stopped, a file check failed or two writes overlap, review the thread and disk before retrying. A process may have left partial work.
-- A proposed name is checked when preparing an assignment. If the host can’t confirm a new name is available, remove it to request a reply only. No file is reserved. Other agents and applications can still write later. Use distinct filenames for concurrent tasks. Work’s reader is for review. Switch to Code for direct editing.
+- A proposed name is checked when preparing an assignment. If the host can’t confirm a new name is available, remove it to request a reply only. No file is reserved. Other agents and applications can still write later. Use distinct filenames for concurrent tasks. Desk’s reader is for review. Switch to Code for direct editing.
 
 ## Resume work
 
@@ -111,7 +111,7 @@ When disconnected, treat visible results as last known. Reconnect to the same ma
 
 ## Keyboard
 
-Open the command palette with **⌘K** on Mac or **Ctrl+K** elsewhere. Search by action name. Default Work shortcuts use **⌘⌥** on Mac and **Ctrl+Alt** elsewhere, followed by a number.
+Open the command palette with **⌘K** on Mac or **Ctrl+K** elsewhere. Search by action name. Default Desk shortcuts use **⌘⌥** on Mac and **Ctrl+Alt** elsewhere, followed by a number.
 
 | Key | Action              |
 | --- | ------------------- |
@@ -125,4 +125,4 @@ Open the command palette with **⌘K** on Mac or **Ctrl+K** elsewhere. Search by
 
 Use **Tab** to reach controls, arrow keys to explore the folder tree and **Esc** to close a report. In Deliverables, the first **Esc** clears an active search. Use **F6** to move between workspace areas. If a browser captures F6, use **⌘F6** or **Ctrl+F6**. If the operating system reserves a shortcut, use the palette or customize [keybindings](./keybindings.md).
 
-Switch to **Code** in the sidebar at any time. To remove Work controls from this device, turn off **Settings → Labs → Work**. Neither action stops running agents. Use **Stop** in each active conversation when you need to stop work.
+Switch to **Code** in the sidebar at any time. To remove Desk controls from this device, turn off **Settings → Labs → Desk**. Neither action stops running agents. Use **Stop** in each active conversation when you need to stop work.

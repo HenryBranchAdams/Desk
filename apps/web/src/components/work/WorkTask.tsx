@@ -156,7 +156,7 @@ export function useLabels() {
     writeFailed: gt`File change failed`,
     changed: gt`Evidence changed`,
     unconfirmed: gt`Unverified`,
-    unverifiedResult: gt`Work couldn’t verify the result. Check the request and activity.`,
+    unverifiedResult: gt`Desk couldn’t verify the result. Check the request and activity.`,
     approval: gt`Permission needed`,
     input: gt`Question for you`,
     request: gt`Guest request`,

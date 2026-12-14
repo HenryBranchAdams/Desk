@@ -18,7 +18,8 @@ import { Button } from "../ui/button";
 import { SharedTooltipTrigger } from "../ui/shared-tooltip";
 import { useSidebarMobile } from "../ui/sidebar";
 import { WorkUnsent } from "./WorkUnsent";
-import { WorkInFolder, WorkMark } from "./WorkInFolder";
+import { DeskMark } from "../DeskMark";
+import { WorkInFolder } from "./WorkInFolder";
 import { useWorkEnvironments } from "./useWorkEnvironments";
 import type { Work } from "./WorkContext";
 import { contains, folderKey, matchesThread, projectFolder, threadScope } from "./workRollup";
@@ -273,10 +274,10 @@ export function WorkSidebar({ work }: { work: Work }) {
               fill="currentColor"
               className="size-6 shrink-0 text-(--work-ink)"
             >
-              <WorkMark />
+              <DeskMark />
             </svg>
             <span className="truncate text-lg font-semibold tracking-(--work-tight)">
-              <T>Work</T>
+              <T>Desk</T>
             </span>
           </div>
         ) : (

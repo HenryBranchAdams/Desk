@@ -54,6 +54,7 @@ import {
   rollup,
   taskRef,
   projectLabel,
+  fileTabFolders,
   workDraftKey,
   workstreams,
   workspaceRootFor,
@@ -491,6 +492,7 @@ export function useWorkNavigation() {
     coordinator,
     overview,
     location,
+    fileTabFolders,
     projectLabel: (target: EnvironmentProject) => projectLabel(projects, target),
     scopeName:
       home && project && folderKey(projectFolder(project)) === folderKey(home)

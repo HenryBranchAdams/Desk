@@ -4809,6 +4809,7 @@ export default function ChatView(props: ChatViewProps) {
             ) : null
           }
           surfaces={renderedRightPanelSurfaces}
+          fileFolders={work?.fileTabFolders(renderedRightPanelSurfaces, work.fileRoot)}
           selectionScope={activeThreadKey}
           environmentId={activeThreadRef.environmentId}
           activeSurfaceId={renderedRightPanelSurface?.id ?? null}

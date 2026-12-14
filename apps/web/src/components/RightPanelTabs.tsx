@@ -161,6 +161,7 @@ export interface RightPanelTabsProps {
   environmentId: EnvironmentId | null;
   activeSurfaceId: string | null;
   pendingSurfaceIds: ReadonlySet<string>;
+  fileFolders?: ReadonlyMap<string, string> | undefined;
   previewSessions: Readonly<Record<string, PreviewSessionSnapshot>>;
   desktopByTabId: Readonly<Record<string, DesktopPreviewOverlay>>;
   /** Maps server-local session ids to desktop runtime ids; session ids cannot address desktop operations. */
@@ -1082,6 +1083,7 @@ function RightPanelTab(
     surface: RightPanelSurface;
     dragDisabled: boolean;
     asEvidence: boolean;
+    folder: string | undefined;
     active: boolean;
     selected: boolean;
     tabListRef: RefObject<HTMLDivElement | null>;
@@ -1140,7 +1142,9 @@ function RightPanelTab(
   );
   const title =
     sideChatShell === null
-      ? props.title
+      ? props.folder
+        ? `${props.title} · ${props.folder}`
+        : props.title
       : sideChatShell.lineage.sideChat === true
         ? sideChatShell.title
         : formatSubagentDisplayTitle(sideChatShell.title);
@@ -1235,11 +1239,13 @@ function RightPanelTab(
               className="cursor-pointer flex min-w-0 items-center before:absolute before:inset-0 before:-z-10 before:rounded-md"
               aria-pressed={props.active || props.selected}
               aria-label={
-                props.asEvidence
-                  ? gt`Evidence, ${{ title }}`
-                  : tabActivityState === null
-                    ? undefined
-                    : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[tabActivityState]) }}`
+                props.folder
+                  ? title
+                  : props.asEvidence
+                    ? gt`Evidence, ${{ title }}`
+                    : tabActivityState === null
+                      ? undefined
+                      : gt`${{ title }}, ${{ state: messages(SIDE_CHAT_STATE_LABELS[tabActivityState]) }}`
               }
               onPointerEnter={
                 props.active ? undefined : () => preloadRightPanelSurface(surface.kind)
@@ -1251,7 +1257,18 @@ function RightPanelTab(
                 className={cn("truncate", isPreviewFileSurface(surface) && "italic")}
                 dir={sideChatShell === null ? undefined : textDirection(title)}
               >
-                {props.asEvidence ? <T>Evidence</T> : title}
+                {props.folder ? (
+                  <>
+                    <span className="block truncate text-left leading-4">{props.title}</span>
+                    <span className="block truncate text-left text-xs leading-3.5 text-muted-foreground">
+                      {props.folder}
+                    </span>
+                  </>
+                ) : props.asEvidence ? (
+                  <T>Evidence</T>
+                ) : (
+                  title
+                )}
               </span>
             </button>
           }
@@ -1289,7 +1306,9 @@ function RightPanelTab(
         "work:h-8 work:max-w-48 work:px-2 work:text-(length:--work-label)",
         !props.asEvidence &&
           surface.kind === "file" &&
-          "work:w-22 work:min-w-0 work:max-w-max work:flex-[1_0_auto] work:px-1",
+          (props.folder
+            ? "work:h-9 work:w-32 work:min-w-0 work:max-w-[min(11rem,100cqi)] work:flex-[1_0_auto] work:px-1"
+            : "work:w-22 work:min-w-0 work:max-w-max work:flex-[1_0_auto] work:px-1"),
         props.ownsDesktopTitleBar && "[-webkit-app-region:no-drag]",
         props.active
           ? "bg-accent text-foreground"
@@ -1320,7 +1339,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   const { resolvedTheme } = useTheme();
   const tabListRef = useRef<HTMLDivElement>(null);
   const fileStrip = work && props.surfaces.every((surface) => surface.kind === "file");
-  const lastTabWidth = useRef(0);
+  const lastTabWidth = useRef({ visible: 0, content: 0 });
   const addSurfaceTriggerRef = useRef<HTMLButtonElement>(null);
   const [renamingDevice, setRenamingDevice] = useState<string | null>(null);
   const [selection, setSelection] = useState<{
@@ -1725,9 +1744,13 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
           if (frame) return;
           frame = view.requestAnimationFrame(() => {
             frame = 0;
-            const width = viewport.clientWidth;
-            if (width < lastTabWidth.current) revealActiveTab(list);
-            lastTabWidth.current = width;
+            const visible = viewport.clientWidth;
+            const content = viewport.scrollWidth;
+            // A new file can add parent labels to two existing tabs without changing the selected id.
+            if (visible < lastTabWidth.current.visible || content > lastTabWidth.current.content) {
+              revealActiveTab(list);
+            }
+            lastTabWidth.current = { visible, content };
             flushSync(update);
           });
         }
@@ -1849,6 +1872,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
                       selected={selectedIds.includes(surface.id)}
                       tabListRef={tabListRef}
                       pending={props.pendingSurfaceIds.has(surface.id)}
+                      folder={props.fileFolders?.get(surface.id)}
                       title={surfaceTitle(
                         surface,
                         props.previewSessions,

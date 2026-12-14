@@ -21,6 +21,7 @@ import { threadTitleTextFromPrompt } from "@t3tools/client-runtime/operations";
 import { truncate } from "@t3tools/shared/String";
 import { backgroundWorkHoldsCompletion } from "@t3tools/shared/orchestrationV2PendingBackgroundWork";
 import {
+  fileBasename,
   isHostPath,
   isAbsolutePath,
   isNetworkPath,
@@ -35,6 +36,7 @@ import {
   resolveMarkdownFileLinkTarget,
 } from "@t3tools/shared/markdownLinks";
 import * as DateTime from "effect/DateTime";
+import type { RightPanelSurface } from "~/rightPanelStore";
 import { fileBreadcrumbParent } from "../files/filePath";
 import { folderKey, workDraftKey, type Folder } from "./workDraft";
 
@@ -169,15 +171,48 @@ export function projectLabel(projects: readonly EnvironmentProject[], target: En
       p.environmentId === target.environmentId && p.id !== target.id && p.title === target.title,
   );
   if (!duplicates.length) return target.title;
-  const parts = (path: string) =>
-    path.split(isWindowsAbsolutePath(path) ? /[/\\]/ : "/").filter(Boolean);
-  const own = parts(target.workspaceRoot);
-  const others = duplicates.map((p) => parts(p.workspaceRoot));
-  for (let length = 2; length < own.length; length++) {
+  return distinctLocation(
+    target.workspaceRoot,
+    duplicates.map((p) => p.workspaceRoot),
+    2,
+  );
+}
+
+function distinctLocation(path: string, peers: string[], minimum: number) {
+  const parts = (name: string) =>
+    name.split(isWindowsAbsolutePath(name) ? /[/\\]/ : "/").filter(Boolean);
+  const own = parts(path);
+  const others = peers.map(parts);
+  for (let length = minimum; length < own.length; length++) {
     const tail = own.slice(-length).join("/");
-    if (others.every((path) => path.slice(-length).join("/") !== tail)) return tail;
+    if (others.every((other) => other.slice(-length).join("/") !== tail)) return tail;
   }
-  return target.workspaceRoot;
+  return path;
+}
+
+/** File tabs mix absolute paths and paths relative to this task's checkout.
+ * A filename alone can't distinguish identical statements in different periods. */
+export function fileTabFolders(surfaces: readonly RightPanelSurface[], root?: string) {
+  if (!root || surfaces.length < 2) return;
+  const groups = new Map<string, Map<string, string>>();
+  for (const file of surfaces) {
+    if (file.kind !== "file" || file.attachment) continue;
+    const path = resolveWorkspaceFilePath(file.relativePath, root);
+    const name = fileBasename(path);
+    const key = name.normalize("NFC").toLowerCase();
+    const group = groups.get(key) ?? new Map<string, string>();
+    group.set(file.id, path.slice(0, -name.length));
+    groups.set(key, group);
+  }
+  const folders = new Map<string, string>();
+  for (const group of groups.values()) {
+    if (group.size < 2) continue;
+    for (const [id, path] of group) {
+      const peers = Array.from(group.values()).filter((other) => other !== path);
+      folders.set(id, distinctLocation(path, peers, 1).normalize("NFC"));
+    }
+  }
+  return folders.size ? folders : undefined;
 }
 
 export function parentFolder(projects: readonly EnvironmentProject[], project: EnvironmentProject) {

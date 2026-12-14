@@ -47,6 +47,7 @@ import {
   parentFolder,
   projectFolder,
   projectLabel,
+  fileTabFolders,
   rollup,
   taskRef,
   threadScope,
@@ -209,6 +210,29 @@ describe("physical folder ownership", () => {
     expect(projectLabel([east, west], east)).toBe("East/May/Bills");
     expect(projectLabel([east, west], west)).toBe("West/May/Bills");
     expect(projectLabel([owners, away], owners)).toBe(owners.title);
+  });
+
+  it("names the shortest folder that separates duplicate file tabs across periods", () => {
+    const tabs = (...names: string[]) =>
+      names.map(
+        (relativePath) =>
+          ({
+            id: `file:${relativePath}`,
+            kind: "file",
+            relativePath,
+            revealRequestId: 0,
+            revealLine: null,
+          }) as const,
+      );
+    const local = "Payouts/Statement.csv";
+    const earlier = "/Team/December/Payouts/Statement.csv";
+    const result = fileTabFolders(tabs(local, earlier, "Bank.md"), "/Team/January");
+    expect(result?.get("file:" + local)).toBe("January/Payouts");
+    expect(result?.get("file:" + earlier)).toBe("December/Payouts");
+    expect(result?.has("file:Bank.md")).toBe(false);
+    expect(
+      fileTabFolders(tabs("Hold.md", "Z:\\West\\Hold.md"), "Z:\\East")?.get("file:Hold.md"),
+    ).toBe("East");
   });
 
   it("keeps nearby workstreams in reach without pulling in unrelated projects", () => {

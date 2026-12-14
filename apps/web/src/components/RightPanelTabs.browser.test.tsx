@@ -1,4 +1,5 @@
 import "~/index.css";
+import "./work/work.css";
 
 import { EnvironmentId } from "@t3tools/contracts";
 import { DEFAULT_RESOLVED_KEYBINDINGS } from "@t3tools/shared/keybindings";
@@ -147,22 +148,49 @@ it("keeps the current workpaper in view when a third file opens and the panel na
       revealRequestId: 0,
     }),
   );
-  const reader = (width: number, count: number) => (
+  const reader = (width: number, count: number, duplicate = false) => (
     <div data-interface-mode="work" style={{ width }}>
       <RightPanelTabs
         {...(panel(DIFF_SURFACE).props as RightPanelTabsProps)}
         open
         maximized
         layoutControls={<span />}
-        surfaces={files.slice(0, count)}
+        surfaces={
+          duplicate
+            ? [
+                {
+                  id: "file:Past/Procedure.md",
+                  kind: "file",
+                  relativePath: "Past/Procedure.md",
+                  revealLine: null,
+                  revealRequestId: 0,
+                },
+                files[1]!,
+                files[2]!,
+              ]
+            : files.slice(0, count)
+        }
+        fileFolders={
+          duplicate
+            ? new Map([
+                ["file:Past/Procedure.md", "Past"],
+                ["file:Procedure.md", "Current"],
+              ])
+            : undefined
+        }
         activeSurfaceId={files[count - 1]!.id}
       />
     </div>
   );
   try {
     await using screen = await render(reader(254, 2));
-    for (const width of [254, 184]) {
-      await screen.rerender(reader(width, 3));
+    for (const [width, duplicate] of [
+      [254, false],
+      [184, false],
+      [260, true],
+      [184, true],
+    ] as const) {
+      await screen.rerender(reader(width, 3, duplicate));
       await vi.waitFor(() => {
         const tab = screen.container.querySelector("[data-active-tab='true']")!;
         const bounds = tab.closest("[data-slot='scroll-area-viewport']")!.getBoundingClientRect();
@@ -171,6 +199,12 @@ it("keeps the current workpaper in view when a third file opens and the panel na
         expect(tab.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right + 1);
       });
     }
+    await expect
+      .element(screen.getByRole("button", { name: "Procedure.md · Current", exact: true }))
+      .toHaveAttribute("aria-pressed", "true");
+    await expect
+      .element(screen.getByRole("button", { name: "Close Procedure.md · Past", exact: true }))
+      .toBeInTheDocument();
     await screen.rerender(reader(254, 2));
     await expect
       .element(screen.getByRole("button", { name: "Scroll tabs left" }))

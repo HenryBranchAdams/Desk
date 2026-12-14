@@ -13,8 +13,62 @@ import { selectActiveRightPanelSurface, useRightPanelStore } from "~/rightPanelS
 import { filesystemEnvironment, useFilesystemReadAccess } from "~/state/filesystem";
 import { useAtomQueryRunner } from "~/state/use-atom-query-runner";
 import { Button } from "../ui/button";
+import { fileBreadcrumbParent } from "../files/filePath";
 import type { Work } from "./WorkContext";
 import { paperLinks, workpaperPath } from "./workRollup";
+
+export function PaperFailure({
+  path,
+  attempted,
+  cwd,
+  message,
+  onRetry,
+  onBrowse,
+}: {
+  path: string;
+  attempted: string | null;
+  cwd: string;
+  message: string;
+  onRetry: () => void;
+  onBrowse: (path: string) => void;
+}) {
+  // Only offer a directory inside this workspace. Keep the failed citation open
+  // in its own tab so the reader can return after locating a moved file.
+  const local = workpaperPath(path, cwd);
+  const folder = local && fileBreadcrumbParent(local);
+  return (
+    <div role="alert" className="scrollbar-gutter-both flex min-h-0 flex-1 overflow-auto p-6">
+      <div className="m-auto w-full min-w-0 max-w-sm space-y-3 text-sm leading-relaxed">
+        <p className="flex items-center gap-2 font-medium text-muted-foreground">
+          <TriangleAlertIcon className="size-4 shrink-0 text-warning-foreground" />
+          <T>File unavailable</T>
+        </p>
+        <h2 className="font-(family-name:--work-display) text-2xl font-medium tracking-tight wrap-anywhere">
+          {fileBasename(path)}
+        </h2>
+        <p className="wrap-anywhere text-muted-foreground">{message}</p>
+        <div className="flex flex-wrap items-center gap-2 py-1">
+          <Button size="sm" variant="outline" onClick={onRetry}>
+            <T>Try again</T>
+          </Button>
+          {folder !== null ? (
+            <Button size="sm" variant="ghost" onClick={() => onBrowse(folder)}>
+              <T>Open folder</T>
+            </Button>
+          ) : null}
+        </div>
+        {attempted ? (
+          <details className="text-(length:--work-label) text-muted-foreground">
+            <summary className="w-fit cursor-pointer rounded-sm hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              <T>File path</T>
+            </summary>
+            <p className="mt-1 wrap-anywhere text-foreground select-all">{attempted}</p>
+          </details>
+        ) : null}
+      </div>
+    </div>
+  );
+}
 
 type Result = {
   key: string;

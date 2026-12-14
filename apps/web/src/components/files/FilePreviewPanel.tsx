@@ -14,7 +14,7 @@ import { msg, T, useGT, useMessages, Var, plural, part } from "gt-react";
 import { m, type MessageResolver } from "~/i18n/messages";
 import { useFormattingLocale } from "~/i18n/I18nProvider";
 import { namedClipboardTarget, useCopyToClipboard } from "~/hooks/useCopyToClipboard";
-import { WorkDocumentLinks } from "../work/WorkContext";
+import { WorkDocumentLinks, WorkDocumentFailure } from "../work/WorkContext";
 import { Spinner } from "~/components/ui/spinner";
 import {
   type AssetResource,
@@ -2220,6 +2220,15 @@ function FilePreviewPanelContent({
               workspaceMutationId={workspaceMutationId}
               refreshRevision={fileRefreshRevision}
               actionsTarget={showsHeader ? documentActionsSlot : undefined}
+            />
+          ) : work && relativePath && file.error && file.data === null ? (
+            <WorkDocumentFailure
+              path={relativePath}
+              attempted={attemptedPath ?? absolutePath}
+              cwd={cwd}
+              message={file.readError ? filePreviewReadErrorMessage(file.readError, m) : file.error}
+              onRetry={refreshFile}
+              onBrowse={navigateToFolder}
             />
           ) : relativePath && file.error && file.data === null ? (
             <div

@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode, type ComponentProps } from "react";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { Navigate } from "@tanstack/react-router";
 import { useComposerDraftStore } from "~/composerDraftStore";
@@ -37,6 +37,11 @@ export function WorkDocumentLinks({
 }) {
   const work = useThreadWork(threadRef);
   return work ? <work.ui.PaperLinks work={work} {...props} /> : null;
+}
+
+export function WorkDocumentFailure(props: ComponentProps<Work["ui"]["PaperFailure"]>) {
+  const work = useWork();
+  return work ? <work.ui.PaperFailure {...props} /> : <p role="alert">{props.message}</p>;
 }
 
 export function useWork() {

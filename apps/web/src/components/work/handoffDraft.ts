@@ -198,7 +198,7 @@ export function documentSelection(
     !element ||
     !panel?.getClientRects().length ||
     panel.dataset.workDocument !== key ||
-    element.closest("input, textarea, button, [contenteditable=true]")
+    element.closest("input, textarea, button, [contenteditable=true], [role=alert], [role=status]")
   )
     return;
   const text = selection.toString();

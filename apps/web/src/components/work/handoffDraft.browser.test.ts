@@ -25,6 +25,11 @@ it("includes a passage only when it belongs to this task's visible file", () => 
       selection: "on hold",
     });
     expect(documentSelection({ ...work, activeRef: remote }, document)).toBeUndefined();
+    for (const role of ["alert", "status"]) {
+      preview.setAttribute("role", role);
+      expect(documentSelection(work, document)).toBeUndefined();
+    }
+    preview.removeAttribute("role");
     selection.setBaseAndExtent(passage, 5, outside, 8);
     expect(documentSelection(work, document)).toBeUndefined();
     selection.setBaseAndExtent(passage, 5, passage, 12);

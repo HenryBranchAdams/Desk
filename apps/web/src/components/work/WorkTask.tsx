@@ -29,7 +29,7 @@ export const tones = {
   declined: "text-warning-foreground",
 };
 
-export function latestActivity(work: Work, thread: WorkTask["thread"]) {
+function latestActivity(work: Work, thread: WorkTask["thread"]) {
   if (thread.environmentId !== work.reviewState.environmentId) return;
   return work.reviewState.activity
     .get(thread.id)

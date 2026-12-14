@@ -1,4 +1,4 @@
-import { WorkForm } from "./WorkForm";
+import { WorkForm, useWorkSubmission } from "./WorkForm";
 import { AuthFilesystemWriteScope, type FilesystemEntryMetadata } from "@t3tools/contracts";
 import {
   fileBasename,
@@ -86,10 +86,8 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
   const [message, setMessage] = useState("");
   const [checked, setChecked] = useState(false);
   const [name, setName] = useState(() => gt`Review note`);
-  const [problem, setProblem] = useState("");
-  const [saving, setSaving] = useState(false);
+  const { error: problem, setError: setProblem, saving, submit } = useWorkSubmission();
   const panel = useRef<HTMLDivElement>(null);
-  const busy = useRef(false);
   const label = useFileLabel(false);
   const filename = guide ? instructionsFile : reviewName(name, folder);
   const destination = filename && proposedFile(filename, folder);
@@ -259,12 +257,9 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
   }
 
   const save = useStableCallback(async () => {
-    if (!filename || !destination || !ready || busy.current) return;
-    busy.current = true;
-    setSaving(true);
-    setProblem("");
+    if (!filename || !destination || !ready) return;
     const uncertain = gt`Save unconfirmed. Check the folder before trying again.`;
-    try {
+    await submit(uncertain, async () => {
       const result = await stat({
         environmentId,
         input: { paths: [destination], statOnly: true, creationRoot: folder },
@@ -319,12 +314,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
       close();
       const file = work.fileRoot && workpaperPath(destination, work.fileRoot);
       if (file || guide) work.openEvidence(file ?? destination);
-    } catch {
-      setProblem(uncertain);
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
+    });
   });
 
   const missing =

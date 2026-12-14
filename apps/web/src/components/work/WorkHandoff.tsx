@@ -1,4 +1,4 @@
-import { WorkForm } from "./WorkForm";
+import { WorkForm, useWorkSubmission } from "./WorkForm";
 import { T, useGT } from "gt-react";
 import { useRef, useState } from "react";
 import { ArrowRightIcon } from "lucide-react";
@@ -78,9 +78,7 @@ export function WorkHandoff({
   const [output, setOutput] = useState("");
   const [subagent, setSubagent] = useState(false);
   const [selectedId, setSelectedId] = useState(project?.id);
-  const [error, setError] = useState("");
-  const [saving, setSaving] = useState(false);
-  const busy = useRef(false);
+  const { error, setError, saving, submit } = useWorkSubmission();
   const panel = useRef<HTMLDivElement>(null);
   const read = useAtomQueryRunner(filesystemEnvironment.getMetadata, {
     refresh: true,
@@ -218,11 +216,8 @@ export function WorkHandoff({
   );
 
   async function prepare() {
-    if (!ready || !root || !selected || busy.current || !home) return;
-    busy.current = true;
-    setSaving(true);
-    setError("");
-    try {
+    if (!ready || !root || !selected || !home) return;
+    await submit(gt`Could not open the draft.`, async () => {
       if (prior) {
         if (await work.delegate(selected, undefined, undefined, group ?? undefined)) close();
         else setError(gt`Could not open the draft.`);
@@ -376,12 +371,7 @@ export function WorkHandoff({
         if (editor?.getAttachmentTargetKey() === key && editor.readSnapshot().value === text)
           editor.focusAt(0);
       });
-    } catch {
-      setError(gt`Could not open the draft.`);
-    } finally {
-      busy.current = false;
-      setSaving(false);
-    }
+    });
   }
   const validation = !work.live
     ? gt`Reconnect to prepare this draft.`

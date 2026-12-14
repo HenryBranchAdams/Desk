@@ -1,5 +1,5 @@
 import { T } from "gt-react";
-import { useState, type ReactNode, type Ref } from "react";
+import { useRef, useState, type ReactNode, type Ref } from "react";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -10,6 +10,29 @@ import {
 } from "../ui/alert-dialog";
 import { Button } from "../ui/button";
 import { Dialog, DialogPopup, DialogFooter } from "../ui/dialog";
+
+// Block a second submission immediately, before disabled controls render.
+export function useWorkSubmission() {
+  const busy = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function submit(fallback: string, action: () => Promise<void>) {
+    if (busy.current) return;
+    busy.current = true;
+    setSaving(true);
+    setError("");
+    try {
+      await action();
+    } catch {
+      setError(fallback);
+    }
+    busy.current = false;
+    setSaving(false);
+  }
+
+  return { error, setError, saving, submit };
+}
 
 // Native composer drafts persist once prepared. Guard text while it's still
 // in a preparation sheet, including a click outside the form or Escape.

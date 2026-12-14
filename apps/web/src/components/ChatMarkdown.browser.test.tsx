@@ -142,7 +142,10 @@ vi.mock(import("../hooks/useTheme"), async (original) => {
   };
 });
 
-const settingsOverrides = vi.hoisted(() => ({ mathRenderingEnabled: false }));
+const settingsOverrides = vi.hoisted(() => ({
+  mathRenderingEnabled: false,
+  interfaceMode: "code" as "code" | "work",
+}));
 vi.mock(import("../hooks/useSettings"), async (original) => {
   const actual = await original();
   type Settings = ReturnType<typeof actual.getClientSettings>;
@@ -150,7 +153,11 @@ vi.mock(import("../hooks/useSettings"), async (original) => {
     const settings = { ...actual.getClientSettings(), ...settingsOverrides };
     return select ? select(settings) : (settings as T);
   }
-  return { ...actual, useClientSettings };
+  return {
+    ...actual,
+    getClientSettings: () => ({ ...actual.getClientSettings(), ...settingsOverrides }),
+    useClientSettings,
+  };
 });
 
 // Read aloud speaks through a playback that reports the words the test names.
@@ -464,6 +471,7 @@ it("tints a block formula while its words are spoken", async () => {
 function setup() {
   appearance.value = "light";
   parsedSources.length = 0;
+  settingsOverrides.interfaceMode = "code";
   settingsOverrides.mathRenderingEnabled = false;
   nativeFileDrag.enabled = false;
   renderDiagram.mockReset();
@@ -754,6 +762,27 @@ describe("ChatMarkdown workspace file opens", () => {
     environmentId: EnvironmentId.make("workspace"),
     threadId: ThreadId.make("thread"),
   };
+
+  it("keeps missing Work citations literal without changing Code’s filename search", async () => {
+    setup();
+    workspaceSearch.mockResolvedValue(
+      AsyncResult.success({ entries: [{ kind: "file", path: "Archive/Balance.csv" }] }),
+    );
+    using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
+    await using screen = await renderText("[Balance](Balance.csv)", { threadRef });
+    const link = screen.container.querySelector("a")!;
+    settingsOverrides.interfaceMode = "work";
+    await act(async () => link.click());
+    await vi.waitFor(() =>
+      expect(openFile).toHaveBeenCalledExactlyOnceWith(threadRef, "Balance.csv", undefined),
+    );
+    expect(workspaceSearch).not.toHaveBeenCalled();
+    settingsOverrides.interfaceMode = "code";
+    await act(async () => link.click());
+    await vi.waitFor(() =>
+      expect(openFile).toHaveBeenLastCalledWith(threadRef, "Archive/Balance.csv", undefined),
+    );
+  });
 
   it("opens a path from markdown rendered in another checkout under that checkout", async () => {
     setup();

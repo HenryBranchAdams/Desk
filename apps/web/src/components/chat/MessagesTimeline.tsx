@@ -1823,7 +1823,7 @@ const ConversationTimeline = memo(function ConversationTimeline({
             />
             <TimelineMinimap
               items={minimapItems}
-              hasPersistentGutter={minimapHasPersistentGutter}
+              hasPersistentGutter={minimapHasPersistentGutter && (!work || minimapItems.length > 2)}
               hitStrip={minimapHitStrip}
               currentIndex={minimapCurrentIndex}
               atEnd={minimapAtEnd}

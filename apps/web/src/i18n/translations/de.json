@@ -109,6 +109,7 @@
   "a670b1352d0014ed": "Ordneranweisungen werden geprüft…",
   "f2cdad4aa67e3d37": "Einige Ordner konnten nicht geprüft werden. Prüfe die Anweisungen vor dem Senden.",
   "9cbac1dc0368cc82": "Öffne eine Datei, um sie zu prüfen. Dein Agent kann auch eigene Anweisungen laden.",
+  "8174cbb883a7c7c6": "Der Entwurf hat sich geändert. Wähle erneut „Überblick geben“.",
   "83734ed7ab8458c4": [
     "Gib mir einen Überblick über ",
     ["scope"],
@@ -123,6 +124,8 @@
     " Aufgaben ab. Gib an, welche du geprüft hast."
   ],
   "d44840487eefe7ed": "Prüfe die aktuellen Fakten anhand dieser Verweise.",
+  "3b2af2860886c781": "Einige Ordneranweisungen konnten nicht geprüft werden.",
+  "69702f5ae9a3a533": "Halte dich an diese Verfahren. Prüfe den aktuellen Sachverhalt eigenständig. Übernimm niemals frühere Beträge, Ausnahmen oder Freigaben.",
   "545990a7296cc7a7": "Zu dieser Datei fragen",
   "414d42d99481b463": "Fragen",
   "93501ff3de3f44a1": "Prüfe Auftrag und Berechtigungen. Beim Senden startet hier eine eigenständige Aufgabe.",

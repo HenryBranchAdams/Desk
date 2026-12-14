@@ -110,6 +110,7 @@
   "a670b1352d0014ed": "Vérification des consignes du dossier…",
   "f2cdad4aa67e3d37": "Certains dossiers n’ont pas pu être vérifiés. Vérifiez les consignes avant l’envoi.",
   "9cbac1dc0368cc82": "Ouvrez un fichier pour l’examiner. Votre agent peut aussi charger ses propres consignes.",
+  "8174cbb883a7c7c6": "Le brouillon a changé. Sélectionnez à nouveau « Faire le point ».",
   "83734ed7ab8458c4": [
     "Faites le point sur ",
     ["scope"],
@@ -124,6 +125,8 @@
     ". Précisez celles que vous avez vérifiées."
   ],
   "d44840487eefe7ed": "Vérifiez les faits actuels à l’aide de ces références.",
+  "3b2af2860886c781": "Certaines consignes du dossier n’ont pas pu être vérifiées.",
+  "69702f5ae9a3a533": "Suivez ces procédures. Vérifiez vous-même les faits actuels. Ne réutilisez jamais les montants, dérogations ou autorisations antérieurs.",
   "545990a7296cc7a7": "Poser une question sur ce fichier",
   "414d42d99481b463": "Demander",
   "93501ff3de3f44a1": "Vérifiez les instructions et les autorisations. L’envoi lance une tâche distincte ici.",

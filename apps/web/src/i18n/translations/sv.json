@@ -110,6 +110,7 @@
   "a670b1352d0014ed": "Kontrollerar mappinstruktioner…",
   "f2cdad4aa67e3d37": "Vissa mappar kunde inte kontrolleras. Bekräfta instruktionerna innan du skickar.",
   "9cbac1dc0368cc82": "Öppna en fil för att granska den. Agenten kan även läsa in egna instruktioner.",
+  "8174cbb883a7c7c6": "Utkastet ändrades. Välj ”Sammanfatta” igen.",
   "83734ed7ab8458c4": [
     "Sammanfatta läget i ",
     ["scope"],
@@ -124,6 +125,8 @@
     " uppgifter. Ange vilka du har kontrollerat."
   ],
   "d44840487eefe7ed": "Kontrollera aktuella fakta i dessa källor.",
+  "3b2af2860886c781": "Det gick inte att kontrollera alla mappinstruktioner.",
+  "69702f5ae9a3a533": "Följ de här rutinerna. Kontrollera aktuella uppgifter självständigt. Återanvänd aldrig tidigare belopp, undantag eller godkännanden.",
   "545990a7296cc7a7": "Fråga om filen",
   "414d42d99481b463": "Fråga",
   "93501ff3de3f44a1": "Granska instruktioner och behörigheter. När du skickar startar en separat uppgift här.",

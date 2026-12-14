@@ -109,6 +109,7 @@
   "a670b1352d0014ed": "Checking folder instructions…",
   "f2cdad4aa67e3d37": "Some folders couldn’t be checked. Confirm the instructions before sending.",
   "9cbac1dc0368cc82": "Open a file to inspect it. Your agent may also load its own instructions.",
+  "8174cbb883a7c7c6": "The draft changed. Choose Brief me again.",
   "83734ed7ab8458c4": [
     "Brief me on ",
     ["scope"],
@@ -123,6 +124,8 @@
     " tasks. Say which ones you checked."
   ],
   "d44840487eefe7ed": "Check these references for current facts.",
+  "3b2af2860886c781": "Some folder instructions could not be checked.",
+  "69702f5ae9a3a533": "Use these procedures. Check current facts independently. Never reuse prior amounts, exceptions or approvals.",
   "545990a7296cc7a7": "Ask about this file",
   "414d42d99481b463": "Ask",
   "93501ff3de3f44a1": "Review the instructions and permissions. Sending starts a separate task here.",

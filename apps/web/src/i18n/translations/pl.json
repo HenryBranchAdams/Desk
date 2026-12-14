@@ -111,6 +111,7 @@
   "a670b1352d0014ed": "Sprawdzanie instrukcji folderu…",
   "f2cdad4aa67e3d37": "Nie udało się sprawdzić niektórych folderów. Przed wysłaniem sprawdź instrukcje.",
   "9cbac1dc0368cc82": "Otwórz plik, aby go sprawdzić. Agent może też wczytać własne instrukcje.",
+  "8174cbb883a7c7c6": "Szkic się zmienił. Wybierz ponownie „Podsumuj”.",
   "83734ed7ab8458c4": [
     "Podsumuj stan folderu ",
     ["scope"],
@@ -125,6 +126,8 @@
     " zadań. Wskaż, które zostały sprawdzone."
   ],
   "d44840487eefe7ed": "Sprawdź aktualne fakty na podstawie tych materiałów.",
+  "3b2af2860886c781": "Nie udało się sprawdzić niektórych instrukcji folderu.",
+  "69702f5ae9a3a533": "Zastosuj te procedury. Samodzielnie sprawdź aktualne fakty. Nigdy nie wykorzystuj ponownie wcześniejszych kwot, wyjątków ani zgód.",
   "545990a7296cc7a7": "Zapytaj o ten plik",
   "414d42d99481b463": "Zapytaj",
   "93501ff3de3f44a1": "Sprawdź instrukcje i uprawnienia. Wysłanie uruchomi tu osobne zadanie.",

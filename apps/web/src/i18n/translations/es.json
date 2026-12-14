@@ -109,6 +109,7 @@
   "a670b1352d0014ed": "Comprobando las instrucciones de carpeta…",
   "f2cdad4aa67e3d37": "No se pudieron comprobar algunas carpetas. Confirma las instrucciones antes de enviar.",
   "9cbac1dc0368cc82": "Abre un archivo para revisarlo. El agente también puede cargar sus propias instrucciones.",
+  "8174cbb883a7c7c6": "El borrador cambió. Vuelve a elegir «Resumir».",
   "83734ed7ab8458c4": [
     "Resume el estado de ",
     ["scope"],
@@ -123,6 +124,8 @@
     " tareas. Indica cuáles has revisado."
   ],
   "d44840487eefe7ed": "Consulta estas referencias para verificar los datos actuales.",
+  "3b2af2860886c781": "No se pudieron comprobar algunas instrucciones de carpeta.",
+  "69702f5ae9a3a533": "Sigue estos procedimientos. Verifica por tu cuenta los datos actuales. Nunca reutilices importes, excepciones ni autorizaciones anteriores.",
   "545990a7296cc7a7": "Preguntar sobre este archivo",
   "414d42d99481b463": "Preguntar",
   "93501ff3de3f44a1": "Revisa las instrucciones y los permisos. Al enviar, se iniciará aquí una tarea independiente.",

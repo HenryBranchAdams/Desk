@@ -110,6 +110,7 @@
   "a670b1352d0014ed": "Verificando as instruções da pasta…",
   "f2cdad4aa67e3d37": "Não foi possível verificar algumas pastas. Confira as instruções antes de enviar.",
   "9cbac1dc0368cc82": "Abra um arquivo para conferir. O agente também pode carregar instruções próprias.",
+  "8174cbb883a7c7c6": "O rascunho mudou. Selecione “Resumir” de novo.",
   "83734ed7ab8458c4": [
     "Faça um resumo de ",
     ["scope"],
@@ -124,6 +125,8 @@
     " tarefas. Indique quais você conferiu."
   ],
   "d44840487eefe7ed": "Verifique os fatos atuais nestas referências.",
+  "3b2af2860886c781": "Não foi possível verificar algumas instruções da pasta.",
+  "69702f5ae9a3a533": "Siga estes procedimentos. Verifique os fatos atuais por conta própria. Nunca reutilize valores, exceções ou aprovações anteriores.",
   "545990a7296cc7a7": "Perguntar sobre este arquivo",
   "414d42d99481b463": "Perguntar",
   "93501ff3de3f44a1": "Revise as instruções e as permissões. O envio inicia uma tarefa separada aqui.",

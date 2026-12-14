@@ -4,6 +4,7 @@
     ["folder"],
     ". Sprawdź, czy istnieje i czy masz do niego dostęp."
   ],
+  "3a5c9e0f20b503c4": ["Wskazana komórka ", ["cell"]],
   "a5d93f72411008a5": "W tej tabeli brakuje wskazanej komórki.",
   "720f25616c25c759": "Co nowego?",
   "1f3ac02534de46e8": "Decyzje do podjęcia",
@@ -173,6 +174,8 @@
   "50ec908be776a4aa": "Przełącz na widok Praca",
   "a003324d47f095e2": ["Odwołania do sprawdzenia · ", ["count"]],
   "9952f3cd3a8dd405": "Nowsze niż ten dokument",
+  "1d804b33a12b4f39": "Plik niedostępny",
+  "23158ae6eacf4736": "Ścieżka pliku",
   "9b421e825584cf80": "Widać tylko pierwsze linki lokalne.",
   "09c8d5e9e1c77751": "Work porównuje daty plików. Sprawdź treść, zanim się na niej oprzesz.",
   "2f2d00c58388a139": ["Zmieniono ", ["time"]],

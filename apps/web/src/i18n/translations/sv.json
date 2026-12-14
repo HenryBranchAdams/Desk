@@ -4,6 +4,7 @@
     ["folder"],
     ". Kontrollera att mappen finns och att du har åtkomst till den."
   ],
+  "3a5c9e0f20b503c4": ["Angiven cell ", ["cell"]],
   "a5d93f72411008a5": "Den angivna cellen saknas i den här tabellen.",
   "720f25616c25c759": "Vad är nytt?",
   "1f3ac02534de46e8": "Väntande beslut",
@@ -172,6 +173,8 @@
   "50ec908be776a4aa": "Växla till Arbete",
   "a003324d47f095e2": ["Referenser att kontrollera · ", ["count"]],
   "9952f3cd3a8dd405": "Nyare än dokumentet",
+  "1d804b33a12b4f39": "Fil ej tillgänglig",
+  "23158ae6eacf4736": "Filsökväg",
   "9b421e825584cf80": "Bara de första lokala länkarna visas.",
   "09c8d5e9e1c77751": "Work jämför filernas datum. Kontrollera innehållet innan du förlitar dig på det.",
   "2f2d00c58388a139": ["Ändrad ", ["time"]],

@@ -4,6 +4,7 @@
     ["folder"],
     ". Check that the folder exists and you have access."
   ],
+  "3a5c9e0f20b503c4": ["Cited cell ", ["cell"]],
   "a5d93f72411008a5": "The cited cell is missing from this table.",
   "720f25616c25c759": "Catch me up",
   "1f3ac02534de46e8": "Decision queue",
@@ -171,6 +172,8 @@
   "50ec908be776a4aa": "Switch to Work",
   "a003324d47f095e2": [["count"], " references to check"],
   "9952f3cd3a8dd405": "Newer than this document",
+  "1d804b33a12b4f39": "File unavailable",
+  "23158ae6eacf4736": "File path",
   "9b421e825584cf80": "Only the first local links are shown.",
   "09c8d5e9e1c77751": "Work compares file dates. Check the contents before relying on them.",
   "2f2d00c58388a139": ["Modified ", ["time"]],

@@ -4,6 +4,7 @@
     ["folder"],
     ". Vérifiez que le dossier existe et que vous y avez accès."
   ],
+  "3a5c9e0f20b503c4": ["Cellule citée ", ["cell"]],
   "a5d93f72411008a5": "La cellule citée est absente de ce tableau.",
   "720f25616c25c759": "Quoi de neuf ?",
   "1f3ac02534de46e8": "Décisions en attente",
@@ -172,6 +173,8 @@
   "50ec908be776a4aa": "Passer à Travail",
   "a003324d47f095e2": ["Références à vérifier · ", ["count"]],
   "9952f3cd3a8dd405": "Plus récent que ce document",
+  "1d804b33a12b4f39": "Fichier indisponible",
+  "23158ae6eacf4736": "Chemin du fichier",
   "9b421e825584cf80": "Seuls les premiers liens locaux sont affichés.",
   "09c8d5e9e1c77751": "Work compare les dates des fichiers. Vérifiez leur contenu avant de vous y fier.",
   "2f2d00c58388a139": ["Modification à ", ["time"]],

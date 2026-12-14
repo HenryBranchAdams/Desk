@@ -4,6 +4,7 @@
     ["folder"],
     ". Verifique se a pasta existe e se você tem acesso."
   ],
+  "3a5c9e0f20b503c4": ["Célula citada ", ["cell"]],
   "a5d93f72411008a5": "A célula citada não está nesta tabela.",
   "720f25616c25c759": "O que há de novo?",
   "1f3ac02534de46e8": "Decisões pendentes",
@@ -172,6 +173,8 @@
   "50ec908be776a4aa": "Mudar para Trabalho",
   "a003324d47f095e2": ["Referências a verificar · ", ["count"]],
   "9952f3cd3a8dd405": "Mais recente que este documento",
+  "1d804b33a12b4f39": "Arquivo indisponível",
+  "23158ae6eacf4736": "Caminho do arquivo",
   "9b421e825584cf80": "Só os primeiros links locais são exibidos.",
   "09c8d5e9e1c77751": "O Work compara as datas dos arquivos. Confira o conteúdo antes de confiar nele.",
   "2f2d00c58388a139": ["Alterado ", ["time"]],

@@ -77,9 +77,22 @@ export default function VirtualTablePreview(props: {
     { length: props.columns },
     (_, column) => measured?.[column] ?? columnWidth,
   );
-  // Keep small tables together when the last column would just miss the edge.
-  const fit = (width - rowHeader) / props.columns;
-  if (work && !props.source && fit >= 80 && fit < 128) sizes.fill(fit);
+  // A partly covered amount can become a different number. In Work, fit small
+  // tables, then scroll wider sheets in whole columns behind the frozen row labels.
+  const available = width - rowHeader;
+  const step =
+    work && !props.source && available > 0 && props.columns * 80 > available
+      ? available / Math.max(1, Math.floor(available / 116))
+      : 0;
+  if (
+    step ||
+    (work && !props.source && available > 0 && sizes.reduce((a, b) => a + b, 0) > available)
+  ) {
+    const fit = step || available / props.columns;
+    for (let i = 0; i < sizes.length; i++) {
+      sizes[i] = Math.round((i + 1) * fit) - Math.round(i * fit);
+    }
+  }
   const offsets = [0];
   for (const size of sizes) offsets.push(offsets[offsets.length - 1]! + size);
   const firstColumn = props.source
@@ -96,6 +109,11 @@ export default function VirtualTablePreview(props: {
     (_, i) => firstColumn + i,
   );
   const offset = (column: number) => offsets[column]!;
+  const spacer = {
+    flexShrink: 0,
+    width: offset(firstColumn),
+    marginLeft: step ? left - Math.round(Math.round(left / step) * step) : 0,
+  };
   const tableWidth = props.source ? "100%" : Math.max(width, offset(props.columns) + rowHeader);
   const hasHorizontalOverflow = !props.source && offset(props.columns) + rowHeader > width;
   const ready = width > 0 && (!props.header || props.columns > 30 || measured);
@@ -115,6 +133,22 @@ export default function VirtualTablePreview(props: {
     <div
       ref={ref}
       className="relative min-h-0 flex-1 overflow-x-auto contain-strict"
+      onKeyDown={(event) => {
+        if (
+          !step ||
+          event.defaultPrevented ||
+          event.shiftKey ||
+          event.altKey ||
+          event.ctrlKey ||
+          event.metaKey
+        )
+          return;
+        const move = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+        if (!move) return;
+        event.preventDefault();
+        const view = event.currentTarget;
+        view.scrollLeft = (Math.round(view.scrollLeft / step) + move) * step;
+      }}
       onScroll={(event) => {
         event.currentTarget.style.setProperty(
           "--preview-scroll-left",
@@ -169,7 +203,7 @@ export default function VirtualTablePreview(props: {
           hasHorizontalOverflow={hasHorizontalOverflow}
           rowHeader={rowHeader}
           showSourceRows={work && !props.source}
-          firstColumn={firstColumn}
+          spacer={spacer}
           viewportHeight={size.height - (props.source ? 0 : BASE_ROW_HEIGHT)}
           tableWidth={tableWidth}
         >
@@ -188,7 +222,7 @@ export default function VirtualTablePreview(props: {
               >
                 {work && props.header ? "1" : null}
               </div>
-              <div style={{ width: offset(firstColumn), flexShrink: 0 }} />
+              <div style={spacer} />
               {columns.map((column) => (
                 <SharedTooltipTrigger
                   key={column}
@@ -233,7 +267,7 @@ function RowPage(
     rowHeights?: ReadonlyMap<number, number> | undefined;
     rowHeader: number;
     showSourceRows: boolean;
-    firstColumn: number;
+    spacer: React.CSSProperties;
     viewportHeight: number;
     limit?: number;
   },
@@ -291,14 +325,7 @@ function RowPage(
                   index - (props.header && !props.showSourceRows ? 1 : 0)) + 1}
               </span>
             </div>
-            {!props.source ? (
-              <div
-                style={{
-                  width: props.sizes.slice(0, props.firstColumn).reduce((a, b) => a + b, 0),
-                  flexShrink: 0,
-                }}
-              />
-            ) : null}
+            {!props.source ? <div style={props.spacer} /> : null}
             {props.columnsVisible.map((column) => (
               <div
                 key={column}
@@ -705,7 +732,7 @@ function ScaledRows(
       aria-label={props.name}
       aria-rowcount={props.source ? undefined : props.count + (props.header ? 0 : 1)}
       aria-colcount={props.source ? undefined : props.columns + 1}
-      className="h-full min-h-0 overflow-auto text-xs work:[&[role=table]]:text-(length:--work-label) work:[&[role=table]]:tracking-(--work-tracking) work:leading-4"
+      className="h-full min-h-0 overflow-auto text-xs work:[&[role=table]]:overflow-x-hidden work:[&[role=table]]:text-(length:--work-label) work:[&[role=table]]:tracking-(--work-tracking) work:leading-4"
       style={{ width: props.tableWidth }}
       onCopy={
         props.onCopyAll

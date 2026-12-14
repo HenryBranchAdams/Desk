@@ -369,9 +369,8 @@ export default function LargeTextViewer(props: {
         role="status"
       >
         {cell ? (
-          <span className="font-medium text-foreground">
-            {columnLabel(cell.column - 1)}
-            {cell.row}
+          <span className="mr-1.5 border-r border-border pr-2.5 font-medium text-foreground">
+            {gt`Cited cell ${{ cell: columnLabel(cell.column - 1) + cell.row }}`}
           </span>
         ) : null}
         {/* Counts appear once indexing ends; the prefix count alone would understate the file. */}

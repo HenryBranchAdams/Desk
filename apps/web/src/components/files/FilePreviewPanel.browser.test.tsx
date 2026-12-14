@@ -240,7 +240,11 @@ function markdownPreview(
 function filePreview(
   relativePath: string,
   workspaceMutationId: string | null = null,
-  reveal: { line: number; requestId: number } | null = null,
+  reveal: {
+    line?: number;
+    cell?: { row: number; column: number };
+    requestId: number;
+  } | null = null,
   thread = threadRef,
 ) {
   return (
@@ -255,6 +259,7 @@ function filePreview(
       availableEditors={[]}
       openInShortcutEnabled={false}
       revealLine={reveal?.line ?? null}
+      revealCell={reveal?.cell}
       revealRequestId={reveal?.requestId ?? 0}
       onOpenFile={vi.fn()}
       onNavigateFolder={vi.fn()}
@@ -828,6 +833,52 @@ describe("workspace browser preview refresh", () => {
     if (isPdf) expect(state.fileRefresh).not.toHaveBeenCalled();
     else expect(state.fileRefresh).toHaveBeenCalledOnce();
   });
+});
+
+it("reveals the cited CSV record and never substitutes an adjacent or partly hidden amount", async () => {
+  using _settings = setup();
+  const settings = getClientSettings();
+  __setClientSettingsForTests({ ...settings, interfaceMode: "work" });
+  try {
+    const target = (row: number) => (
+      <div
+        data-interface-mode="work"
+        style={{ width: 674, height: 360, display: "flex", flexDirection: "column" }}
+      >
+        <style>{appCss}</style>
+        {filePreview("Items.csv", null, { cell: { row, column: 10 }, requestId: row })}
+      </div>
+    );
+    const contents = 'a,b,c,d,e,f,g,h,i,j\n"two\nlines",,,,,100,,,,0\nnext,,,,,1375,,,,75';
+    state.file = {
+      relativePath: "Items.csv",
+      contents,
+      byteLength: contents.length,
+      truncated: false,
+    };
+    await using screen = await render(target(3));
+    const table = screen.getByRole("table", { name: "Items.csv" });
+    await expect.element(table, { timeout: 10_000 }).toBeVisible();
+    await vi.waitFor(() => {
+      const cell = table.element().querySelector('[aria-current="location"]');
+      expect(cell?.textContent).toBe("75");
+      const row = cell!.closest('[role="row"]')!;
+      const edge = row.querySelector('[role="rowheader"]')!.getBoundingClientRect().right;
+      expect(
+        row.querySelector('[aria-colindex="7"]')!.getBoundingClientRect().left,
+      ).toBeGreaterThanOrEqual(edge - 1);
+      expect(cell!.getBoundingClientRect().right).toBeLessThanOrEqual(
+        table.element().parentElement!.getBoundingClientRect().right + 1,
+      );
+    });
+    await screen.rerender(target(4));
+    await expect
+      .element(screen.getByText("The cited cell is missing from this table."))
+      .toBeVisible();
+    expect(table.element().querySelector('[aria-current="location"]')).toBeNull();
+  } finally {
+    __setClientSettingsForTests(settings);
+  }
 });
 
 it("makes a Work paper without links a named keyboard scroll target", async () => {

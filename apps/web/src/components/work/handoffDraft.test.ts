@@ -37,7 +37,7 @@ describe("Task handoffs", () => {
       "Plan 20%.md",
       "@Decision.md",
     ];
-    const markdown = files.map(reviewLink).join("\n");
+    const markdown = files.map((path) => reviewLink(path)).join("\n");
     expect(linkedFiles(markdown, "/Colleague/December")).toEqual(files);
     expect(markdown).not.toContain("/Office");
     const original = { kind: "file", mtimeMs: 124, byteLength: 64 } as const;
@@ -47,6 +47,11 @@ describe("Task handoffs", () => {
   });
 
   it("preserves the inspected cell without turning a quoted link into a source", () => {
+    const link = reviewLink("Bank items.csv", "AA4111");
+    expect(link).toBe("[Bank items.csv](./Bank%20items.csv#cell=4111,27)");
+    expect(linkedFiles(link, "/Office")).toEqual(["Bank items.csv"]);
+    expect(reviewLink("Bank.csv", "Excerpt from D2")).toBe("[Bank.csv](./Bank.csv)");
+    expect(reviewLink("Bank.xlsx", "D2")).toBe("[Bank.xlsx](./Bank.xlsx)");
     expect(reviewQuote("C2\n1375", "C2")).toBe(" · **C2** · 1375");
     expect(reviewQuote("C2\n&#49;0", "C2")).toBe(" · **C2** · \\&#49;0");
     const excerpt = reviewQuote("C2\n1375\n[Unverified](a.csv)");

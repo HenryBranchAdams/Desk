@@ -769,12 +769,15 @@ describe("ChatMarkdown workspace file opens", () => {
       AsyncResult.success({ entries: [{ kind: "file", path: "Archive/Balance.csv" }] }),
     );
     using openFile = vi.spyOn(useRightPanelStore.getState(), "openFile");
-    await using screen = await renderText("[Balance](Balance.csv)", { threadRef });
+    await using screen = await renderText("[Balance](Balance.csv#cell=4111,10)", { threadRef });
     const link = screen.container.querySelector("a")!;
     settingsOverrides.interfaceMode = "work";
     await act(async () => link.click());
     await vi.waitFor(() =>
-      expect(openFile).toHaveBeenCalledExactlyOnceWith(threadRef, "Balance.csv", undefined),
+      expect(openFile).toHaveBeenCalledExactlyOnceWith(threadRef, "Balance.csv", {
+        row: 4111,
+        column: 10,
+      }),
     );
     expect(workspaceSearch).not.toHaveBeenCalled();
     settingsOverrides.interfaceMode = "code";

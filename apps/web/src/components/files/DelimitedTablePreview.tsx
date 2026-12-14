@@ -1,3 +1,4 @@
+import type { FileCell } from "~/rightPanelStore";
 import { lazy, Suspense } from "react";
 import { FileSurfaceLoading } from "./fileSurfaceChrome";
 
@@ -6,6 +7,8 @@ export function DelimitedTablePreview(props: {
   readonly name: string;
   readonly text: string;
   readonly truncated: boolean;
+  readonly revealCell?: FileCell | undefined;
+  readonly revealRequestId?: number;
   readonly delimiter: "," | "\t";
 }) {
   return (

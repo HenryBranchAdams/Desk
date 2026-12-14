@@ -208,7 +208,7 @@ function NoteForm({ work, note, folder: origin }: { work: Work; note: Note; fold
 
   function record(title: string, at?: number) {
     const lines = evidence.map(({ name, version, index, change }) => {
-      const link = "- " + reviewLink(name!);
+      const link = "- " + reviewLink(name!, quote && index === 0 ? note.anchor : undefined);
       if (guide) return link;
       const event =
         change &&

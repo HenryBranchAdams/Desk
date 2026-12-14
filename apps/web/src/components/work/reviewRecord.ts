@@ -104,7 +104,13 @@ export function reviewPath(path: string, folder: string, root: string) {
   return "../".repeat(origin.length - common) + destination.slice(common).join("/");
 }
 
-export function reviewLink(name: string) {
+export function reviewLink(name: string, anchor?: string) {
+  // Preserve the human-readable A1 address next to the link. CSV readers can
+  // also follow the standard one-based record,field fragment (RFC 7111).
+  const cell = /\.csv$/i.test(name) ? anchor?.match(/^([A-Z]{1,3})([1-9]\d{0,9})$/) : null;
+  const column = cell
+    ? [...cell[1]!].reduce((n, letter) => n * 26 + letter.charCodeAt(0) - 64, 0)
+    : 0;
   const url = name
     .split("/")
     .map((part) => encodeURIComponent(part).replaceAll("(", "%28").replaceAll(")", "%29"))
@@ -115,6 +121,7 @@ export function reviewLink(name: string) {
     "](" +
     (url.startsWith("../") ? "" : "./") +
     url +
+    (cell ? "#cell=" + cell[2] + "," + column : "") +
     ")"
   );
 }

@@ -34,6 +34,7 @@ export default function VirtualTablePreview(props: {
   readonly source?: boolean;
   readonly wrap?: boolean;
   readonly revealLine?: number | null;
+  readonly revealColumn?: number | undefined;
   readonly revealRequestId?: number;
 }) {
   const work = useClientSettings((settings) => settings.interfaceMode === "work");
@@ -97,6 +98,19 @@ export default function VirtualTablePreview(props: {
   const offset = (column: number) => offsets[column]!;
   const tableWidth = props.source ? "100%" : Math.max(width, offset(props.columns) + rowHeader);
   const hasHorizontalOverflow = !props.source && offset(props.columns) + rowHeader > width;
+  const ready = width > 0 && (!props.header || props.columns > 30 || measured);
+  const column = props.revealColumn;
+  const desiredLeft =
+    column && ready
+      ? Math.max(0, offset(column - 1) - Math.max(0, width - rowHeader - sizes[column - 1]!) / 2)
+      : null;
+  const scrolled = useRef<number | undefined>(undefined);
+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- Scroll the horizontal viewport once, after the browser has measured the cited column.
+  useLayoutEffect(() => {
+    if (desiredLeft === null || !ref.current || scrolled.current === props.revealRequestId) return;
+    ref.current.scrollLeft = desiredLeft;
+    scrolled.current = props.revealRequestId;
+  }, [desiredLeft, props.revealRequestId]);
   return (
     <div
       ref={ref}
@@ -147,7 +161,7 @@ export default function VirtualTablePreview(props: {
           </tbody>
         </table>
       ) : null}
-      {width > 0 && (!props.header || props.columns > 30 || measured) ? (
+      {ready ? (
         <ScaledRows
           {...props}
           columnsVisible={columns}
@@ -185,6 +199,13 @@ export default function VirtualTablePreview(props: {
                         work ? columnLabel(props.columnIndexes?.[column] ?? column) : undefined
                       }
                       aria-colindex={column + 2}
+                      aria-current={
+                        props.revealLine === 1 &&
+                        props.revealColumn === column + 1 &&
+                        props.header?.[column] !== undefined
+                          ? "location"
+                          : undefined
+                      }
                       className="shrink-0 overflow-hidden border-r border-border/40 px-3 py-1.5 text-ellipsis whitespace-pre work:px-1.5"
                       style={{ width: sizes[column] }}
                     >
@@ -283,6 +304,13 @@ function RowPage(
                 key={column}
                 role={props.source ? undefined : "cell"}
                 aria-colindex={props.source ? undefined : column + 2}
+                aria-current={
+                  props.revealLine === index + 1 &&
+                  props.revealColumn === column + 1 &&
+                  row?.[column] !== undefined
+                    ? "location"
+                    : undefined
+                }
                 className={
                   props.source
                     ? `min-w-0 flex-1 px-3 py-1 ${props.wrap ? "whitespace-pre-wrap break-words" : "whitespace-pre"}`
@@ -1004,7 +1032,7 @@ function sameRowHeightMap(
   return true;
 }
 
-function columnLabel(index: number): string {
+export function columnLabel(index: number): string {
   let label = "";
   for (let value = index + 1; value > 0; value = Math.floor((value - 1) / 26))
     label = String.fromCharCode(65 + ((value - 1) % 26)) + label;

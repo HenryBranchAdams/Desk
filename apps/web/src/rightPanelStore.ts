@@ -40,6 +40,8 @@ export type RightPanelKind = (typeof RIGHT_PANEL_KINDS)[number];
 
 export type PullRequestDetailTab = "summary" | "guide" | "timeline" | "code";
 
+/** One-based CSV record and field, including the header. A quoted line break is not a new record. */
+export type FileCell = { readonly row: number; readonly column: number };
 export type FileTabMode = "preview" | "kept";
 
 export interface DeviceTabTarget {
@@ -73,6 +75,7 @@ export type RightPanelSurface =
       kind: "file";
       relativePath: string;
       revealLine: number | null;
+      revealCell?: FileCell;
       revealRequestId: number;
       tabMode?: "preview";
       attachment?: ChatFileAttachment;
@@ -224,7 +227,7 @@ interface RightPanelStoreState {
   openFile: (
     ref: ScopedThreadRef,
     relativePath: string,
-    line?: number,
+    position?: number | FileCell,
     tabMode?: FileTabMode,
   ) => void;
   keepFile: (ref: ScopedThreadRef, relativePath: string) => void;
@@ -380,14 +383,15 @@ function normalizeWorkspaceFilePath(requestedPath: string): string {
 
 const fileSurface = (
   relativePath: string,
-  revealLine: number | null,
+  position: number | FileCell | undefined | null,
   revealRequestId: number,
   tabMode?: FileTabMode,
 ): FileSurface => ({
   id: `file:${relativePath}`,
   kind: "file",
   relativePath,
-  revealLine,
+  revealLine: normalizeRevealLine(typeof position === "number" ? position : undefined),
+  ...(position && typeof position === "object" ? { revealCell: position } : {}),
   revealRequestId,
   ...(tabMode === "preview" ? { tabMode: "preview" } : {}),
 });
@@ -495,6 +499,10 @@ export function pullRequestSurface(target: {
 
 /** A pending link belongs to the click that made it, not to a reload or a reopen. */
 const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
+  if (surface.kind === "file" && surface.revealCell) {
+    const { revealCell: _cell, ...rest } = surface;
+    return rest;
+  }
   if (surface.kind !== "pull-request" || surface.revealUrl === undefined) return surface;
   const { revealUrl: _pending, ...rest } = surface;
   return rest;
@@ -1266,7 +1274,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             ),
           }));
         }),
-      openFile: (ref, requestedPath, line, tabMode = "kept") =>
+      openFile: (ref, requestedPath, position, tabMode = "kept") =>
         set((state) =>
           userAction(state, scopedThreadKey(ref), (current) => {
             if (requestedPath === ".") {
@@ -1284,7 +1292,7 @@ export const useRightPanelStore = create<RightPanelStoreState>()(
             const preview = tabMode === "preview" && (!existing || isPreviewFileSurface(existing));
             const surface = fileSurface(
               relativePath,
-              normalizeRevealLine(line),
+              position,
               ++lastFileRevealRequestId,
               preview ? "preview" : "kept",
             );

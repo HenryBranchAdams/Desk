@@ -1008,8 +1008,17 @@ function useChatMarkdownState(
       )?.workspaceRoot
     );
   };
-  const openFileInPanel = (fileLinkMeta: MarkdownFileLinkMeta, panelPath: string) => {
+  const openFileInPanel = (
+    fileLinkMeta: MarkdownFileLinkMeta,
+    panelPath: string,
+    href?: string,
+  ) => {
     if (!threadRef) return;
+    // RFC 7111 uses CSV record numbers. Keep them distinct from source line links.
+    const cell =
+      getClientSettings().interfaceMode === "work"
+        ? href?.match(/\.csv#cell=([1-9]\d{0,9}),([1-9]\d{0,4})$/i)
+        : null;
     // The panel reads relative paths from the thread's folder. A pull request body's `cwd` is the
     // checkout of its repository, which can be another folder.
     const panelRoot = threadPanelRoot(threadRef);
@@ -1021,7 +1030,7 @@ function useChatMarkdownState(
           cwd && panelRoot !== undefined && cwd !== panelRoot
             ? resolveWorkspaceFilePath(path, cwd)
             : path,
-          fileLinkMeta.line,
+          cell ? { row: Number(cell[1]), column: Number(cell[2]) } : fileLinkMeta.line,
         );
     if (
       fileLinkMeta.workspaceLookupPath === null ||
@@ -1160,7 +1169,7 @@ function useChatMarkdownState(
         resolveCopyPaths={async () =>
           markdownFileCopyPaths(fileLinkMeta, await resolveHostPath(), cwd)
         }
-        onOpenInPanel={(path) => openFileInPanel(fileLinkMeta, path)}
+        onOpenInPanel={(path) => openFileInPanel(fileLinkMeta, path, mediaSource)}
         resolveOpenInDiff={() => resolveOpenInDiff(fileLinkMeta)}
         onOpenMedia={
           threadRef && canPreviewMedia

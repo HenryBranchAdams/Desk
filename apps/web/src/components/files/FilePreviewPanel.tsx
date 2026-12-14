@@ -1,5 +1,5 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
-import { type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
+import { type FileCell, type FileTabMode, useRightPanelStore } from "~/rightPanelStore";
 import {
   DownloadIcon,
   RefreshCwIcon,
@@ -191,6 +191,7 @@ interface FilePreviewPanelProps {
   availableEditors: ReadonlyArray<EditorId>;
   openInShortcutEnabled: boolean;
   revealLine: number | null;
+  revealCell?: FileCell | undefined;
   revealRequestId: number;
   onOpenFile: (relativePath: string, tabMode?: FileTabMode) => void;
   onNavigateFolder: (relativePath: string, folderTrail: string, keepSource: boolean) => void;
@@ -1506,6 +1507,7 @@ function FilePreviewPanelContent({
   availableEditors,
   openInShortcutEnabled,
   revealLine,
+  revealCell,
   revealRequestId,
   onOpenFile,
   onNavigateFolder,
@@ -1622,11 +1624,9 @@ function FilePreviewPanelContent({
     true,
     Schema.Boolean,
   );
-  const [renderTablePreferred, setRenderTablePreferred] = useLocalStorage(
-    RENDER_TABLE_STORAGE_KEY,
-    true,
-    Schema.Boolean,
-  );
+  const workTable = useState(true);
+  const codeTable = useLocalStorage(RENDER_TABLE_STORAGE_KEY, true, Schema.Boolean);
+  const [renderTablePreferred, setRenderTablePreferred] = work ? workTable : codeTable;
   // Reveal ids restart at one per file; pair with the path so dismissal cannot swallow another file's reveal.
   const [handledReveal, setHandledReveal] = useState<{ path: string; requestId: number } | null>(
     null,
@@ -1641,14 +1641,16 @@ function FilePreviewPanelContent({
   );
   const tableDelimiter =
     previewPath && attachment === undefined ? filePreviewDelimiter({ name: previewPath }) : null;
-  const revealHandled =
-    revealLine === null ||
-    (handledReveal?.path === relativePath && handledReveal.requestId === revealRequestId);
+  const handled =
+    handledReveal?.path === relativePath && handledReveal.requestId === revealRequestId;
+  const tableCell = work && tableDelimiter === "," ? revealCell : undefined;
+  const revealHandled = revealLine === null || handled;
   const markdownRenderable = isMarkdown && (file.data?.byteLength ?? 0) <= FULL_TEXT_MAX_BYTES;
   const renderMarkdown = markdownRenderable && renderMarkdownPreferred && revealHandled;
   const renderMermaid = isMermaid && renderMermaidPreferred && revealHandled;
   const renderBrowserFile = isPdf || (isHtml && renderBrowserFilePreferred && revealHandled);
-  const renderTable = tableDelimiter !== null && renderTablePreferred && revealHandled;
+  const renderTable =
+    tableDelimiter !== null && (renderTablePreferred || (!!tableCell && !handled)) && revealHandled;
   const renderedMode = isMermaid
     ? ("mermaid" as const)
     : isMarkdown
@@ -2002,7 +2004,7 @@ function FilePreviewPanelContent({
                   const pressed = !rendered;
                   setRenderedPreferred(pressed);
                   setHandledReveal(
-                    pressed && relativePath !== null
+                    (pressed || tableCell) && relativePath !== null
                       ? { path: relativePath, requestId: revealRequestId }
                       : null,
                   );
@@ -2196,6 +2198,7 @@ function FilePreviewPanelContent({
               workspaceMutationId={workspaceMutationId}
               refreshRevision={fileRefreshRevision}
               revealLine={revealLine}
+              revealCell={tableCell}
               revealRequestId={revealRequestId}
               wordWrap={wordWrap}
               onQuoteSelection={(selection) => quoteReadOnlySelection(relativePath, selection)}
@@ -2282,6 +2285,8 @@ function FilePreviewPanelContent({
                 text={file.data.contents}
                 truncated={file.data.truncated}
                 delimiter={tableDelimiter}
+                revealCell={tableCell}
+                revealRequestId={revealRequestId}
               />
             ) : file.data.truncated ||
               file.data.readOnly === true ||
@@ -2475,6 +2480,7 @@ export function WorkspaceLargeTextPreview(props: {
   workspaceMutationId: string | null;
   refreshRevision?: number;
   revealLine: number | null;
+  revealCell?: FileCell | undefined;
   revealRequestId: number;
   wordWrap: boolean;
   onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
@@ -2538,6 +2544,7 @@ export function WorkspaceLargeTextPreview(props: {
       onRetry={retry}
       onPostRender={props.onPostRender}
       revealLine={props.revealLine}
+      revealCell={props.revealCell}
       revealRequestId={props.revealRequestId}
       wordWrap={props.wordWrap}
       {...(props.onQuoteSelection ? { onQuoteSelection: props.onQuoteSelection } : {})}

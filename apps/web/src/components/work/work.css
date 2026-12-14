@@ -254,6 +254,13 @@ html[data-interface-mode="work"]:not([data-theme-id]) [data-app-sidebar] {
   background-image: none;
 }
 
+html[data-interface-mode="work"] [role="table"] [aria-current="location"] {
+  background: color-mix(in oklab, var(--primary) 11%, var(--background));
+  outline: 1.5px solid var(--primary);
+  outline-offset: -1.5px;
+  font-weight: 600;
+}
+
 /* Generated prose keeps the same rhythm and link affordance across messages and workpapers. */
 [data-interface-mode="work"] [data-message-role="assistant"] .chat-markdown {
   font-size: 1rem;

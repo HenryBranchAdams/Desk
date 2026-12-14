@@ -16,7 +16,8 @@ import {
   type TextPreviewResult,
 } from "./largeTextProtocol";
 import { previewFailureText } from "./previewFailureMessages";
-import VirtualTablePreview from "./VirtualTablePreview";
+import type { FileCell } from "~/rightPanelStore";
+import VirtualTablePreview, { columnLabel } from "./VirtualTablePreview";
 
 const FIRST_SCREEN_BYTES = 16 * 1024;
 const PREFIX_WAIT_MS = 1_000;
@@ -83,6 +84,7 @@ export default function LargeTextViewer(props: {
   readonly copyContents?: RefObject<(() => Promise<string>) | null>;
   readonly delimiter: "," | "\t" | null;
   readonly revealLine?: number | null;
+  readonly revealCell?: FileCell | undefined;
   readonly revealRequestId?: number;
   /** A preview's own wrap toggle; omitted follows the word wrap setting. */
   readonly wordWrap?: boolean;
@@ -351,12 +353,27 @@ export default function LargeTextViewer(props: {
   const header = props.delimiter ? pages.get(0)?.[0] : undefined;
   const rowCount = Math.max(0, meta.count - 1);
   const columnCount = meta.count ? meta.columns : 0;
+  const cell = props.delimiter && meta.complete ? props.revealCell : undefined;
+  // Don't clamp a stale reference to the last surviving record. A short row may also omit this field.
+  const target = cell && cell.row <= meta.count && cell.column <= columnCount ? cell : undefined;
+  const record = target
+    ? pages.get(Math.floor((target.row - 1) / PREVIEW_PAGE_ROWS))?.[
+        (target.row - 1) % PREVIEW_PAGE_ROWS
+      ]
+    : undefined;
+  const missing = cell && (!target || (record && cell.column > record.length));
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
       <div
         className="flex min-h-10 shrink-0 flex-wrap items-center gap-x-1 border-b border-border/60 px-3 py-2 text-xs text-muted-foreground tabular-nums"
         role="status"
       >
+        {cell ? (
+          <span className="font-medium text-foreground">
+            {columnLabel(cell.column - 1)}
+            {cell.row}
+          </span>
+        ) : null}
         {/* Counts appear once indexing ends; the prefix count alone would understate the file. */}
         {!meta.complete
           ? null
@@ -390,6 +407,11 @@ export default function LargeTextViewer(props: {
           <Spinner size="md" tone="muted" />
         </div>
       ) : null}
+      {missing ? (
+        <FileSurfaceNotice>
+          <T>The cited cell is missing from this table.</T>
+        </FileSurfaceNotice>
+      ) : null}
       {meta.columnsTruncated ? (
         <FileSurfaceNotice>
           <T>Showing the first 1,024 columns. Source and Save retain every column.</T>
@@ -405,7 +427,8 @@ export default function LargeTextViewer(props: {
           header={header}
           source={!props.delimiter}
           wrap={wordWrap}
-          revealLine={meta.complete ? (props.revealLine ?? null) : null}
+          revealLine={meta.complete ? (target?.row ?? props.revealLine ?? null) : null}
+          revealColumn={target?.column}
           revealRequestId={props.revealRequestId ?? 0}
           getRows={(page) => pages.get(page)}
           loadPage={(page) => {

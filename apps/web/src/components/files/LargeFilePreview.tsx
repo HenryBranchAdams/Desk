@@ -1,3 +1,4 @@
+import type { FileCell } from "~/rightPanelStore";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { DEFAULT_TOKENIZE_MAX_LENGTH } from "@pierre/diffs";
 import type { FileOptions } from "@pierre/diffs/react";
@@ -34,6 +35,7 @@ export default function LargeFilePreview(props: {
     | ((complete: boolean) => FileOptions<unknown, undefined>["onPostRender"])
     | undefined;
   readonly revealLine: number | null;
+  readonly revealCell?: FileCell | undefined;
   readonly revealRequestId: number;
   readonly wordWrap: boolean;
   readonly onQuoteSelection?: (selection: ReadOnlySourceQuoteSelection) => void;
@@ -122,6 +124,7 @@ function PlainViewer(props: Parameters<typeof LargeFilePreview>[0]) {
         onRetry={props.onRetry}
         delimiter={props.delimiter}
         revealLine={props.revealLine}
+        revealCell={props.revealCell}
         revealRequestId={props.revealRequestId}
         wordWrap={props.wordWrap}
       />

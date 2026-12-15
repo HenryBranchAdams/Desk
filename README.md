@@ -12,11 +12,19 @@ Desk is a desktop workspace for running projects with AI. Ask Codex to compare v
 
 **Desk is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code).** Thanks to the T3 Code team and contributors for the desktop foundation and agent integrations. Desk is independent of T3 Tools, Inc., which does not endorse or maintain it. [MIT license](https://github.com/HenryBranchAdams/Desk/blob/feat/desk/LICENSE) · [Trademark policy](https://github.com/HenryBranchAdams/Desk/blob/feat/desk/TRADEMARK.md)
 
+![Desk shows the agent’s venue recommendation next to a shortlist with capacity and price for each space.](./docs/screenshots/desk-venues.png)
+
+_A team offsite with simulated agents. Only one venue fits all 60 guests. You decide whether to draft the invitation._
+
 ## What you can do today
 
 - **Delegate from the page.** Highlight a passage in a PDF or select a spreadsheet cell. Ask an agent a question and read the answer beside the original.
 - **Keep projects moving in parallel.** Open **Catch me up** to see what changed across your folders. Use the **Decision queue** to answer the questions holding up work.
 - **Give the next project a head start.** Save instructions once for a whole folder of projects. A teammate can open your drafts and instructions without installing Desk.
+
+| Project overview                                                                                                                                                               | Saved invitation                                                                                                                                                                    |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [![Desk highlights the venue decision while a workshop task runs and the guest list is complete.](./docs/screenshots/desk-overview.png)](./docs/screenshots/desk-overview.png) | [![Desk opens Invitation.md beside the conversation. The invitation is saved and ready to review.](./docs/screenshots/desk-invitation.png)](./docs/screenshots/desk-invitation.png) |
 
 ## Roadmap
 

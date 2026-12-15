@@ -10,7 +10,7 @@ Desk is a desktop workspace for running projects with AI. Ask Codex to compare v
 >
 > With 30 projects and 12 agents in motion, can you spot the three decisions that need you in 15 seconds?
 
-[Run Desk from source](#run-the-desktop-app) · [User guide](./docs/user/desk.md) · [Roadmap](#roadmap) · [Source code](https://github.com/HenryBranchAdams/Desk/tree/feat/desk)
+[Run Desk from source](#run-the-desktop-app) · [User guide](./docs/user/desk.md) · [Roadmap](#roadmap) · [Source code](https://github.com/HenryBranchAdams/Desk/tree/main)
 
 **Desk is an unofficial fork of [T3 Code](https://github.com/pingdotgg/t3code).** Thanks to the T3 Code team and contributors for the desktop foundation and agent integrations. Desk is independent of T3 Tools, Inc., which does not endorse or maintain it. [MIT license](./LICENSE) · [Trademark policy](./TRADEMARK.md)
 
@@ -54,10 +54,10 @@ Move a launch date and see which drafts and assignments still use the old one. T
 
 ## Run the desktop app
 
-Use the `feat/desk` branch. Install Git and [Vite+](https://viteplus.dev/guide/) first. On macOS, install the Xcode Command Line Tools. Vite+ selects the pinned Node version.
+Install Git and [Vite+](https://viteplus.dev/guide/) first. On macOS, install the Xcode Command Line Tools. Vite+ selects the pinned Node version.
 
 ```sh
-git clone --branch feat/desk https://github.com/HenryBranchAdams/Desk.git
+git clone https://github.com/HenryBranchAdams/Desk.git
 cd Desk
 vp i --frozen-lockfile
 vp run build:desktop
@@ -90,7 +90,7 @@ New Desk assignments start in **Supervised** mode. Existing conversations keep t
 
 ## Keep upstream updates separate
 
-The original upstream baseline is `ea553a33d04d29cab11107a899dd9c453e737da2`. The private repository's initial README commit is retained in the branch history. In a fresh clone, configure the public source for fetching only.
+The original upstream baseline is `ea553a33d04d29cab11107a899dd9c453e737da2`. In a fresh clone, configure the public source for fetching only.
 
 ```sh
 git remote add upstream https://github.com/pingdotgg/t3code.git
@@ -99,4 +99,4 @@ git config --local remote.pushDefault origin
 git fetch upstream
 ```
 
-Test upstream changes on a separate local branch. Keep product changes on the private feature branch. The existing `work` settings and shortcut identifiers remain stable for compatibility with earlier profiles.
+Test upstream changes on a separate local branch. The existing `work` settings and shortcut identifiers remain stable for compatibility with earlier profiles.
